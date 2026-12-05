@@ -1433,7 +1433,7 @@ public sealed partial class MainWindow : Window
         DemoPlan plan;
         try
         {
-            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks());
+            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), _score.Timeline.PerformancePedals());
         }
         catch (Exception ex)
         {
