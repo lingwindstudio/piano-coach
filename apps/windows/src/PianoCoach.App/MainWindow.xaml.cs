@@ -580,6 +580,7 @@ public sealed partial class MainWindow : Window
                 var xml = await Task.Run(() => entry.Piece.Source == "private"
                     ? ScoreImport.MusicXml(File.ReadAllBytes(entry.Path)) : File.ReadAllText(entry.Path));
                 var doc = await LoadWithFingeringAsync(loader, entry, xml);
+                if (SlowLoad(entry)) { await Task.Delay(5000); }
                 return doc.Timeline.ExpectedEvents(Hands.Both).Any() ? doc : throw new FormatException("The score has no notes to practise.");
             });
             SetLoading(_selection.Loading);
@@ -615,32 +616,54 @@ public sealed partial class MainWindow : Window
         var all = _score.Timeline.ExpectedEvents(Hands.Both);
         var last = all.Max(ev => ev.Measure);
         var first = Math.Min(1, all.Min(ev => ev.Measure)); // a pickup is measure 0 (R10.7 may start a section there)
-        FromBox.Minimum = ToBox.Minimum = first;
-        FromBox.Maximum = ToBox.Maximum = last;
-        ToBox.Value = last;
-        FromBox.Value = 1;
         var times = all.Max(ev => ev.Occurrence);
-        FromPassBox.Maximum = times;
-        FromPassBox.Value = 1;
-        _fromPassNeeded = times > 1;
-        FromPassBox.Visibility = _fromPassNeeded ? Visibility.Visible : Visibility.Collapsed;
-        if (place?.Clamp(last, times) is { } kept)
+        _batchSettings = true; // the new piece's ranges are not the user's changes
+        try
         {
-            SectionCheck.IsChecked = kept.Section;
-            FromBox.Value = kept.From;
-            ToBox.Value = kept.To;
-            FromPassBox.Value = kept.FromPass;
-            Score.KeepScroll(kept.ScrollOffset, kept.Following);
+            FromBox.Minimum = ToBox.Minimum = first;
+            FromBox.Maximum = ToBox.Maximum = last;
+            ToBox.Value = last;
+            FromBox.Value = 1;
+            FromPassBox.Maximum = times;
+            FromPassBox.Value = 1;
+            _fromPassNeeded = times > 1;
+            FromPassBox.Visibility = _fromPassNeeded ? Visibility.Visible : Visibility.Collapsed;
+            if (place?.Clamp(last, times) is { } kept)
+            {
+                SectionCheck.IsChecked = kept.Section;
+                FromBox.Value = kept.From;
+                ToBox.Value = kept.To;
+                FromPassBox.Value = kept.FromPass;
+                Score.KeepScroll(kept.ScrollOffset, kept.Following);
+            }
+        }
+        finally
+        {
+            _batchSettings = false;
+        }
+
+        if (place is null)
+        {
+            ApplyPieceSettings(); // R10.8, R14.7: the piece opens with this profile's settings for it
         }
 
         NewSession();
         RefreshRecordsHotspots();
     }
 
-    /// <summary>While another score loads, notes are not graded and practice settings cannot change.</summary>
+    /// <summary>In test mode PIANOCOACH_SLOW_LOAD holds the load of a score whose file name contains it for 5 s (E2E: settings during a load).</summary>
+    private static bool SlowLoad(ScoreEntry entry) =>
+        MidiInputService.FakePianoEnabled && Environment.GetEnvironmentVariable("PIANOCOACH_SLOW_LOAD") is { Length: > 0 } part
+        && Path.GetFileName(entry.Path).Contains(part, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// While another score loads, notes are not graded and practice settings cannot change: the loaded piece's own settings
+    /// (W33) replace the card, so an edit now would be lost.
+    /// </summary>
     private void SetLoading(bool loading)
     {
-        foreach (var control in new Control[] { HandsBox, SectionCheck, FromBox, FromPassBox, ToBox, GoalBox, RestartButton, DemoButton, ModeBox, TempoBox })
+        foreach (var control in new Control[] { HandsBox, SectionCheck, FromBox, FromPassBox, ToBox, GoalBox, RestartButton, DemoButton, ModeBox, TempoBox,
+            MetronomeCheck, LadderCheck, ChunksCheck, HandsInTurnCheck })
         {
             control.IsEnabled = !loading;
         }
@@ -691,6 +714,8 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+
+        RememberPieceSettings();
 
         // R12.6, R13.5: a chunked or hands-in-turn session keeps its goal; a change waits for the next start like any other setting.
         if (ReferenceEquals(sender, GoalBox) && _session is { Finished: false, ChunkSteps: null, HandStages: null } && !_pendingSetup)

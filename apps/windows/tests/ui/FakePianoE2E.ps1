@@ -356,6 +356,7 @@ $env:PIANOCOACH_SCORES_DIR = $scores
 # Practice history likewise goes to this run's folder (PIANOCOACH_HISTORY_DIR, test mode only).
 $historyDir = Join-Path $work 'history'
 $env:PIANOCOACH_HISTORY_DIR = $historyDir
+$env:PIANOCOACH_SLOW_LOAD = 'satie-gymnopedie' # every load of this piece is held 5 s, so the E2E can act during a load
 # A stand-in for a checkout of the private lingshf/scores repo (PIANOCOACH_PRIVATE_SCORES): one piece, read in place.
 $private = Join-Path $work 'private-scores'
 New-Item -ItemType Directory -Force (Join-Path $private 'scores') | Out-Null
@@ -698,6 +699,11 @@ try {
     Close-Settings
     $after = Text 'ProgressText'
     Check ($after -like 'Pass 1 in progress · clean streak 0/2*' -and $after -like "*$where*") "the pass keeps its place ($where) with the new goal: $after"
+    # W33: once a run has started, its settings are never replaced by saved ones; the ones in use are saved for the piece.
+    $kept = @((Get-Content (Join-Path $historyDir 'piece-settings.json') -Raw | ConvertFrom-Json).profiles.PSObject.Properties.Value |
+        ForEach-Object { $_.PSObject.Properties.Value } | Where-Object { $_.hands -eq 'Right' -and $_.goal -eq 2 })
+    $card = (Find 'GoalBox').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+    Check ($kept.Count -ge 1 -and $card -eq 2 -and (Text 'ProgressText') -like "Pass 1 in progress*$where*") "the settings changed during a run stay, are saved for the piece ($($kept.Count)) and the run goes on"
     (Find 'GoalBox').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(1)
     Click 'RestartButton'
     Wait-Until { (Text 'ProgressText') -like 'Pass 1 in progress · clean streak 0/1 · measure 1, beat 1*' } 15 'a new pass with the new settings' | Out-Null
@@ -1073,10 +1079,21 @@ try {
     Click 'DetailStart'
     Wait-Until { Find-Once 'ScoreAttribution' } 30 'practice again from the detail page' | Out-Null
     Shot '7c-library-piece' 1000
+    $slow = (Find 'ScoreBox').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()[0].Current.Name
     Select-Item 'ScoreBox' $current
     Wait-Until { -not (Text 'ScoreAttribution') } 60 'the attribution to go with the piece' | Out-Null
     Wait-Until { (Text 'ProgressText') -like 'Pass 1*' } 30 "'$current' to load again" | Out-Null
-
+    # W33: while a piece loads, none of its settings can be changed, so the settings it opens with never overwrite an edit.
+    Select-Item 'ScoreBox' $slow
+    $controls = @('HandsBox', 'ModeBox', 'GoalBox', 'MetronomeCheck', 'ChunksCheck', 'HandsInTurnCheck' | ForEach-Object { Find-Once $_ } | Where-Object { $_ })
+    $open = @($controls | Where-Object { $_.Current.IsEnabled } | ForEach-Object { $_.Current.AutomationId })
+    $early = Find-Once 'ScoreAttribution'
+    Check ($controls.Count -eq 6 -and $open.Count -eq 0 -and -not ($early -and $early.Current.Name)) "no practice setting can change while a piece loads ($($controls.Count) found, enabled: $($open -join ', '))"
+    Wait-Until { Text 'ScoreAttribution' } 60 'the slow piece to load' | Out-Null
+    Check ((Find 'MetronomeCheck').Current.IsEnabled) 'the settings can change again once it has loaded'
+    Select-Item 'ScoreBox' $current
+    Wait-Until { -not (Text 'ScoreAttribution') } 60 'the attribution to go with the piece' | Out-Null
+    Wait-Until { (Text 'ProgressText') -like 'Pass 1*' } 30 "'$current' to load again" | Out-Null
     # 7. Tempo mode at 80%: the fake piano plays in time with one early, one late and one missed event and one wrong note.
     Select-Item 'ModeBox' 'Tempo'
     $tempoBox = Wait-Until { Find 'TempoBox' } 15 'the Tempo % box'
@@ -1158,6 +1175,14 @@ try {
     Wait-Until { (History-Items).Count } 30 'the history after a restart' | Out-Null
     $kept = History-Items
     Check ($kept.Count -eq 4 -and @($kept | Where-Object { $_ -like '* · Wait · *' }).Count -eq 2 -and @($kept | Where-Object { $_ -like '* · Wait, in chunks · *' }).Count -eq 1 -and @($kept | Where-Object { $_ -like '* · Wait, hands in turn · *' }).Count -eq 1) "after a restart the history still holds the four wait sessions: $kept"
+    # W33 (R10.8, R14.7): the piece opens after a restart with this profile's last settings for it (tempo mode at 80 %).
+    $pieces = (Get-Content (Join-Path $historyDir 'piece-settings.json') -Raw | ConvertFrom-Json).profiles.PSObject.Properties.Value
+    Check (@($pieces | ForEach-Object { $_.PSObject.Properties.Value } | Where-Object { $_.mode -eq 'Tempo' -and $_.tempoPercent -eq 80 }).Count -ge 1) 'the piece settings are saved in piece-settings.json'
+    $reopened = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Tempo*(80% of*ready*') { $t } } 30 'the piece to open with its saved settings'
+    Check ([bool]$reopened) "after a restart the piece opens with its saved settings: $reopened"
+    # The steps below practise in wait mode (with a goal), so Me goes back to it; that is saved for the piece too.
+    Select-Item 'ModeBox' 'Wait'
+    Wait-Until { (Text 'ProgressText') -notlike 'Tempo*' } 15 'wait mode again' | Out-Null
     Click 'ClearHistoryButton'
     Click 'PrimaryButton'
     Wait-Until { (Text 'HistoryStatus') -like 'No finished sessions*' } 15 'the history to be cleared' | Out-Null

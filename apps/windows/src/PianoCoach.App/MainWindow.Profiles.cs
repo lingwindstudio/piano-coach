@@ -117,6 +117,11 @@ public sealed partial class MainWindow
 
         if (!_selection.Loading)
         {
+            if (switched)
+            {
+                ApplyPieceSettings(); // D11: each profile has its own settings for the piece
+            }
+
             NewSession();
         }
 
@@ -363,6 +368,10 @@ public sealed partial class MainWindow
             }
 
             await Run(() => _profiles.DeleteAsync(p.Id), $"Deleted {p.Name}.", _ => null);
+            if (_profileList.All(x => x.Id != p.Id))
+            {
+                PieceSettingsStore.Forget(p.Id);
+            }
             if (_stores.Remove(p.Id, out var store))
             {
                 store.Dispose();

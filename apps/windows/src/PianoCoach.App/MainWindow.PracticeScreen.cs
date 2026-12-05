@@ -242,6 +242,7 @@ public sealed partial class MainWindow
             _batchSettings = false;
         }
 
+        RememberPieceSettings(); // R10.8: Practise these measures keeps its section and hands for the piece
         NewSession();
     }
 

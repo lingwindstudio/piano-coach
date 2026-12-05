@@ -183,7 +183,11 @@ public sealed partial class MainWindow
             $"{_metronome.Clicks} click{(_metronome.Clicks == 1 ? "" : "s")}{(MidiInputService.FakePianoEnabled ? " (silent in test mode)" : "")}";
     }
 
-    private void OnMetronomeClick(object sender, RoutedEventArgs e) => SyncTempoBox();
+    private void OnMetronomeClick(object sender, RoutedEventArgs e)
+    {
+        SyncTempoBox();
+        RememberPieceSettings();
+    }
 
     /// <summary>The tempo setting is shown in tempo mode and, for the count-in, in wait mode with the metronome on.</summary>
     private void SyncTempoBox() => TempoBox.Visibility = TempoMode || MetronomeOn ? Visibility.Visible : Visibility.Collapsed;
