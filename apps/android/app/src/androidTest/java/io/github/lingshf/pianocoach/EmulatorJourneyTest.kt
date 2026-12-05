@@ -1116,7 +1116,8 @@ class EmulatorJourneyTest {
     /**
      * Every note of every library piece links to its engraved note, for each hand choice: this covers
      * cross-staff notes (K545, Moonlight III, Clair de lune, Arabesque 1, Liebestraum 3, the C# minor
-     * Nocturne), principal notes after graces and cadenza runs (Apple #67's cases).
+     * Nocturne), principal notes after graces and cadenza runs (Apple #67's cases). Each note's pitch
+     * and each page's layout are checked against what they replaced in AN35.
      */
     @Test
     fun everyLibraryNoteLinksToItsEngravedNote() {
@@ -1136,13 +1137,23 @@ class EmulatorJourneyTest {
                     vm.ui.value.scores
                         .firstOrNull { it.piece?.id == id },
                 ) { "$id is not bundled" }
+            val engraved = vm.ui.value.engraving
             onUi { vm.core.practise(info) }
-            waitFor("$id loaded", 180_000) {
+            waitFor("$id loaded and engraved", 180_000) {
                 val s = vm.ui.value
-                (s.selected == info && !s.loading && vm.core.loadedScore?.info == info) || s.error != null
+                (s.selected == info && !s.loading && vm.core.loadedScore?.info == info && s.engraving > engraved) || s.error != null
             }
             assertEquals(id, null, vm.ui.value.error)
             val score = checkNotNull(vm.core.loadedScore)
+            // AN35: every page's streamed layout equals the DOM walk it replaced.
+            assertTrue(
+                "$id engraved",
+                vm.ui.value.pages
+                    .isNotEmpty(),
+            )
+            vm.ui.value.pages.forEachIndexed { i, page ->
+                if (page.layout != DomPageLayout.parse(page.svg)) problems += "$id page ${i + 1}: layout differs from the DOM walk"
+            }
             // AN35: the pitches read from the MEI are exactly Verovio's per-note lookup.
             val verovio = runBlocking { vm.engine.verovioPitches(score.pitches.keys) }
             val wrong = score.pitches.filter { (note, pitch) -> verovio[note] != pitch }

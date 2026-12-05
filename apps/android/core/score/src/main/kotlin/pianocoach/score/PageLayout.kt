@@ -1,9 +1,10 @@
 package pianocoach.score
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
-import javax.xml.parsers.DocumentBuilderFactory
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.helpers.DefaultHandler
+import java.io.StringReader
+import javax.xml.parsers.SAXParserFactory
 
 /** A rectangle on an engraved page, in fractions of the page's width and height (0..1). */
 data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -63,31 +64,21 @@ data class PageLayout(
     companion object {
         val EMPTY = PageLayout(1f, emptyList())
 
-        private val TRANSLATE = Regex("""translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)""")
-        private val SCALE = Regex("""scale\(\s*(-?[\d.]+)""")
+        internal val TRANSLATE = Regex("""translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)""")
+        internal val SCALE = Regex("""scale\(\s*(-?[\d.]+)""")
         private val NUMBER = Regex("""-?\d+(?:\.\d+)?""")
 
         // Relative or one-axis path commands: their numbers are not all x, y positions.
         private val NOT_ABSOLUTE_XY = Regex("[a-zHV]")
-        private val LINE = Regex("""^\s*M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*$""")
+        internal val LINE = Regex("""^\s*M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*$""")
 
         /**
          * Reads a page as Verovio renders it with `svgViewBox`. Anything else throws
          * [IllegalArgumentException] saying why: the screen could not follow the music on it.
+         * Streamed (SAX), since a page holds hundreds of kilobytes of SVG (AN35).
          */
         fun parse(svg: String): PageLayout {
-            val factory =
-                DocumentBuilderFactory.newInstance().apply {
-                    isNamespaceAware = true
-                    runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
-                }
-            val root =
-                try {
-                    factory.newDocumentBuilder().parse(ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8))).documentElement
-                } catch (e: Exception) {
-                    throw IllegalArgumentException("the page is not readable SVG (${e.message})", e)
-                }
-            val outer = requireNotNull(viewBox(root)) { "the page has no size (viewBox)" }
+            var outer: FloatArray? = null
             var inner: FloatArray? = null
             val systems = ArrayList<Pair<String, LinkedHashMap<String, Box>>>()
             var system: LinkedHashMap<String, Box>? = null
@@ -102,65 +93,102 @@ data class PageLayout(
             val notes = HashSet<String>()
             val heads = HashMap<String, Box>()
 
-            fun walk(node: Node, dx: Float, dy: Float, measure: String?, inStaff: Boolean, note: String? = null, inHead: Boolean = false) {
-                if (node !is Element) return
-                var x = dx
-                var y = dy
-                var m = measure
-                var staff = inStaff
-                val name = node.localName ?: node.tagName
-                val classes = node.getAttribute("class").split(' ')
-                if (name == "svg" && "definition-scale" in classes) inner = viewBox(node)
-                TRANSLATE.find(node.getAttribute("transform"))?.let {
-                    x += it.groupValues[1].toFloat()
-                    y += it.groupValues[2].toFloat()
-                }
-                // Hidden placeholders (Verovio's milestones) draw nothing.
-                if ("placeholder" in classes) return
-                if ("system" in classes) {
-                    system = LinkedHashMap<String, Box>().also { systems += node.getAttribute("id") to it }
-                    drawn += floatArrayOf(Float.MAX_VALUE, -Float.MAX_VALUE)
-                }
-                if ("measure" in classes) m = node.getAttribute("id")
-                if ("staff" in classes) staff = true
-                var n = note
-                var head = inHead
-                if ("note" in classes) {
-                    n = node.getAttribute("id")
-                    notes += n
-                }
-                if ("notehead" in classes) head = true
-                if (system != null && inner != null) markDrawn(node, name, y, ::mark)
-                val size = inner
-                if (name == "use" && head && n != null && size != null) {
-                    // A notehead glyph is about 0.3 em wide and 0.25 em (a staff space) high, em = 1000 units × its scale.
-                    val em =
-                        1000f * (
-                            SCALE
-                                .find(node.getAttribute("transform"))
-                                ?.groupValues
-                                ?.get(1)
-                                ?.toFloat() ?: 1f
-                        )
-                    val b = Box(x / size[0], (y - em / 8) / size[1], (x + em * 0.3f) / size[0], (y + em / 8) / size[1])
-                    heads[n] = heads[n]?.union(b) ?: b
-                }
-                if (name == "path" && staff && m != null && size != null) {
-                    LINE.find(node.getAttribute("d"))?.let { line ->
-                        val (x1, y1, x2, y2) = line.groupValues.drop(1).map { it.toFloat() }
-                        if (y1 == y2) {
-                            val b = Box((minOf(x1, x2) + x) / size[0], (y1 + y) / size[1], (maxOf(x1, x2) + x) / size[0], (y1 + y) / size[1])
-                            system?.let { s -> s[m] = s[m]?.union(b) ?: b }
+            // What an element passes to its children; a hidden placeholder passes nothing on.
+            class Frame(val x: Float, val y: Float, val measure: String?, val staff: Boolean, val note: String?, val head: Boolean)
+            val stack = ArrayList<Frame?>()
+            val handler =
+                object : DefaultHandler() {
+                    override fun startElement(
+                        uri: String?,
+                        localName: String?,
+                        qName: String?,
+                        attributes: Attributes,
+                    ) {
+                        val parent = if (stack.isEmpty()) Frame(0f, 0f, null, false, null, false) else stack.last()
+                        if (parent == null) {
+                            stack += null
+                            return
                         }
+
+                        fun attr(name: String) = attributes.getValue(name).orEmpty()
+                        val name = localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty()
+                        if (stack.isEmpty()) outer = viewBox(attr("viewBox"))
+                        var x = parent.x
+                        var y = parent.y
+                        var m = parent.measure
+                        var staff = parent.staff
+                        val classes = attr("class").split(' ')
+                        if (name == "svg" && "definition-scale" in classes) inner = viewBox(attr("viewBox"))
+                        val transform = attr("transform")
+                        TRANSLATE.find(transform)?.let {
+                            x += it.groupValues[1].toFloat()
+                            y += it.groupValues[2].toFloat()
+                        }
+                        // Hidden placeholders (Verovio's milestones) draw nothing.
+                        if ("placeholder" in classes) {
+                            stack += null
+                            return
+                        }
+                        if ("system" in classes) {
+                            system = LinkedHashMap<String, Box>().also { systems += attr("id") to it }
+                            drawn += floatArrayOf(Float.MAX_VALUE, -Float.MAX_VALUE)
+                        }
+                        if ("measure" in classes) m = attr("id")
+                        if ("staff" in classes) staff = true
+                        var n = parent.note
+                        var head = parent.head
+                        if ("note" in classes) {
+                            n = attr("id")
+                            notes += n
+                        }
+                        if ("notehead" in classes) head = true
+                        if (system != null && inner != null) markDrawn(::attr, name, y, ::mark)
+                        val size = inner
+                        if (name == "use" && head && n != null && size != null) {
+                            // A notehead glyph is about 0.3 em wide and 0.25 em (a staff space) high, em = 1000 units × its scale.
+                            val em =
+                                1000f * (
+                                    SCALE
+                                        .find(transform)
+                                        ?.groupValues
+                                        ?.get(1)
+                                        ?.toFloat() ?: 1f
+                                )
+                            val b = Box(x / size[0], (y - em / 8) / size[1], (x + em * 0.3f) / size[0], (y + em / 8) / size[1])
+                            heads[n] = heads[n]?.union(b) ?: b
+                        }
+                        if (name == "path" && staff && m != null && size != null) {
+                            LINE.find(attr("d"))?.let { line ->
+                                val (x1, y1, x2, y2) = line.groupValues.drop(1).map { it.toFloat() }
+                                if (y1 == y2) {
+                                    val b = Box((minOf(x1, x2) + x) / size[0], (y1 + y) / size[1], (maxOf(x1, x2) + x) / size[0], (y1 + y) / size[1])
+                                    system?.let { s -> s[m] = s[m]?.union(b) ?: b }
+                                }
+                            }
+                        }
+                        stack += Frame(x, y, m, staff, n, head)
+                    }
+
+                    override fun endElement(
+                        uri: String?,
+                        localName: String?,
+                        qName: String?,
+                    ) {
+                        stack.removeAt(stack.lastIndex)
                     }
                 }
-                var child = node.firstChild
-                while (child != null) {
-                    walk(child, x, y, m, staff, n, head)
-                    child = child.nextSibling
-                }
+            try {
+                SAXParserFactory
+                    .newInstance()
+                    .apply {
+                        isNamespaceAware = true
+                        runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+                    }.newSAXParser()
+                    .parse(InputSource(StringReader(svg)), handler)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("the page is not readable SVG (${e.message})", e)
             }
-            walk(root, 0f, 0f, null, false)
+            val page = requireNotNull(outer) { "the page has no size (viewBox)" }
             val size = inner
             require(size != null) { "the page has no engraving scale (definition-scale viewBox)" }
             val staves =
@@ -177,7 +205,7 @@ data class PageLayout(
                     SystemLayout(box, measures, top, bottom)
                 }
             require(layouts.isNotEmpty()) { "no measures were found on the page" }
-            return PageLayout(outer[0] / outer[1], layouts, notes, heads)
+            return PageLayout(page[0] / page[1], layouts, notes, heads)
         }
 
         /**
@@ -185,16 +213,16 @@ data class PageLayout(
          * hairpins), ellipses, rectangles, polygons and glyphs (a `use`, whose em of 1000 units is
          * scaled by its transform, reaching about 3/4 em above its origin and 1/2 em below).
          */
-        private fun markDrawn(
-            node: Element,
+        internal fun markDrawn(
+            attr: (String) -> String,
             name: String,
             y: Float,
             mark: (Float) -> Unit,
         ) {
-            fun num(a: String) = node.getAttribute(a).toFloatOrNull() ?: 0f
+            fun num(a: String) = attr(a).toFloatOrNull() ?: 0f
             when (name) {
                 "path" -> {
-                    val d = node.getAttribute("d")
+                    val d = attr("d")
                     if (d.isNotBlank() && !NOT_ABSOLUTE_XY.containsMatchIn(d)) {
                         NUMBER.findAll(d).forEachIndexed { i, m -> if (i % 2 == 1) mark(m.value.toFloat() + y) }
                     }
@@ -209,12 +237,12 @@ data class PageLayout(
                     mark(num("y") + y + num("height"))
                 }
                 "polygon", "polyline" ->
-                    NUMBER.findAll(node.getAttribute("points")).forEachIndexed { i, m -> if (i % 2 == 1) mark(m.value.toFloat() + y) }
+                    NUMBER.findAll(attr("points")).forEachIndexed { i, m -> if (i % 2 == 1) mark(m.value.toFloat() + y) }
                 "use" -> {
                     val em =
                         1000f * (
                             SCALE
-                                .find(node.getAttribute("transform"))
+                                .find(attr("transform"))
                                 ?.groupValues
                                 ?.get(1)
                                 ?.toFloat() ?: 1f
@@ -226,9 +254,8 @@ data class PageLayout(
             }
         }
 
-        private fun viewBox(e: Element): FloatArray? =
-            e
-                .getAttribute("viewBox")
+        internal fun viewBox(value: String): FloatArray? =
+            value
                 .trim()
                 .split(Regex("[\\s,]+"))
                 .takeIf { it.size == 4 }

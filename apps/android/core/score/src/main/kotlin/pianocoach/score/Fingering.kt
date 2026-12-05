@@ -185,12 +185,36 @@ object Fingering {
         colors: Map<String, String>,
     ): String {
         if (colors.isEmpty()) return svg
-        return FING_GROUP.replace(svg) { m ->
-            val tag = m.value
-            val id = START_ID.find(tag)?.groupValues?.get(1)
-            val color = id?.let(colors::get)
-            if (color == null || !COLOR.matches(color)) tag else tag.dropLast(1) + " fill=\"$color\" color=\"$color\">"
+        // Found by its class rather than by a pattern over every group: a page is hundreds of kilobytes (AN35).
+        val out = StringBuilder(svg.length + 1024)
+        var copied = 0
+        var at = svg.indexOf(FING_CLASS)
+        while (at >= 0) {
+            val start = svg.lastIndexOf('<', at)
+            val end = svg.indexOf('>', at)
+            val isGroup =
+                start >= 0 &&
+                    end > at &&
+                    svg.indexOf('>', start) == end &&
+                    svg.startsWith("<g", start) &&
+                    !svg[start + 2].isWord() &&
+                    !svg[at - 1].isWord()
+            if (isGroup) {
+                val tag = svg.substring(start, end + 1)
+                val color =
+                    START_ID
+                        .find(tag)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.let(colors::get)
+                if (color != null && COLOR.matches(color)) {
+                    out.append(svg, copied, end).append(" fill=\"$color\" color=\"$color\"")
+                    copied = end
+                }
+            }
+            at = svg.indexOf(FING_CLASS, at + FING_CLASS.length)
         }
+        return if (copied == 0) svg else out.append(svg, copied, svg.length).toString()
     }
 
     /** A pitch as in docs/fingering.md: step, then # or b per alter, then octave (C4, F#4, Bb3). */
@@ -234,7 +258,9 @@ object Fingering {
     }
 
     // Every pitched note with its index, pitch and hand; the fingerable ones get their suggestion.
-    private val FING_GROUP = Regex("""<g\b[^>]*\bclass="fing"[^>]*>""")
+    private fun Char.isWord() = isLetterOrDigit() || this == '_'
+
+    private const val FING_CLASS = "class=\"fing\""
     private val START_ID = Regex("""\bdata-startid="#?([^"]+)"""")
     private val COLOR = Regex("#[0-9A-Fa-f]{6}")
 

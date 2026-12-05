@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -236,16 +237,21 @@ object EngravedNotes {
 data class ScorePage(val svg: String, val layout: PageLayout = PageLayout.EMPTY) {
     companion object {
         /** Engraved pages with their layouts; a page that cannot be followed fails the engraving, saying which. */
-        fun of(svgs: List<String>): List<ScorePage> =
-            svgs.mapIndexed { i, svg ->
-                val layout =
-                    try {
-                        PageLayout.parse(svg)
-                    } catch (e: IllegalArgumentException) {
-                        throw IllegalStateException("Could not lay out page ${i + 1} of the score: ${e.message}", e)
-                    }
-                ScorePage(svg, layout)
-            }
+        fun of(svgs: List<String>): List<ScorePage> = svgs.mapIndexed { i, svg -> of(i + 1, svg) }
+
+        /** Page [number] (from 1) with its layout, as [of] gives it. */
+        fun of(
+            number: Int,
+            svg: String,
+        ): ScorePage {
+            val layout =
+                try {
+                    PageLayout.parse(svg)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalStateException("Could not lay out page $number of the score: ${e.message}", e)
+                }
+            return ScorePage(svg, layout)
+        }
     }
 }
 
@@ -673,7 +679,14 @@ class ScoreEngine(
             tk.setOptions(options)
             tk.redoLayout("{}")
             val colors = if (fingering.show) Fingering.colors(xml) else emptyMap()
-            ScorePage.of((1..tk.pageCount).map { Fingering.colorSvg(tk.renderToSvg(it), colors) })
+            // Only Verovio's thread draws; each page is coloured and laid out on another while it draws the next (AN35).
+            supervisorScope {
+                (1..tk.pageCount)
+                    .map { n ->
+                        val svg = tk.renderToSvg(n)
+                        async(Dispatchers.Default) { ScorePage.of(n, Fingering.colorSvg(svg, colors)) }
+                    }.map { it.await() }
+            }
         }
 
     override suspend fun noteAt(
