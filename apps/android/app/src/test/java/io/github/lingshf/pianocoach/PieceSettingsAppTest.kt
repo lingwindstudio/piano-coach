@@ -231,4 +231,34 @@ class PieceSettingsAppTest {
             assertEquals(PieceSettings(metronome = true), slow.base.load()[piece])
             core.close()
         }
+
+    @Test
+    fun aRunStartedBeforeTheProfilesSettingsAreReadKeepsGoingWithItsSettings() =
+        runTest(UnconfinedTestDispatcher()) {
+            val piece = AppCore.historyId(twinkle.info)
+            val (_, store) = twoPlayers(SlowSettings(MemoryPieceSettingsStore()))
+            val slow = store.settings("k1") as SlowSettings
+            slow.base.save(mapOf(piece to PieceSettings(HandSelection.LEFT, tempoPercent = 70)))
+            slow.gate = CompletableDeferred()
+            val core = core(store)
+            core.selectProfile("p1")
+            runCurrent()
+
+            core.selectProfile("k1")
+            runCurrent()
+            core.practise(twinkle.info)
+            for (pitch in core.practice.view.value!!
+                .current.pitches) {
+                core.onScreenKey(pitch, true)
+                core.onScreenKey(pitch, false)
+            }
+            runCurrent()
+            assertEquals(1, core.practice.report()!!.completedEvents)
+            slow.gate!!.complete(Unit)
+            runCurrent()
+            assertEquals("the late read does not restart the run", 1, core.practice.report()!!.completedEvents)
+            assertEquals(PieceSettings(), core.shown())
+            assertEquals("the run's settings become the piece's own", emptyMap<String, PieceSettings>(), slow.base.load())
+            core.close()
+        }
 }

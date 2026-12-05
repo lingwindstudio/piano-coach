@@ -2124,6 +2124,11 @@ class AppCore(
                     read.await()
                     // A change made meanwhile is kept, not replaced by the file.
                     if (slot !== next || loaded !== score || historyId(info) in next.settingsEditedEarly) return@launch
+                    if (practice.view.value?.started == true) {
+                        // A run already under way keeps its settings, which become the piece's own.
+                        keepShownSettings(next, historyId(info))
+                        return@launch
+                    }
                     restoreSettings(info, score)
                     restartPractice()
                 }
@@ -2166,6 +2171,16 @@ class AppCore(
         val now = PieceSettings(u.hands, u.section, u.tempoPercent, u.tempoLadder, u.chunks, u.handsInTurn, u.metronome)
         if ((s.settings[id] ?: PieceSettings()) == now) return
         if (!s.settingsRead.isCompleted || s.settingsFailed) s.settingsEditedEarly += id
+        keepShownSettings(s, id)
+    }
+
+    private fun keepShownSettings(
+        s: Slot,
+        id: String,
+    ) {
+        val u = _ui.value
+        val now = PieceSettings(u.hands, u.section, u.tempoPercent, u.tempoLadder, u.chunks, u.handsInTurn, u.metronome)
+        if ((s.settings[id] ?: PieceSettings()) == now) return
         s.settings = if (now == PieceSettings()) s.settings - id else s.settings + (id to now)
         saveSettings(s)
     }
