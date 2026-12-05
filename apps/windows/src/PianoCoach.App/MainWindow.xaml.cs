@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly MidiInputService _input = new();
     private readonly DemoPlayer _demo;
+    private readonly NoteEcho _echo;
 
     // The piano the running demo plays on (null: this PC). Routing is automatic (D8): a connected piano, else the PC.
     private MidiDeviceEntry? _demoPiano;
@@ -84,6 +85,10 @@ public sealed partial class MainWindow : Window
         Score.FollowChanged += (_, _) => FollowButton.Visibility = Score.Following ? Visibility.Collapsed : Visibility.Visible;
         _demo.Failed += ex => Show(InfoBarSeverity.Error, "Demo stopped", ex.Message);
         _ = _demo.WarmUp();
+        // Input without a sound of its own (computer keyboard, on-screen keys) sounds here as it is played; a piano does not.
+        _echo = new NoteEcho(async () => MidiInputService.FakePianoEnabled ? new SilentDemoOutput() : await SynthOutput.OpenAsync());
+        _echo.Failed += ex => _log.Error("Note sound", ex);
+        _ = _echo.WarmUp();
         _tempoTimer = DispatcherQueue.CreateTimer();
         _tempoTimer.Interval = TimeSpan.FromMilliseconds(10);
         _tempoTimer.Tick += (_, _) => _log.Guard("Tempo tick", OnTempoTick, ReportFailure);
@@ -92,15 +97,31 @@ public sealed partial class MainWindow : Window
         _played = new InputInbox<QueuedInput>(() => Now);
         _input.NoteReceived += (connection, n) =>
         {
+            if (_input.ConnectedKeyboard is not null && _input.IsCurrent(connection))
+            {
+                if (n.IsPlayedNote)
+                {
+                    _echo.NoteOn(n.Pitch);
+                }
+                else
+                {
+                    _echo.NoteOff(n.Pitch);
+                }
+            }
+
             _played.Add(new QueuedInput(connection, n, n.Pitch));
+            _log.Debug($"Input {connection}: {n.Kind} {NoteName(n.Pitch)} velocity {n.Velocity}");
             OnUi("Input", () => Advance());
         };
         _input.ConnectionLost += d => OnUi("Device lost", () => OnDeviceLost(d));
         Keyboard.NotePressed += pitch =>
         {
+            _echo.NoteOn(pitch);
+            _log.Debug($"On-screen key: {NoteName(pitch)}");
             _played.Add(new QueuedInput(-1, null, pitch));
             Advance();
         };
+        Keyboard.NoteReleased += _echo.NoteOff;
         _input.FakeScript = FakeScript;
         DeviceBox.ItemsSource = new[] { MidiInputService.ComputerKeyboardDevice };
         DeviceBox.SelectionChanged += (_, _) => UpdateConnectButton();
@@ -114,6 +135,7 @@ public sealed partial class MainWindow : Window
             if (a.WindowActivationState == WindowActivationState.Deactivated)
             {
                 _input.ConnectedKeyboard?.ReleaseAll(); // its key-up events go to another window now
+                _echo.ReleaseAll();
             }
         };
         Closed += (_, e) =>
@@ -147,6 +169,7 @@ public sealed partial class MainWindow : Window
 
             LeaveQuickFixForAnotherScore();
             (_quickFixSound as IDisposable)?.Dispose();
+            _echo.Dispose();
             _closed = true;
             _tempoTimer.Stop();
             StopWaitCountIn();
@@ -814,6 +837,9 @@ public sealed partial class MainWindow : Window
             {
                 Notice.IsOpen = false;
             }
+
+            _log.Info($"Practice started: {(_selection.CurrentKey as ScoreEntry)?.Title ?? "score"}, {(TempoMode ? "tempo" : HandsInTurnOn ? "hands in turn" : "wait")} mode, hands {SelectedHands}, "
+                + $"{(section is null ? "whole piece" : $"measures {section.From}–{section.To}")}, input {_connectedDevice?.ToString() ?? "on-screen keyboard"}");
         }
         catch (ArgumentException ex)
         {
@@ -972,7 +998,8 @@ public sealed partial class MainWindow : Window
         if (note.IsPlayedNote)
         {
             _receivedNotes++;
-            MidiActivity.Text = $"Receiving: {_receivedNotes} note{(_receivedNotes == 1 ? "" : "s")}, last {NoteName(note.Pitch)} (velocity {note.Velocity})";
+            MidiActivity.Text = $"Receiving: {_receivedNotes} note{(_receivedNotes == 1 ? "" : "s")}, last {NoteName(note.Pitch)} (velocity {note.Velocity})"
+                + (_input.ConnectedKeyboard is not null ? $" · sounded on this PC: {_echo.Sounded}" : "");
             OnPlayed(note.Pitch, time);
         }
     }
@@ -1623,6 +1650,7 @@ public sealed partial class MainWindow : Window
         UpdateConnectButton();
         DeviceStatus.Text = $"Connecting to {device}…";
         StopDemoOnPiano("switching device");
+        _echo.ReleaseAll();
         var previousOut = _connectedOut;
         try
         {
@@ -1693,6 +1721,7 @@ public sealed partial class MainWindow : Window
         var before = fake?.Received.Count ?? 0;
         StopDemoOnPiano("disconnect");
         _input.Disconnect();
+        _echo.ReleaseAll();
         UpdateKeyMap();
         ReportUnconfirmedRelease(_connectedOut);
         _connectedOut = null;
@@ -1709,15 +1738,20 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnKey(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e, bool down)
     {
-        if (_input.ConnectedKeyboard is not { } keys || e.Key is < Windows.System.VirtualKey.A or > Windows.System.VirtualKey.Z || (down && (_quickFix is not null || _screen != Screen.Practice)))
+        if (_input.ConnectedKeyboard is not { } keys || KeyboardLetter(e) is not { } key)
         {
             return;
         }
 
-        var key = (char)e.Key;
         if (!down)
         {
             e.Handled = keys.KeyUp(key);
+            return;
+        }
+
+        if (_quickFix is not null || _screen != Screen.Practice)
+        {
+            _log.Debug($"Key {key} not played: {(_quickFix is not null ? "quick fix" : $"{_screen} page")}");
             return;
         }
 
@@ -1727,6 +1761,7 @@ public sealed partial class MainWindow : Window
         if (focused is TextBox or PasswordBox or RichEditBox || PickerPanel.Visibility == Visibility.Visible
             || Held(Windows.System.VirtualKey.Control) || Held(Windows.System.VirtualKey.Menu))
         {
+            _log.Debug($"Key {key} not played: {(focused is TextBox or PasswordBox or RichEditBox ? $"text box {(focused as FrameworkElement)?.Name} has the focus" : "picker open or Ctrl/Alt held")}");
             return;
         }
 
@@ -1738,6 +1773,27 @@ public sealed partial class MainWindow : Window
 
         e.Handled = keys.KeyDown(key);
     }
+
+    /// <summary>
+    /// The upper-case letter of a key event. An input method (e.g. Chinese Pinyin) reports letter keys it takes as
+    /// VK_PROCESSKEY (229); the physical key's scan code still names the letter.
+    /// </summary>
+    private static char? KeyboardLetter(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        var vk = (int)e.Key;
+        if (vk is < 'A' or > 'Z')
+        {
+            vk = e.Key == ProcessKey || vk == 0 ? (int)MapVirtualKeyW(e.KeyStatus.ScanCode, 1) : 0;
+        }
+
+        return vk is >= 'A' and <= 'Z' ? (char)vk : null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint code, uint mapType);
+
+    /// <summary>VK_PROCESSKEY: a key an input method took (not in the WinRT VirtualKey enum).</summary>
+    private const Windows.System.VirtualKey ProcessKey = (Windows.System.VirtualKey)229;
 
     /// <summary>Shows which letters play which keys while the computer keyboard is connected (on the keys, and as text).</summary>
     private void UpdateKeyMap()
@@ -1751,6 +1807,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDeviceLost(MidiDeviceEntry device)
     {
+        _echo.ReleaseAll();
         UpdateKeyMap();
         var demoStopped = _demo.Active && _demoPiano is not null;
         StopDemoOnPiano("piano lost");

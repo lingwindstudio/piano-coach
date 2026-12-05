@@ -47,6 +47,14 @@ public static class PcWin {
     System.Threading.Thread.Sleep(holdMs);
     keybd_event((byte)key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
   }
+  [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint mapType);
+  // A letter key as an input method (Chinese Pinyin) hands it on: VK_PROCESSKEY with the physical key's scan code.
+  public static void TapIme(char key, int holdMs) {
+    var scan = (byte)MapVirtualKeyW(key, 0 /* MAPVK_VK_TO_VSC */);
+    keybd_event(0xE5, scan, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(holdMs);
+    keybd_event((byte)key, scan, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+  }
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
   // A real left click at a screen point (physical pixels), like a user with a mouse.
@@ -712,6 +720,8 @@ try {
     $report = Text 'ReportText'
     Check ($report -match 'goal reached' -and $report -notmatch 'wrong note') "a short piece is completed with the computer keyboard only, no wrong notes`n$report"
     Check ((Text 'MidiActivity') -match 'velocity 80\)') "keyboard notes have the fixed velocity: $(Text 'MidiActivity')"
+    $sounded = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ($sounded -ge 16) "the computer keyboard has no sound of its own, so its notes sound on this PC ($sounded)"
     Shot '5b-computer-keyboard' -Settle 500
     # P10 practise in chunks (R12): the 4-measure scale is m. 1–2, then m. 3–4, then m. 1–4; with goal 1 each step needs one clean pass.
     (Wait-Until { Find 'ChunksCheck' } 15 'the chunks option').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
@@ -768,6 +778,36 @@ try {
     Select-Item 'HandsBox' 'Both'
     (Find 'GoalBox').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(3)
 
+    # The b592 QWERTY bug: a library piece is practised with real key presses, the way an input method (Chinese Pinyin)
+    # hands letters on (ProcessKey + scan code), with the Demo button focused. D is a note then, not the demo shortcut,
+    # and no key clicks the focused button; each note sounds on this PC and is matched.
+    $scale = (Find 'ScoreBox').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()[0].Current.Name
+    Set-Text 'LibrarySearch' 'tigers'
+    $row = Wait-Until { $r = @(Library-Rows); if ($r.Count -eq 1) { $r[0] } } 10 "'tigers' to leave one piece"
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Click 'LibraryOpen'
+    Wait-Until { Find-Once 'DetailStart' } 30 'the Two Tigers detail page' | Out-Null
+    Click 'DetailStart'
+    Wait-Until { (Text 'ProgressText') -like 'Pass 1 in progress*measure 1, beat 1*' } 60 'Two Tigers to load' | Out-Null
+    Select-Item 'HandsBox' 'Right'
+    Wait-Until { (Text 'ProgressText') -like '*measure 1, beat 1: C4' } 15 'a right-hand Two Tigers session' | Out-Null
+    $soundedBefore = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Go-Page 'Practice'
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    (Wait-Until { Find 'DemoButton' } 15 'the Demo button').SetFocus()
+    Start-Sleep -Milliseconds 300
+    foreach ($k in 'ASDA'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 150 }
+    $tigers = Wait-Until { $t = Text 'ProgressText'; if ($t -like '*measure 2, beat 1*') { $t } } 15 'Two Tigers to move on to measure 2'
+    $activity = Text 'MidiActivity'
+    $soundedAfter = if ($activity -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Demo') "C D E C typed through an input method are matched, the demo stays off: $tigers"
+    Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
+    $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
+    Set-Text 'LibrarySearch' ''
+    Select-Item 'HandsBox' 'Both'
+    Select-Item 'ScoreBox' $scale
+    Wait-Until { (Text 'ProgressText') -like 'Pass 1*' } 30 "'$scale' to load again" | Out-Null
     # 6. Import through the real file picker: a non-MusicXML file shows an error, a compressed .mxl is added, then deleted.
     $tag = [guid]::NewGuid().ToString('N').Substring(0, 8)
     Click 'DisconnectButton'

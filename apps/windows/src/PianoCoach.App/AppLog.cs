@@ -31,6 +31,9 @@ internal sealed class AppLog
 
     public void Info(string message) => Write("INFO ", message);
 
+    /// <summary>Detail for diagnosing input (each note and dropped key); written like <see cref="Info"/>.</summary>
+    public void Debug(string message) => Write("DEBUG", message);
+
     public void Error(string where, Exception error) => Write("ERROR", $"{where}: {error}");
 
     /// <summary>
