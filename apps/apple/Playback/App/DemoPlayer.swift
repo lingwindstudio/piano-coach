@@ -1,11 +1,12 @@
 import Foundation
 import Observation
 import PlaybackCore
+/// Plays a score through a `NoteOutput` with the highlight following along. Speed scales the
+/// written tempo; demo playback never counts as practice. Note, velocity and pedal timing live in
+/// `DemoCursor`. Pausing, stopping or finishing releases the notes it played, lifts the pedal and calls
+/// `endDemo` (CC123).
 import Practice
 
-/// Plays a score through a `NoteOutput` with the highlight following along. Speed scales the
-/// written tempo; demo playback never counts as practice. Note timing lives in `DemoCursor`. Pausing,
-/// stopping or finishing releases the notes it played and calls `endDemo` (CC123).
 @MainActor
 @Observable
 final class DemoPlayer {
@@ -113,10 +114,12 @@ final class DemoPlayer {
         }
         for action in actions {
             switch action {
-            case .on(let pitch):
-                output.noteOn(pitch: pitch, velocity: 80)
+            case .on(let pitch, let velocity):
+                output.noteOn(pitch: pitch, velocity: velocity)
             case .off(let pitch):
                 output.noteOff(pitch: pitch)
+            case .pedal(let down):
+                output.sustain(down)
             }
         }
     }

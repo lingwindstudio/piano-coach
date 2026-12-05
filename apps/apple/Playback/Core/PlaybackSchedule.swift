@@ -1,31 +1,49 @@
 import Practice
+/// One note the demo plays, in score milliseconds at the written tempo.
 import ScoreCore
 
-/// One note the demo plays, in score milliseconds at the written tempo.
+/// The sustain pedal going down or up, from the score's pedal marks (never graded).
+
+/// Notes sounding from a moment on, for the follow-along highlight.
+
+/// Where a measure starts, in score milliseconds at the written tempo.
+
+/// Demo playback plan built from the Verovio timemap. Tied notes sound once, for the whole tie, with
+/// the velocity of the written dynamics and accents and the length of staccato; pedal marks become
+/// sustain. Demo playback never counts as a pass (docs/domain.md, glossary).
+
+/// Places the MEI's pedal and dynamic marks on the timemap's clock, once per time their measure is played.
+
+/// Written levels by time. A mark applies from its moment on to every staff; where marks on several
+/// staves share a moment, each staff takes its own.
 public struct ScheduledNote: Sendable, Equatable {
     public var startMs: Double
     public var endMs: Double
     public var pitch: UInt8
     public var noteID: String
+    /// From the written dynamics and accents.
+    public var velocity: UInt8 = PlaybackSchedule.defaultVelocity
 }
-
-/// Notes sounding from a moment on, for the follow-along highlight.
+public struct PedalChange: Sendable, Equatable {
+    public var timeMs: Double
+    public var down: Bool
+}
 public struct HighlightFrame: Sendable, Equatable {
     public var timeMs: Double
     public var noteIDs: [String]
 }
-
-/// Where a measure starts, in score milliseconds at the written tempo.
 public struct MeasureMark: Sendable, Equatable {
     public var timeMs: Double
     /// The MEI `measure` id.
     public var measureID: String
 }
-
-/// Demo playback plan built from the Verovio timemap. Tied notes sound once, for the whole tie.
-/// Demo playback never counts as a pass (docs/domain.md, glossary).
 public struct PlaybackSchedule: Sendable {
+    /// Before the first dynamic mark (mf).
+    public static let defaultVelocity: UInt8 = 80
+
     public private(set) var notes: [ScheduledNote] = []
+    /// In time order; at one moment a lift comes before a press, so a pedal change catches the new notes only.
+    public private(set) var pedals: [PedalChange] = []
     public private(set) var frames: [HighlightFrame] = []
     /// Measure starts in time order, including measures where nothing sounds.
     public private(set) var measures: [MeasureMark] = []
@@ -46,6 +64,8 @@ public struct PlaybackSchedule: Sendable {
                 frames.append(HighlightFrame(timeMs: entry.tstamp, noteIDs: visible))
             }
         }
+        let controls = Controls(timemap: timemap, mei: mei, onTime: onTime)
+        let dynamics = controls.dynamics
         for (id, start) in onTime where !mei.tieEnds.contains(id) {
             guard let pitch = pitches[id], let staff = mei.staffOfNote[id], hands.staves.contains(staff) else {
                 continue
@@ -55,11 +75,24 @@ public struct PlaybackSchedule: Sendable {
             while let next = mei.tieTargets[last], seen.insert(next).inserted {
                 last = next
             }
-            let end = offTime[last] ?? offTime[id] ?? start
-            notes.append(ScheduledNote(startMs: start, endMs: max(end, start), pitch: pitch, noteID: id))
+            let end = max(offTime[last] ?? offTime[id] ?? start, start)
+            let artics = mei.articulationsOfNote[id] ?? []
+            let length = Self.lengthFactors.compactMap { artics.contains($0.key) ? $0.value : nil }.min() ?? 1
+            let accent = Self.accents.compactMap { artics.contains($0.key) ? $0.value : nil }.max() ?? 0
+            let level = Int(dynamics.velocity(at: start, staff: staff) ?? Self.defaultVelocity)
+            notes.append(
+                ScheduledNote(
+                    startMs: start, endMs: start + (end - start) * length, pitch: pitch, noteID: id,
+                    velocity: UInt8(min(127, level + accent))))
         }
         notes.sort { ($0.startMs, $0.pitch) < ($1.startMs, $1.pitch) }
+        pedals = controls.pedals
     }
+
+    /// Share of the written length a note sounds: staccato half, staccatissimo and spiccato a quarter.
+    static let lengthFactors: [String: Double] = ["stacc": 0.5, "stacciss": 0.25, "spicc": 0.25]
+    /// Velocity added by an accent or marcato.
+    static let accents: [String: Int] = ["acc": 20, "marc": 30]
 
     /// Index of the last frame starting at or before `timeMs`.
     public func frameIndex(at timeMs: Double) -> Int? {
@@ -91,5 +124,82 @@ public struct PlaybackSchedule: Sendable {
     /// Notes already started and still held at `timeMs`, to re-sound them when playback resumes.
     public func notesSounding(at timeMs: Double) -> [ScheduledNote] {
         notes.filter { $0.startMs < timeMs && $0.endMs > timeMs }
+    }
+}
+private struct Controls {
+    var pedals: [PedalChange] = []
+    var dynamics = Dynamics()
+
+    init(timemap: [TimemapEntry], mei: MEIIndex, onTime: [String: Double]) {
+        var tempos: [Double] = []
+        var tempo = 120.0
+        var starts: [String: [Int]] = [:]
+        for (k, entry) in timemap.enumerated() {
+            tempo = entry.tempo ?? tempo
+            tempos.append(tempo)
+            if let measure = entry.measureOn { starts[measure, default: []].append(k) }
+        }
+        /// Score milliseconds `quarters` after the timemap entry `k`, at the tempo in force there.
+        func time(from k: Int, after quarters: Double) -> Double {
+            let target = timemap[k].qstamp + quarters
+            var j = k
+            while j + 1 < timemap.count, timemap[j + 1].qstamp <= target + 1e-6 { j += 1 }
+            let rest = target - timemap[j].qstamp
+            return timemap[j].tstamp + (abs(rest) < 1e-6 ? 0 : rest * 60_000 / max(tempos[j], 1e-3))
+        }
+        var levels: [(timeMs: Double, staff: Int?, velocity: UInt8)] = []
+        for control in mei.controls {
+            var times: [Double] = []
+            if let note = control.startID {
+                times = onTime[note].map { [$0] } ?? []
+            } else if let tstamp = control.tstamp {
+                let beat = mei.beatQuartersOfMeasureID[control.measureID] ?? 1
+                times = (starts[control.measureID] ?? []).map { time(from: $0, after: (tstamp - 1) * beat) }
+            }
+            for ms in times {
+                switch control.kind {
+                case .pedal(.down): pedals.append(PedalChange(timeMs: ms, down: true))
+                case .pedal(.up): pedals.append(PedalChange(timeMs: ms, down: false))
+                case .pedal(.bounce):
+                    pedals.append(PedalChange(timeMs: ms, down: false))
+                    pedals.append(PedalChange(timeMs: ms, down: true))
+                case .dynamic(let velocity): levels.append((ms, control.staff, velocity))
+                }
+            }
+        }
+        // Stable: a lift sorts before a press at the same moment, and a bounce stays up-then-down.
+        pedals = pedals.enumerated()
+            .sorted {
+                ($0.element.timeMs, $0.element.down ? 1 : 0, $0.offset) < (
+                    $1.element.timeMs, $1.element.down ? 1 : 0, $1.offset
+                )
+            }
+            .map(\.element)
+        dynamics = Dynamics(levels)
+    }
+}
+struct Dynamics {
+    private var moments: [(timeMs: Double, byStaff: [Int?: UInt8], first: UInt8)] = []
+
+    init() {}
+
+    init(_ levels: [(timeMs: Double, staff: Int?, velocity: UInt8)]) {
+        for level in levels.sorted(by: { $0.timeMs < $1.timeMs }) {
+            if let last = moments.last, abs(last.timeMs - level.timeMs) <= Self.toleranceMs {
+                if moments[moments.count - 1].byStaff[level.staff] == nil {
+                    moments[moments.count - 1].byStaff[level.staff] = level.velocity
+                }
+            } else {
+                moments.append((level.timeMs, [level.staff: level.velocity], level.velocity))
+            }
+        }
+    }
+
+    /// Timemap times are whole milliseconds; a mark this close to a note's onset is on it.
+    static let toleranceMs = 1.0
+
+    func velocity(at timeMs: Double, staff: Int) -> UInt8? {
+        guard let k = moments.lastIndex(where: { $0.timeMs <= timeMs + Self.toleranceMs }) else { return nil }
+        return moments[k].byStaff[staff] ?? moments[k].first
     }
 }

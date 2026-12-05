@@ -2,25 +2,37 @@ import AVFoundation
 import InputCore
 import Observation
 import PlaybackCore
+/// Where demo notes and on-screen keyboard notes sound: the device speaker or the piano over MIDI.
 import Practice
 
-/// Where demo notes and on-screen keyboard notes sound: the device speaker or the piano over MIDI.
+/// AVAudioEngine + AVAudioUnitSampler playing `PianoSound/Piano.sf2`, the CC0 FreePats
+/// "Upright Piano KW" fetched by `SoundFont/fetch-soundfont.sh`. If it is missing or can't be
+/// loaded, the sampler's built-in tone is used and the reason is shown.
+
+/// Sends notes to the connected piano, so the FP-10 itself plays the demo. One per demo run on that
+/// piano; its first failure is kept (a later successful send does not clear it), and pianos whose
+/// notes could not be released stay in `MIDIManager.health`. Letting go of the piano
+/// (`MIDIManager.cleanUp`) retires the run at once: its held notes are released and nothing more
+/// reaches the piano, even before the demo itself pauses.
+
+/// The sampler also sounds the count-in and metronome clicks (R14.6).
+
+/// A click output that can never sound, for UI tests of a click-audio failure (R14):
+/// `-uiTestFailClickAudio YES`.
 @MainActor
 protocol NoteOutput: AnyObject {
     /// Makes the output ready to sound. `false` means it can't, with the reason in the UI.
     func prepare() -> Bool
     func noteOn(pitch: UInt8, velocity: UInt8)
     func noteOff(pitch: UInt8)
+    /// Sustain pedal (CC64) down or up, from the score's pedal marks.
+    func sustain(_ down: Bool)
     func allNotesOff()
     /// Called after the demo released its own notes (pause, stop, end, switching output): a piano is
     /// also sent all notes off (CC123) in case a note-off was lost. The speaker has nothing more to do,
     /// so on-screen keyboard notes keep sounding.
     func endDemo()
 }
-
-/// AVAudioEngine + AVAudioUnitSampler playing `PianoSound/Piano.sf2`, the CC0 FreePats
-/// "Upright Piano KW" fetched by `SoundFont/fetch-soundfont.sh`. If it is missing or can't be
-/// loaded, the sampler's built-in tone is used and the reason is shown.
 @MainActor
 @Observable
 final class SamplerOutput: NoteOutput {
@@ -98,7 +110,12 @@ final class SamplerOutput: NoteOutput {
         sounding.remove(pitch)
     }
 
+    func sustain(_ down: Bool) {
+        sampler.sendController(64, withValue: down ? 127 : 0, onChannel: 0)
+    }
+
     func allNotesOff() {
+        sustain(false)
         for pitch in sounding {
             sampler.stopNote(pitch, onChannel: 0)
         }
@@ -107,12 +124,6 @@ final class SamplerOutput: NoteOutput {
 
     func endDemo() {}
 }
-
-/// Sends notes to the connected piano, so the FP-10 itself plays the demo. One per demo run on that
-/// piano; its first failure is kept (a later successful send does not clear it), and pianos whose
-/// notes could not be released stay in `MIDIManager.health`. Letting go of the piano
-/// (`MIDIManager.cleanUp`) retires the run at once: its held notes are released and nothing more
-/// reaches the piano, even before the demo itself pauses.
 @MainActor
 @Observable
 final class MIDIDeviceOutput: NoteOutput {
@@ -142,6 +153,10 @@ final class MIDIDeviceOutput: NoteOutput {
         run?.noteOff(pitch)
     }
 
+    func sustain(_ down: Bool) {
+        run?.sustain(down)
+    }
+
     func allNotesOff() {
         run?.allNotesOff()
     }
@@ -150,12 +165,7 @@ final class MIDIDeviceOutput: NoteOutput {
         allNotesOff()
     }
 }
-
-/// The sampler also sounds the count-in and metronome clicks (R14.6).
 extension SamplerOutput: ClickOutput {}
-
-/// A click output that can never sound, for UI tests of a click-audio failure (R14):
-/// `-uiTestFailClickAudio YES`.
 @MainActor
 final class FailingClickOutput: ClickOutput {
     static let enabledKey = "uiTestFailClickAudio"

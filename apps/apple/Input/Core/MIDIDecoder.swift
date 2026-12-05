@@ -1,12 +1,14 @@
 /// A note message from any input source, already normalized by rule R2:
 /// note-on with velocity 0 is a release.
+
+/// Decodes Universal MIDI Packets (as delivered by `MIDIEventList`) and MIDI 1.0 byte streams.
+/// Channels and groups are ignored (R2).
+
+/// Encodes MIDI 1.0 channel voice messages as UMP words (type 0x2), for output to a piano.
 public enum NoteMessage: Sendable, Equatable {
     case on(pitch: UInt8, velocity: UInt8)
     case off(pitch: UInt8)
 }
-
-/// Decodes Universal MIDI Packets (as delivered by `MIDIEventList`) and MIDI 1.0 byte streams.
-/// Channels and groups are ignored (R2).
 public enum MIDIDecoder {
     /// Number of 32-bit words in a UMP whose first word is `word`.
     public static func packetWordCount(_ word: UInt32) -> Int {
@@ -109,8 +111,6 @@ public enum MIDIDecoder {
         }
     }
 }
-
-/// Encodes MIDI 1.0 channel voice messages as UMP words (type 0x2), for output to a piano.
 public enum MIDIEncoder {
     public static func noteOn(pitch: UInt8, velocity: UInt8, channel: UInt8 = 0, group: UInt8 = 0) -> UInt32 {
         word(status: 0x9, channel: channel, group: group, data1: pitch, data2: velocity)
@@ -123,6 +123,11 @@ public enum MIDIEncoder {
     /// Control change 123 (all notes off).
     public static func allNotesOff(channel: UInt8 = 0, group: UInt8 = 0) -> UInt32 {
         word(status: 0xB, channel: channel, group: group, data1: 123, data2: 0)
+    }
+
+    /// Control change 64 (sustain pedal): 127 down, 0 up.
+    public static func sustain(down: Bool, channel: UInt8 = 0, group: UInt8 = 0) -> UInt32 {
+        word(status: 0xB, channel: channel, group: group, data1: 64, data2: down ? 127 : 0)
     }
 
     private static func word(status: UInt8, channel: UInt8, group: UInt8, data1: UInt8, data2: UInt8) -> UInt32 {

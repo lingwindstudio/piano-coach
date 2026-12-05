@@ -39,6 +39,12 @@ public struct MEIIndex: Sendable {
     public private(set) var staffOrder: [Int] = []
     /// 0-based position of each note's `<measure>` among all `<measure>` elements of the MEI.
     public private(set) var measureOrdinalOfNote: [String: Int] = [:]
+    /// Quarter notes per beat (`@tstamp` unit) of each measure id, from the meter in force (1 without one).
+    public private(set) var beatQuartersOfMeasureID: [String: Double] = [:]
+    /// Pedal and dynamic marks in document order, for playback only (pedal is never graded).
+    public private(set) var controls: [MEIControl] = []
+    /// MEI `@artic` values (`stacc`, `acc`, …) of each note, its own and its chord's.
+    public private(set) var articulationsOfNote: [String: Set<String>] = [:]
 
     public init(mei: Data) throws {
         let delegate = Delegate()
@@ -62,8 +68,18 @@ public struct MEIIndex: Sendable {
         /// `<measure>` elements started so far.
         private var measures = 0
         private var meterQuarters: Double?
+        private var beatQuarters = 1.0
+        private var measureID: String?
         private var scoreDefs = 0
         private var inFirstScoreDef = false
+        private var noteID: String?
+        private var chordNotes: [String] = []
+        private var chordArtics: Set<String> = []
+        /// The `<dynam>` being read and its text so far.
+        private var dynam: MEIControl?
+        private var dynamVelocity: UInt8?
+        private var dynamText = ""
+        private var inNote = false
 
         func parser(
             _ parser: XMLParser,
@@ -77,8 +93,10 @@ public struct MEIIndex: Sendable {
             case "measure":
                 measures += 1
                 measure = attributes["n"].flatMap(Int.init)
+                measureID = id
                 if let id {
                     index.measureIDs.append(id)
+                    index.beatQuartersOfMeasureID[id] = beatQuarters
                     if let measure { index.measureNumberByID[id] = measure }
                 }
                 if let measure, let meterQuarters, index.meterQuartersOfMeasure[measure] == nil {
@@ -99,12 +117,41 @@ public struct MEIIndex: Sendable {
             case "chord":
                 chordStaff = attributes["staff"].flatMap(Int.init)
                 chordGrace = attributes["grace"] != nil
+                chordNotes = []
+                chordArtics = Self.artics(attributes["artic"])
             case "note":
+                inNote = true
+                noteID = id
                 if let id {
                     index.staffOfNote[id] = attributes["staff"].flatMap(Int.init) ?? chordStaff ?? staff
                     index.measureOfNote[id] = measure
                     if measures > 0 { index.measureOrdinalOfNote[id] = measures - 1 }
                     if chordGrace || attributes["grace"] != nil { index.graceNotes.insert(id) }
+                    chordNotes.append(id)
+                    addArtics(Self.artics(attributes["artic"]), to: id)
+                }
+            case "artic":
+                let artics = Self.artics(attributes["artic"])
+                if inNote {
+                    if let noteID { addArtics(artics, to: noteID) }
+                } else {
+                    chordArtics.formUnion(artics)
+                }
+            case "pedal", "dynam":
+                guard let measureID else { break }
+                let control = MEIControl(
+                    kind: .dynamic(velocity: 0), measureID: measureID,
+                    tstamp: attributes["tstamp"].flatMap(Double.init),
+                    startID: attributes["startid"].map(Self.reference),
+                    staff: attributes["staff"].flatMap { Int($0.split(separator: " ").first ?? "") })
+                if name == "dynam" {
+                    dynam = control
+                    dynamText = ""
+                    dynamVelocity = attributes["val"].flatMap(Double.init).map(Self.velocity)
+                } else if let direction = attributes["dir"].flatMap(MEIControl.Pedal.init(rawValue:)) {
+                    var pedal = control
+                    pedal.kind = .pedal(direction)
+                    index.controls.append(pedal)
                 }
             case "tie":
                 if let start = attributes["startid"].map(Self.reference),
@@ -123,25 +170,88 @@ public struct MEIIndex: Sendable {
             guard let count = count.flatMap(Double.init), let unit = unit.flatMap(Double.init), count > 0, unit > 0
             else { return }
             meterQuarters = count * 4 / unit
+            beatQuarters = 4 / unit
             if let measure {
                 index.meterQuartersOfMeasure[measure] = meterQuarters
             }
+            if let measureID {
+                index.beatQuartersOfMeasureID[measureID] = beatQuarters
+            }
+        }
+
+        private func addArtics(_ artics: Set<String>, to note: String) {
+            guard !artics.isEmpty else { return }
+            index.articulationsOfNote[note, default: []].formUnion(artics)
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            if dynam != nil { dynamText += string }
         }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
             if name == "staff" {
                 staff = nil
+            } else if name == "note" {
+                inNote = false
+                noteID = nil
             } else if name == "chord" {
+                for note in chordNotes { addArtics(chordArtics, to: note) }
+                chordNotes = []
+                chordArtics = []
                 chordStaff = nil
                 chordGrace = false
             } else if name == "scoreDef" {
                 inFirstScoreDef = false
+            } else if name == "dynam", var control = dynam {
+                dynam = nil
+                // Without `@val`, the marking's text if it is a level (pp, mf, …); sf and the like are not.
+                guard let velocity = dynamVelocity ?? MEIControl.velocity(ofMarking: dynamText) else { return }
+                control.kind = .dynamic(velocity: velocity)
+                index.controls.append(control)
             }
+        }
+
+        private static func artics(_ value: String?) -> Set<String> {
+            Set((value ?? "").split(separator: " ").map(String.init))
+        }
+
+        private static func velocity(_ value: Double) -> UInt8 {
+            UInt8(min(127, max(1, value.rounded())))
         }
 
         private static func reference(_ value: String) -> String {
             value.hasPrefix("#") ? String(value.dropFirst()) : value
         }
+    }
+}
+
+/// A pedal or dynamic mark from the MEI, placed at a beat of a measure (`@tstamp`) or on a note (`@startid`).
+public struct MEIControl: Sendable, Equatable {
+    public enum Pedal: String, Sendable {
+        /// `bounce`: lifted and pressed again at once (a pedal change).
+        case down, up, bounce
+    }
+
+    public enum Kind: Sendable, Equatable {
+        case pedal(Pedal)
+        /// A written level as a MIDI velocity.
+        case dynamic(velocity: UInt8)
+    }
+
+    public var kind: Kind
+    public var measureID: String
+    /// 1 = the measure's first beat, in the meter's beat unit.
+    public var tstamp: Double?
+    public var startID: String?
+    public var staff: Int?
+
+    /// Velocities of written levels; pp 33 is Verovio's `@val` for MusicXML's pp (`<sound dynamics="36.67"/>`).
+    static let levels: [String: UInt8] = [
+        "pppp": 20, "ppp": 26, "pp": 33, "p": 49, "mp": 64, "mf": 80, "f": 96, "ff": 112, "fff": 120, "ffff": 127,
+    ]
+
+    static func velocity(ofMarking text: String) -> UInt8? {
+        levels[text.trimmingCharacters(in: .whitespacesAndNewlines)]
     }
 }
 
