@@ -97,8 +97,9 @@ the practice screen on top, which gets the whole width. `AppNavigation` holds th
   **Tempo ladder**; goal and, in wait mode, **Practise in chunks**; the **Metronome** switch for both; all three
   off by default; there is no count-in setting, R14). The settings and their summary text ("Right · 75 % · m. 5–12", also the practice screen's settings chip) are
   `Practice/PracticeSettings.swift` (`PracticeSettingsTests`).
-  `UI/PracticeSettingsStore.swift` keeps them per profile and piece in memory for the app session; the
-  practice screen reads them when it opens and writes back changes made there, so they apply to the next pass.
+  `UI/PracticeSettingsStore.swift` keeps them per profile and piece across launches (A32, R10.8, R14.7) in
+  `settings-<id>.json` (`Practice/PracticeSettingsFile.swift`, `PracticeSettingsFileTests`); the piece opens with
+  them, History's *Practise these measures* keeps the rest, and the practice screen reads them when it opens and writes back changes made there, so they apply to the next pass.
 - **Practice screen** (`UI/ScoreScreen.swift`, docs/ux.md "Practice screen"): a top bar (back, title, the
   settings chip, the piano dot), the score, the optional on-screen keyboard and a transport (play/pause,
   restart, progress such as "Pass 2 · Clean 1/3 · m. 8", Demo, keyboard, ⋯ with zoom, the demo speed and
@@ -283,12 +284,12 @@ Every finished session is saved per profile (wait mode: goal or pass limit reach
 least one pass; tempo mode: every event graded) with its date, score, mode, hands, section, results and
 stars. Open it from History in the sidebar: swipe left to delete one entry, or *Clear All*. The profiles and
 histories live only in the app's private `Application Support/History/` (`profiles.json` and one
-`history-<id>.json` per profile, written atomically, excluded from iCloud and device backups) and are
+`history-<id>.json` and `settings-<id>.json` (practice settings per piece) per profile, written atomically, excluded from iCloud and device backups) and are
 never uploaded or synced. An existing single `history.json` moves to the first profile "Me" (kept as
 `history.json.migrated`). A file that is not valid is renamed `….unreadable` (or `-1`, `-2`, …) and a
 new one starts; a file that cannot be read at all is left alone and reported. Deleting an imported score
 deletes its history in every profile (any profile it could not be cleared from is named); deleting a
-profile deletes its history, and if that file cannot be removed it is reported and removed at the next
+profile deletes its history and settings, and if that file cannot be removed it is reported and removed at the next
 launch, never brought back as a profile.
 
 Each saved session also keeps its wrong notes per measure (`measureMistakes`, R10; older entries count none). A

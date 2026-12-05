@@ -24,17 +24,28 @@ final class ProfileModel {
     var error: String?
 
     @ObservationIgnored let store: ProfileStore
+    /// Each profile's practice settings per piece, saved beside its history.
+    @ObservationIgnored let practiceSettings: PracticeSettingsStore
     /// The one writer of each profile's history file.
     @ObservationIgnored private var histories: [String: HistoryModel] = [:]
 
     init(directory: URL = ProfileModel.defaultDirectory) {
-        store = ProfileStore(directory: directory, protect: HistoryModel.excludeFromBackup)
+        let store = ProfileStore(directory: directory, protect: HistoryModel.excludeFromBackup)
+        self.store = store
+        practiceSettings = PracticeSettingsStore { id in
+            PracticeSettingsFile(url: store.settingsURL(for: id), protect: { try HistoryModel.excludeFromBackup($0) })
+        }
         Task { await load() }
     }
 
-    /// The app-private directory; UI tests start from an empty one (`-uiTestFreshData YES`).
+    /// The app-private directory; UI tests start from an empty one (`-uiTestFreshData YES`), or keep one named by
+    /// `-uiTestDataDir` across relaunches.
     static var defaultDirectory: URL {
-        if UserDefaults.standard.bool(forKey: "uiTestFreshData") {
+        let defaults = UserDefaults.standard
+        if let name = defaults.string(forKey: "uiTestDataDir"), !name.isEmpty {
+            return FileManager.default.temporaryDirectory.appending(path: name)
+        }
+        if defaults.bool(forKey: "uiTestFreshData") {
             return FileManager.default.temporaryDirectory.appending(path: "uitest-\(UUID().uuidString)")
         }
         return HistoryModel.directory
@@ -58,7 +69,7 @@ final class ProfileModel {
         }
         loaded = true
         if profiles.count == 1 {
-            select(profiles[0].id)
+            await choose(profiles[0].id)
             seedLastPieceForUITests()
         } else {
             choosing = true
@@ -82,8 +93,16 @@ final class ProfileModel {
     }
 
     func select(_ id: String) {
-        guard let profile = profiles.first(where: { $0.id == id }) else { return }
+        Task { await choose(id) }
+    }
+
+    /// The profile becomes current once its practice settings have been read (or the read failed and will be
+    /// tried again), so no piece opens with the defaults and writes them over the saved settings.
+    private func choose(_ id: String) async {
+        guard profiles.contains(where: { $0.id == id }) else { return }
         if current?.id != id {
+            await practiceSettings.load(id)
+            guard current?.id != id, let profile = profiles.first(where: { $0.id == id }) else { return }
             current = profile
             history = history(for: id)
         }
@@ -118,11 +137,12 @@ final class ProfileModel {
     func delete(id: String) async throws {
         guard profiles.count > 1 else { throw ProfileError.lastProfile }
         if current?.id == id, let other = profiles.first(where: { $0.id != id }) {
-            select(other.id)
+            await choose(other.id)
         }
         if let writer = histories.removeValue(forKey: id) {
             await writer.retire()
         }
+        await practiceSettings.forget(profileId: id)
         let store = store
         let deletion = try await Task.detached { try store.delete(id: id) }.value
         profiles = deletion.profiles

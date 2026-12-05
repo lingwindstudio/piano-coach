@@ -1,7 +1,8 @@
 import Foundation
 
-/// `profiles.json` plus one `history-<id>.json` per profile, in the app-private history directory (never
-/// uploaded or synced). Every write replaces a whole file atomically.
+/// `profiles.json` plus one `history-<id>.json` and one `settings-<id>.json` (practice settings per piece) per
+/// profile, in the app-private history directory (never uploaded or synced). Every write replaces a whole file
+/// atomically.
 ///
 /// The first load with profiles creates the default profile. If there is a history from before profiles
 /// (`history.json`), it is copied whole into the default profile's file (unless that file already exists,
@@ -51,6 +52,11 @@ public struct ProfileStore: Sendable {
         directory.appending(path: "history-\(id).json")
     }
 
+    /// The profile's practice settings per piece (`PracticeSettingsFile`).
+    public func settingsURL(for id: String) -> URL {
+        directory.appending(path: "settings-\(id).json")
+    }
+
     func deletedHistoryURL(for id: String) -> URL {
         directory.appending(path: "deleted-\(id).json")
     }
@@ -63,6 +69,7 @@ public struct ProfileStore: Sendable {
             // A file that cannot be read now (not one that is not a profiles list) is an error, not a reason to rebuild.
             let data = try Data(contentsOf: profilesURL)
             if let profiles = try? Profiles.decode(data) {
+                sweepSettings(keeping: profiles)
                 return State(profiles: profiles, setAsideAs: nil, migrated: false)
             }
             let recovered = try recover()
@@ -121,6 +128,15 @@ public struct ProfileStore: Sendable {
         }
     }
 
+    /// Removes practice settings of profiles that are no longer listed (their removal at deletion failed).
+    private func sweepSettings(keeping profiles: [Profile]) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let kept = Set(profiles.map { settingsURL(for: $0.id).lastPathComponent })
+        for name in names where name.hasPrefix("settings-") && name.hasSuffix(".json") && !kept.contains(name) {
+            try? remove(directory.appending(path: name))
+        }
+    }
+
     /// Adds a profile and returns the new list and the profile.
     public func create(nickname: String, picture: String) throws -> (profiles: [Profile], created: Profile) {
         let id = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
@@ -153,6 +169,10 @@ public struct ProfileStore: Sendable {
         } catch {
             if renamed { try? fm.moveItem(at: deleted, to: history) }
             throw error
+        }
+        // The profile's practice settings go too; one left behind is removed at the next load.
+        if fm.fileExists(atPath: settingsURL(for: id).path) {
+            try? remove(settingsURL(for: id))
         }
         guard renamed else { return Deletion(profiles: list, historyKept: nil) }
         do {

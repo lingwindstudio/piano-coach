@@ -124,6 +124,39 @@ final class MetronomeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["waitCountIn"].exists, "wait mode counted in with the metronome off")
     }
 
+    /// A32 (R10.8, R14.7): the profile's settings for a piece, metronome included, are still there after a restart.
+    func testPieceSettingsAreKeptAcrossARestart() {
+        continueAfterFailure = false
+        // The data folder is kept across the relaunch.
+        let dataFolder = "uitest-settings-\(UUID().uuidString)"
+        app = XCUIApplication()
+        app.launchArguments = ["-fakePiano", "NO", "-uiTestFreshData", "YES", "-uiTestDataDir", dataFolder]
+        app.launch()
+
+        app.openPiece("C Major Scale")
+        tapOnDetail(app.buttons["Left"])
+        tapOnDetail(app.buttons["Tempo"])
+        tapOnDetail(app.buttons["75 %"])
+        setMetronome(on: true)
+        let summary = app.staticTexts["detailSummary"]
+        app.reveal(summary)
+        let chosen = summary.label
+        XCTAssertTrue(chosen.contains("75 %"), chosen)
+        // Saves are written in the background; give the last one a moment before the app is stopped.
+        sleep(2)
+
+        app.terminate()
+        app.launch()
+        app.openPiece("C Major Scale")
+        let restored = app.staticTexts["detailSummary"]
+        app.reveal(restored)
+        XCTAssertEqual(restored.label, chosen, "the piece's settings were not kept")
+        let more = app.buttons["practiceMore"]
+        app.reveal(more)
+        XCTAssertTrue(more.label.contains("Metronome on"), more.label)
+        snapshot("74-settings-restored")
+    }
+
     /// The drawn current system (clef, time signature, stems and the current note) starts below the banner and
     /// inside the score's view, once the layout settles.
     private func assertBannerClearsTheCurrentSystem(

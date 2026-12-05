@@ -1253,6 +1253,8 @@ struct ScoreScreen: View {
             practice.goal, tempo.tempoPercent
         )
         startedSettings = currentSettings
+        // The run's settings are recorded as the piece's, so a restore finishing late keeps and saves them.
+        practiceSettings.set(currentSettings, profileId: profiles.current?.id, scoreId: file.id)
         if tempo.enabled {
             practice.stop()
             tempo.clickOutput = clickOutput

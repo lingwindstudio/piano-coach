@@ -1,30 +1,58 @@
+import Foundation
 import Observation
 import Practice
 
-/// Each profile's practice settings for each piece (docs/ux.md "Practice settings"), kept for this run of the
-/// app: the piece detail's settings card writes them and the practice screen starts its sessions from them.
-/// They are not saved to disk; a new launch starts from the defaults.
+/// Each profile's practice settings for each piece (docs/ux.md "Practice settings", A32): the piece detail's
+/// settings card writes them and the practice screen starts its sessions from them. They are saved in the
+/// profile's `settings-<id>.json` (`PracticeSettingsFile`, beside its history and like it kept off device backups),
+/// so a piece opens with its settings after a restart too (R10.8, R14.7). `PracticeSettingsLedger` reads a profile's
+/// file when the profile is chosen, keeps edits made meanwhile, retries a failed read and writes in order.
 @MainActor
 @Observable
 final class PracticeSettingsStore {
-    private struct Key: Hashable {
-        let profileId: String
-        let scoreId: String
-    }
+    /// Shown once, e.g. when the saved settings could not be read or saved.
+    var error: String?
 
-    private var settings: [Key: PracticeSettings] = [:]
+    /// Bumped on every change, so views reading settings update.
+    private var revision = 0
+    @ObservationIgnored private let ledger: PracticeSettingsLedger
+
+    init(file: @escaping @Sendable (String) -> PracticeSettingsFile) {
+        ledger = PracticeSettingsLedger(file: file)
+        ledger.onChange = { [weak self] in self?.revision += 1 }
+        ledger.onProblem = { [weak self] problem in self?.error = Self.message(problem) }
+    }
 
     /// The settings for this profile and piece, or the defaults.
     func settings(profileId: String?, scoreId: String) -> PracticeSettings {
-        guard let profileId else { return PracticeSettings() }
-        return settings[Key(profileId: profileId, scoreId: scoreId)] ?? PracticeSettings()
+        _ = revision
+        return ledger.settings(profileId: profileId, scoreId: scoreId)
     }
 
     func set(_ value: PracticeSettings, profileId: String?, scoreId: String) {
-        guard let profileId else { return }
-        let key = Key(profileId: profileId, scoreId: scoreId)
-        if settings[key] != value {
-            settings[key] = value
+        ledger.set(value, profileId: profileId, scoreId: scoreId)
+    }
+
+    /// Reads the profile's saved settings; `ProfileModel` calls it when the profile is chosen.
+    func load(_ profileId: String) async {
+        await ledger.load(profileId)
+    }
+
+    /// A deleted profile: its settings are dropped and its file is no longer written, once pending writes finish.
+    func forget(profileId: String) async {
+        await ledger.forget(profileId: profileId)
+    }
+
+    private static func message(_ problem: PracticeSettingsLedger.Problem) -> String {
+        switch problem {
+        case .setAside(let keptAs):
+            String(localized: "Your practice settings could not be read. They were kept as \(keptAs) and start again.")
+        case .unreadable:
+            String(
+                localized: "Your practice settings could not be read. Changes are kept and saved once they can be read."
+            )
+        case .saveFailed(let reason):
+            String(localized: "Could not save your practice settings: \(reason)")
         }
     }
 }

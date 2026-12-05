@@ -9,7 +9,7 @@ final class FakePianoUITests: XCTestCase {
     func testPracticeDisconnectAndDemoWithFakePiano() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
 
         app.openPiece("C Major Scale")
@@ -121,7 +121,7 @@ final class FakePianoUITests: XCTestCase {
     func testFakeScriptStopsOnReconnectAndScoreChange() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
 
         app.openPiece("Twinkle")
@@ -171,7 +171,7 @@ final class FakePianoUITests: XCTestCase {
     func testDemoFollowsTheConnectedPiano() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
         openInDemo("C Major Scale")
 
@@ -317,7 +317,7 @@ final class FakePianoUITests: XCTestCase {
     func testDemoPlaysHereWhenThePianoOutputFails() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
         openInDemo("Twinkle")
         tap(app.buttons["practicePiano"])
@@ -521,7 +521,7 @@ final class FakePianoUITests: XCTestCase {
     func testTempoModeWithFakePiano() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
 
         app.openPiece("C Major Scale")
@@ -894,7 +894,7 @@ final class FakePianoUITests: XCTestCase {
     func testHistoryKeepsAFinishedSessionUntilDeleted() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
 
         // Other journeys may already have saved sessions on this simulator.
@@ -937,7 +937,7 @@ final class FakePianoUITests: XCTestCase {
     func testClairDeLuneMovesOnInWaitMode() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "YES"]
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES"]
         app.launch()
 
         app.openLibrary()

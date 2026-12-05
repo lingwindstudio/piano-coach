@@ -14,7 +14,7 @@ final class ScoreFollowUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         // No piano: the demo plays on this device.
-        app.launchArguments = ["-fakePiano", "NO", "-scorePageHeight", "1500"]
+        app.launchArguments = ["-fakePiano", "NO", "-uiTestFreshData", "YES", "-scorePageHeight", "1500"]
         app.launch()
 
         // A section chosen on the detail starts there, far down the score.

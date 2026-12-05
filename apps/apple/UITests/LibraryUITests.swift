@@ -7,7 +7,7 @@ final class LibraryUITests: XCTestCase {
     func testSearchFindsAPieceByItsPinyinInitials() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "NO"]
+        app.launchArguments = ["-fakePiano", "NO", "-uiTestFreshData", "YES"]
         app.launch()
 
         app.openLibrary()
@@ -28,7 +28,7 @@ final class LibraryUITests: XCTestCase {
     func testAboutShowsTheVersionAndThePublisher() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-fakePiano", "NO"]
+        app.launchArguments = ["-fakePiano", "NO", "-uiTestFreshData", "YES"]
         app.launch()
 
         // About is in Settings, which every top-level screen opens from its toolbar.
