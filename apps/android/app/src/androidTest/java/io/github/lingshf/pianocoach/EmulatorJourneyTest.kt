@@ -1110,6 +1110,13 @@ class EmulatorJourneyTest {
             }
             compose.onNodeWithTag("detail-listen").performClick()
             playing("$id (piece page)")
+
+            // AN36: the real engraving's pedal marks and dynamics reach the schedule (Clair de lune has no pedal marks).
+            val steps = vm.core.demoSteps()
+            val pedalled = steps.count { it.pedal.isNotEmpty() }
+            if (id == "beethoven-moonlight-3") assertTrue("$id pedal changes: $pedalled", pedalled >= 40) else assertEquals("$id pedal changes", 0, pedalled)
+            val velocities = steps.flatMap { it.velocities }.toSet()
+            assertTrue("$id velocities $velocities", velocities.size >= 3)
         }
     }
 
