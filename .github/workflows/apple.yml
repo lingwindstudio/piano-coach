@@ -213,7 +213,8 @@ jobs:
     # Push runs only, like the IPA and Mac builds.
     if: github.event_name != 'pull_request'
     runs-on: macos-15
-    timeout-minutes: 60
+    # The iPhone suite takes about 50 min; the iPad step (follow, zoom, long-score demo) needs the rest.
+    timeout-minutes: 80
     env:
       XCODEGEN_VERSION: "2.44.1"
     steps:
