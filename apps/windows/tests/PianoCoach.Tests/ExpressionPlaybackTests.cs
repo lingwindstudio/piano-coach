@@ -84,7 +84,7 @@ public class ExpressionPlaybackTests
     }
 
     [Fact]
-    public async Task ThePlayerSendsVelocityAndPedalAndLiftsThePedalWhenStopped()
+    public async Task ThePlayerSendsVelocityAndPedalAndLeavesTheLiftToAllNotesOff()
     {
         var output = new Recording();
         using var player = new DemoPlayer(() => Task.FromResult<IDemoOutput>(output), a => a());
@@ -97,7 +97,7 @@ public class ExpressionPlaybackTests
         player.Stop();
         await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(["on 60 33", "pedal down", "off 60", "pedal up", "all off"], output.Log);
+        Assert.Equal(["on 60 33", "pedal down", "off 60", "all off"], output.Log);
     }
 
     private static async Task WaitFor(Func<bool> condition)

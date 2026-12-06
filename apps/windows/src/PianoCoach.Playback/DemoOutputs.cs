@@ -4,7 +4,8 @@ namespace PianoCoach.Playback;
 
 /// <summary>
 /// The demo on the connected piano (MIDI note-on/note-off at the written dynamics and the written sustain pedal, CC64,
-/// on channel 1). At the end of a run it releases every note it switched on and sends All Notes Off (CC123).
+/// on channel 1). At the end of a run it releases every note it switched on, then sends Sustain Off (CC64 0) and All
+/// Notes Off (CC123) on each channel used (R7.2).
 /// </summary>
 public sealed class PianoDemoOutput(PianoOut piano) : IDemoOutput
 {

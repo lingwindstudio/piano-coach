@@ -11,12 +11,15 @@ public interface IDemoOutput
     /// <summary>A note at the written dynamic; outputs without velocity play it as <see cref="NoteOn(int)"/>.</summary>
     void NoteOn(int pitch, int velocity) => NoteOn(pitch);
 
-    /// <summary>Presses or lifts the sustain pedal (CC64); a run that ends with it down lifts it before <see cref="AllNotesOff"/>.</summary>
+    /// <summary>Presses or lifts the sustain pedal (CC64).</summary>
     void Sustain(bool down)
     {
     }
 
-    /// <summary>Called when a run ends (played to the end, stopped, replaced or failed), after its notes were released.</summary>
+    /// <summary>
+    /// Called when a run ends (played to the end, stopped, replaced or failed), after its notes were released. A sounding
+    /// output lifts the sustain pedal (CC64 0) and then sends All Notes Off (CC123) on each channel it used (R7.2).
+    /// </summary>
     void AllNotesOff()
     {
     }
@@ -181,7 +184,6 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
     private void Play(DemoPlan plan, IDemoOutput output, Run run)
     {
         var sounding = new HashSet<int>();
-        var pedal = false;
         Exception? failure = null;
         try
         {
@@ -200,8 +202,7 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
                     }
                     else if (action.Kind is DemoActionKind.SustainOn or DemoActionKind.SustainOff)
                     {
-                        pedal = action.Kind == DemoActionKind.SustainOn;
-                        output.Sustain(pedal);
+                        output.Sustain(action.Kind == DemoActionKind.SustainOn);
                     }
                     else if (action.Kind == DemoActionKind.NoteOff && sounding.Remove(action.Pitch))
                     {
@@ -223,17 +224,6 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
                 try
                 {
                     output.NoteOff(pitch);
-                }
-                catch (Exception ex)
-                {
-                    failure ??= ex;
-                }
-            }
-            if (pedal)
-            {
-                try
-                {
-                    output.Sustain(false);
                 }
                 catch (Exception ex)
                 {

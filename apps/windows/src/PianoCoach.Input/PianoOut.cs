@@ -4,8 +4,9 @@ using System.Threading.Channels;
 namespace PianoCoach.Input;
 
 /// <summary>
-/// MIDI 1.0 out to the connected piano (one per connection). It remembers which notes may be sounding, so
-/// <see cref="ReleaseAll"/> and closing can release each of them and then send All Notes Off (CC123): a stopped demo,
+/// MIDI 1.0 out to the connected piano (one per connection). It remembers which notes may be sounding and which
+/// channels were used, so <see cref="ReleaseAll"/> and closing can release each note and then, on each channel used,
+/// send Sustain Off (CC64 0) and All Notes Off (CC123) (R7.2): a stopped demo,
 /// a disconnect, a switch to another device or closing the app never leaves a note sounding on the piano. A note-on
 /// is tracked before it is written (a half-written one may sound); a release is untracked only once it was written.
 /// Releasing attempts every held note and All Notes Off before it reports any failure. After <see cref="Dispose"/>
@@ -18,6 +19,7 @@ public abstract class PianoOut : IDisposable
 
     private readonly object _lock = new();
     private readonly SortedSet<(int Channel, int Pitch)> _held = [];
+    private readonly SortedSet<int> _channels = [0];
     private bool _closed;
     private Exception? _closeError;
 
@@ -47,6 +49,11 @@ public abstract class PianoOut : IDisposable
                 return;
             }
 
+            if (message.Length > 0 && message[0] is >= 0x80 and < 0xF0)
+            {
+                _channels.Add(message[0] & 0x0F);
+            }
+
             if (message.Length >= 3 && (message[0] & 0xF0) == 0x90 && message[2] > 0)
             {
                 _held.Add((message[0] & 0x0F, message[1] & 0x7F));
@@ -61,7 +68,7 @@ public abstract class PianoOut : IDisposable
     }
 
     /// <summary>
-    /// Releases every note that may be sounding, then sends All Notes Off on each channel used. Every message is
+    /// Releases every note that may be sounding, then sends Sustain Off and All Notes Off on each channel used. Every message is
     /// attempted; if any failed, an <see cref="IOException"/> is thrown afterwards and the unreleased notes stay tracked.
     /// </summary>
     public void ReleaseAll()
@@ -81,7 +88,7 @@ public abstract class PianoOut : IDisposable
     }
 
     /// <summary>
-    /// Releases held notes and sends All Notes Off (best effort: the device may already be gone), then frees the
+    /// Releases held notes and sends Sustain Off and All Notes Off (best effort: the device may already be gone), then frees the
     /// device. Never throws; a failure is kept in <see cref="CloseError"/>.
     /// </summary>
     public void Dispose()
@@ -151,7 +158,7 @@ public abstract class PianoOut : IDisposable
     private List<Exception> Silence()
     {
         var errors = new List<Exception>();
-        var channels = _held.Select(h => h.Channel).Append(0).Distinct().Order().ToList();
+        var channels = _held.Select(h => h.Channel).Concat(_channels).Distinct().Order().ToList();
         foreach (var (channel, pitch) in _held.ToList())
         {
             if (TryWrite([(byte)(0x80 | channel), (byte)pitch, 0], errors))
@@ -162,6 +169,7 @@ public abstract class PianoOut : IDisposable
 
         foreach (var channel in channels)
         {
+            TryWrite([(byte)(0xB0 | channel), 64, 0], errors);
             if (TryWrite([(byte)(0xB0 | channel), 123, 0], errors))
             {
                 _held.RemoveWhere(h => h.Channel == channel);

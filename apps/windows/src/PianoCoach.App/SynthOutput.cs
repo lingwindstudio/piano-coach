@@ -18,7 +18,11 @@ public sealed class SynthOutput(MidiSynthesizer synth) : IDemoOutput, IDisposabl
 
     public void NoteOff(int pitch) => synth.SendMessage(new MidiNoteOffMessage(0, (byte)pitch, 0));
 
-    public void AllNotesOff() => synth.SendMessage(new MidiControlChangeMessage(0, 123, 0));
+    public void AllNotesOff()
+    {
+        Sustain(false);
+        synth.SendMessage(new MidiControlChangeMessage(0, 123, 0));
+    }
 
     public void Dispose() => synth.Dispose();
 }

@@ -580,7 +580,7 @@ try {
     Check (-not $doubled -and $why -match 'Stopped by: end') "the demo played to its end: $why"
     $expected = 2 * ([regex]::Matches($defaultScore, '<pitch>').Count - [regex]::Matches($defaultScore, '<tie type="stop"').Count)
     Check ($out -eq $expected) "demo-out: the fake piano received $out messages (a note-on and note-off for each of the score's $($expected / 2) notes)"
-    Check ($why -match 'MIDI note messages and 1 All Notes Off\.') "the demo ended with exactly one All Notes Off (CC123) to the piano: $why"
+    Check ($why -match 'MIDI note messages, then 1 Sustain Off and 1 All Notes Off\.') "the demo ended with exactly one Sustain Off (CC64 0) then one All Notes Off (CC123) to the piano (R7.2): $why"
     Shot '3-demo-out'
 
     # 3b. Disconnecting during the demo stops it; the piano gets its held notes released and All Notes Off on closing.
@@ -589,7 +589,7 @@ try {
     Start-Sleep -Milliseconds 800
     Click 'DisconnectButton'
     $closing = Wait-Until { $t = Text 'MidiActivity'; if ($t -like 'Disconnected: on closing*') { $t } } 15 'the disconnect'
-    Check ($closing -match 'received \d+ MIDI note messages and [1-9]\d* All Notes Off') "disconnecting mid-demo sends All Notes Off to the piano: $closing"
+    Check ($closing -match 'received \d+ MIDI note messages, then [1-9]\d* Sustain Off and [1-9]\d* All Notes Off') "disconnecting mid-demo releases held notes, then sends Sustain Off and All Notes Off to the piano (R7.2): $closing"
     Wait-Until { (Text 'DemoButton') -notmatch 'Stop|Cancel' } 15 'the demo to stop' | Out-Null
     Check $true 'the demo stopped with the disconnect'
 
