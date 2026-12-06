@@ -4,7 +4,9 @@ namespace PianoCoach.Playback;
 /// Sounds the notes of an input that has no sound of its own (the computer keyboard, the on-screen keyboard) on this
 /// device's audio as they are played. A real piano sounds by itself and is never echoed. The output is opened once
 /// (<see cref="WarmUp"/> opens it ahead of the first note, so that note is not late); a note pressed while it still
-/// opens sounds when it is ready if it is still held. Thread-safe.
+/// opens sounds when it is ready if it is still held. Thread-safe: each change of the held notes and the messages it
+/// sends happen together under one lock, so the output always hears note-ons and note-offs in the order of the
+/// changes (a release can never be overtaken by the note-ons of the output becoming ready).
 /// </summary>
 public sealed class NoteEcho(Func<Task<IDemoOutput>> openOutput) : IDisposable
 {
@@ -25,7 +27,8 @@ public sealed class NoteEcho(Func<Task<IDemoOutput>> openOutput) : IDisposable
 
     public void NoteOn(int pitch)
     {
-        IDemoOutput? output;
+        bool open;
+        List<Exception> errors = [];
         lock (_lock)
         {
             if (_disposed)
@@ -35,58 +38,54 @@ public sealed class NoteEcho(Func<Task<IDemoOutput>> openOutput) : IDisposable
 
             if (!_held.Add(pitch))
             {
-                Send(_output, o => o.NoteOff(pitch)); // a repeated note-on restarts the note
+                Send(o => o.NoteOff(pitch), errors); // a repeated note-on restarts the note
             }
 
-            output = _output;
+            Sound(pitch, errors);
+            open = _output is null;
         }
 
-        if (output is null)
+        Report(errors);
+        if (open)
         {
             _ = Open();
-            return;
         }
-
-        Sound(output, pitch);
     }
 
     public void NoteOff(int pitch)
     {
-        IDemoOutput? output;
+        List<Exception> errors = [];
         lock (_lock)
         {
-            if (!_held.Remove(pitch))
+            if (_held.Remove(pitch))
             {
-                return;
+                Send(o => o.NoteOff(pitch), errors);
             }
-
-            output = _output;
         }
 
-        Send(output, o => o.NoteOff(pitch));
+        Report(errors);
     }
 
     /// <summary>Releases every sounding note (input switched or lost, window deactivated or closed).</summary>
     public void ReleaseAll()
     {
-        int[] pitches;
-        IDemoOutput? output;
+        List<Exception> errors = [];
         lock (_lock)
         {
-            pitches = [.. _held];
+            int[] pitches = [.. _held];
             _held.Clear();
-            output = _output;
+            Send(o =>
+            {
+                foreach (var p in pitches)
+                {
+                    o.NoteOff(p);
+                }
+
+                o.AllNotesOff();
+            }, errors);
         }
 
-        Send(output, o =>
-        {
-            foreach (var p in pitches)
-            {
-                o.NoteOff(p);
-            }
-
-            o.AllNotesOff();
-        });
+        Report(errors);
     }
 
     public void Dispose()
@@ -137,7 +136,7 @@ public sealed class NoteEcho(Func<Task<IDemoOutput>> openOutput) : IDisposable
             return null;
         }
 
-        int[] held;
+        List<Exception> errors = [];
         lock (_lock)
         {
             if (_disposed)
@@ -147,41 +146,50 @@ public sealed class NoteEcho(Func<Task<IDemoOutput>> openOutput) : IDisposable
             }
 
             _output = output;
-            held = [.. _held];
+            foreach (var pitch in _held)
+            {
+                Sound(pitch, errors); // the notes still held now, sent before any later change can be
+            }
         }
 
-        foreach (var pitch in held)
-        {
-            Sound(output, pitch);
-        }
-
+        Report(errors);
         return output;
     }
 
-    private void Sound(IDemoOutput output, int pitch)
+    // Callers hold _lock.
+    private void Sound(int pitch, List<Exception> errors)
     {
-        if (Send(output, o => o.NoteOn(pitch)))
+        if (Send(o => o.NoteOn(pitch), errors))
         {
             Interlocked.Increment(ref _sounded);
         }
     }
 
-    private bool Send(IDemoOutput? output, Action<IDemoOutput> send)
+    // Callers hold _lock; failures are reported by Report after it is released.
+    private bool Send(Action<IDemoOutput> send, List<Exception> errors)
     {
-        if (output is null)
+        if (_output is null)
         {
             return false;
         }
 
         try
         {
-            send(output);
+            send(_output);
             return true;
         }
         catch (Exception ex)
         {
-            Failed?.Invoke(ex);
+            errors.Add(ex);
             return false;
+        }
+    }
+
+    private void Report(List<Exception> errors)
+    {
+        foreach (var ex in errors)
+        {
+            Failed?.Invoke(ex);
         }
     }
 }

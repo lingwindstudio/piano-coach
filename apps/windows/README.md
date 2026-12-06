@@ -78,7 +78,9 @@ its toggle hides it (≥ 75 %).
    play C to the next C with the sharps on the top row, Z/X shift the octave (C1–C8), velocity is fixed at 80. The
    keys send MIDI through the same input path as a piano, so practice rules are unchanged. The letters are drawn on
    the on-screen keys, and the map is shown under Piano. Keys are ignored while typing in a
-   box or holding Ctrl/Alt; held keys are released when the window loses focus.
+   box or holding Ctrl/Alt; held keys are released when the window loses focus. While the keys play notes the
+   window's input method (e.g. Chinese Pinyin) is switched off, and back on when you type in a box or leave practice;
+   letters are never written to the log, only the notes played.
 3. Play. The current event is blue in the score and on the keyboard; matched keys turn green, a wrong note red.
    The score waits until the whole event is played. The report (accuracy, passes, errors by measure, last wrong
    notes) updates as you play. **Pause**/**Resume** stops the clock; **Restart** starts the section again.
@@ -255,6 +257,9 @@ pressed note by note; the metronome only counts its clicks.
   it only touches a dialog owned by the app's window (in-process or from a PickerHost started after the click). In test
   mode `PIANOCOACH_SCORES_DIR` redirects imported scores and `PIANOCOACH_HISTORY_DIR` the history, so the script uses
   a scratch folder and never the user's scores or history; `PIANOCOACH_THEME=Dark` forces the dark theme.
+  `PIANOCOACH_DATA_DIR` (honoured in real mode too) moves the whole data folder — history, settings, logs and imported
+  scores — away from `%LOCALAPPDATA%\PianoCoach`, so an acceptance run can use the real MIDI/synth output without
+  touching the user's data.
   The demo is retried once, with a printed note, only when test mode reports it was stopped by a Stop demo click the
   script did not send (seen rarely locally, never in CI); it must then play to its end with the exact message count.
   Locally: `pwsh tests/ui/FakePianoE2E.ps1 -App <publish dir>\PianoCoach.exe -Shots <dir>`.
