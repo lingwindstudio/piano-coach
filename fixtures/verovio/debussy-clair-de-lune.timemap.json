@@ -1,0 +1,9975 @@
+[
+ {
+  "measureOn": "hju2rxn",
+  "qstamp": 0,
+  "tempo": 80,
+  "tstamp": 0
+ },
+ {
+  "on": [
+   "p1r78e3w",
+   "tmeaduc",
+   "c1yevvwh",
+   "fwigvp2"
+  ],
+  "qstamp": 0.5,
+  "tstamp": 375
+ },
+ {
+  "off": [
+   "c1yevvwh",
+   "fwigvp2"
+  ],
+  "on": [
+   "h1wvbc8t",
+   "kgtp1zt"
+  ],
+  "qstamp": 1,
+  "tstamp": 750
+ },
+ {
+  "off": [
+   "p1r78e3w",
+   "tmeaduc",
+   "h1wvbc8t",
+   "kgtp1zt"
+  ],
+  "on": [
+   "d1eyoooy",
+   "f12ecyql",
+   "w1m11mph",
+   "y23h8om"
+  ],
+  "qstamp": 1.5,
+  "tstamp": 1125
+ },
+ {
+  "off": [
+   "d1eyoooy",
+   "f12ecyql"
+  ],
+  "on": [
+   "hzub3xf",
+   "lcz237t"
+  ],
+  "qstamp": 3,
+  "tstamp": 2250
+ },
+ {
+  "measureOn": "pmwmthe",
+  "off": [
+   "hzub3xf",
+   "lcz237t",
+   "w1m11mph",
+   "y23h8om"
+  ],
+  "on": [
+   "cfjak8c",
+   "goma0gm",
+   "w1qijfro",
+   "au36i87"
+  ],
+  "qstamp": 4.5,
+  "tstamp": 3375
+ },
+ {
+  "off": [
+   "cfjak8c",
+   "goma0gm"
+  ],
+  "on": [
+   "h1a2rmes",
+   "j1s8kxne"
+  ],
+  "qstamp": 5,
+  "tstamp": 3750
+ },
+ {
+  "off": [
+   "h1a2rmes",
+   "j1s8kxne"
+  ],
+  "on": [
+   "l1e7ub62",
+   "o1awc8ol"
+  ],
+  "qstamp": 5.5,
+  "tstamp": 4125
+ },
+ {
+  "off": [
+   "l1e7ub62",
+   "o1awc8ol"
+  ],
+  "on": [
+   "p1ufntge",
+   "s1xjwapg"
+  ],
+  "qstamp": 6,
+  "tstamp": 4500
+ },
+ {
+  "off": [
+   "w1qijfro",
+   "au36i87"
+  ],
+  "on": [
+   "dxlbg6w",
+   "g1wpyvd"
+  ],
+  "qstamp": 7.5,
+  "tstamp": 5625
+ },
+ {
+  "measureOn": "ipk7z6m",
+  "off": [
+   "p1ufntge",
+   "s1xjwapg",
+   "dxlbg6w",
+   "g1wpyvd"
+  ],
+  "on": [
+   "v1gxitk",
+   "y17jmr1w",
+   "bznfzok",
+   "er631e3"
+  ],
+  "qstamp": 9,
+  "tstamp": 6750
+ },
+ {
+  "off": [
+   "v1gxitk",
+   "y17jmr1w"
+  ],
+  "on": [
+   "anr4k48",
+   "d10jcx5a"
+  ],
+  "qstamp": 9.5,
+  "tstamp": 7125
+ },
+ {
+  "off": [
+   "anr4k48",
+   "d10jcx5a"
+  ],
+  "on": [
+   "fuiaea7",
+   "h3i55up"
+  ],
+  "qstamp": 10,
+  "tstamp": 7500
+ },
+ {
+  "off": [
+   "fuiaea7",
+   "h3i55up"
+  ],
+  "on": [
+   "lke0vy6",
+   "x1053kmm"
+  ],
+  "qstamp": 10.5,
+  "tstamp": 7875
+ },
+ {
+  "off": [
+   "lke0vy6"
+  ],
+  "on": [
+   "n41nhpl"
+  ],
+  "qstamp": 11.25,
+  "tstamp": 8438
+ },
+ {
+  "off": [
+   "n41nhpl",
+   "bznfzok",
+   "er631e3"
+  ],
+  "on": [
+   "r1jp5f3v",
+   "hpvbxwl",
+   "j16qode7"
+  ],
+  "qstamp": 12,
+  "tstamp": 9000
+ },
+ {
+  "off": [
+   "r1jp5f3v"
+  ],
+  "on": [
+   "s82tfll"
+  ],
+  "qstamp": 12.75,
+  "tstamp": 9563
+ },
+ {
+  "measureOn": "l1b9tw60",
+  "off": [
+   "s82tfll",
+   "x1053kmm",
+   "hpvbxwl",
+   "j16qode7"
+  ],
+  "on": [
+   "z1f9wq1",
+   "c1vlx8nz",
+   "tbrzaff",
+   "x1azmn68"
+  ],
+  "qstamp": 13.5,
+  "tstamp": 10125
+ },
+ {
+  "off": [
+   "z1f9wq1",
+   "c1vlx8nz"
+  ],
+  "on": [
+   "edjxg5p",
+   "h14onpgt"
+  ],
+  "qstamp": 14,
+  "tstamp": 10500
+ },
+ {
+  "off": [
+   "edjxg5p",
+   "h14onpgt"
+  ],
+  "on": [
+   "ilwctc6",
+   "lklwdg"
+  ],
+  "qstamp": 14.5,
+  "tstamp": 10875
+ },
+ {
+  "off": [
+   "ilwctc6",
+   "lklwdg"
+  ],
+  "on": [
+   "n1tqn102",
+   "q2mj26n"
+  ],
+  "qstamp": 15,
+  "tstamp": 11250
+ },
+ {
+  "off": [
+   "tbrzaff",
+   "x1azmn68"
+  ],
+  "on": [
+   "a1jj7l9j",
+   "d1mc3yi9"
+  ],
+  "qstamp": 16.5,
+  "tstamp": 12375
+ },
+ {
+  "measureOn": "f4ez1j9",
+  "off": [
+   "n1tqn102",
+   "q2mj26n",
+   "a1jj7l9j",
+   "d1mc3yi9"
+  ],
+  "on": [
+   "s12rtncy",
+   "n10ahdpa",
+   "s13mhw1v",
+   "xlw6597"
+  ],
+  "qstamp": 18,
+  "tstamp": 13500
+ },
+ {
+  "off": [
+   "s12rtncy"
+  ],
+  "on": [
+   "u11u8k3z"
+  ],
+  "qstamp": 18.5,
+  "tstamp": 13875
+ },
+ {
+  "off": [
+   "u11u8k3z"
+  ],
+  "on": [
+   "whrd5pz"
+  ],
+  "qstamp": 19,
+  "tstamp": 14250
+ },
+ {
+  "off": [
+   "whrd5pz"
+  ],
+  "on": [
+   "ywmfg7o"
+  ],
+  "qstamp": 19.5,
+  "tstamp": 14625
+ },
+ {
+  "off": [
+   "ywmfg7o"
+  ],
+  "on": [
+   "a1vn47bf"
+  ],
+  "qstamp": 20,
+  "tstamp": 15000
+ },
+ {
+  "off": [
+   "a1vn47bf"
+  ],
+  "on": [
+   "ccy59xo"
+  ],
+  "qstamp": 20.5,
+  "tstamp": 15375
+ },
+ {
+  "off": [
+   "ccy59xo",
+   "n10ahdpa",
+   "s13mhw1v",
+   "xlw6597"
+  ],
+  "on": [
+   "fjakmhx",
+   "p1k68kr4",
+   "u1huv7ug",
+   "znyoh2x"
+  ],
+  "qstamp": 21,
+  "tstamp": 15750
+ },
+ {
+  "off": [
+   "fjakmhx"
+  ],
+  "on": [
+   "h1al30pf"
+  ],
+  "qstamp": 21.5,
+  "tstamp": 16125
+ },
+ {
+  "off": [
+   "h1al30pf"
+  ],
+  "on": [
+   "jkg2d2a"
+  ],
+  "qstamp": 22,
+  "tstamp": 16500
+ },
+ {
+  "measureOn": "a1b3yb8",
+  "off": [
+   "jkg2d2a",
+   "p1k68kr4",
+   "u1huv7ug",
+   "znyoh2x"
+  ],
+  "on": [
+   "nctrcmg",
+   "y1o7o13m",
+   "d1h9nhab",
+   "h1s3hncn"
+  ],
+  "qstamp": 22.5,
+  "tstamp": 16875
+ },
+ {
+  "off": [
+   "nctrcmg"
+  ],
+  "on": [
+   "p1byct7"
+  ],
+  "qstamp": 23,
+  "tstamp": 17250
+ },
+ {
+  "off": [
+   "p1byct7"
+  ],
+  "on": [
+   "r3hjv2u"
+  ],
+  "qstamp": 23.5,
+  "tstamp": 17625
+ },
+ {
+  "off": [
+   "r3hjv2u"
+  ],
+  "on": [
+   "t6ie1om"
+  ],
+  "qstamp": 24,
+  "tstamp": 18000
+ },
+ {
+  "off": [
+   "t6ie1om",
+   "y1o7o13m",
+   "d1h9nhab",
+   "h1s3hncn"
+  ],
+  "on": [
+   "vh4hyvb",
+   "aavnt97",
+   "f1eiswrh",
+   "j1956xao"
+  ],
+  "qstamp": 25.5,
+  "tstamp": 19125
+ },
+ {
+  "measureOn": "ld6qbcb",
+  "off": [
+   "vh4hyvb",
+   "aavnt97",
+   "f1eiswrh",
+   "j1956xao"
+  ],
+  "on": [
+   "z1ihwfv2",
+   "q1iuwyps",
+   "wzzljyr",
+   "crqel9v"
+  ],
+  "qstamp": 27,
+  "tstamp": 20250
+ },
+ {
+  "off": [
+   "z1ihwfv2"
+  ],
+  "on": [
+   "b15on24b"
+  ],
+  "qstamp": 27.5,
+  "tstamp": 20625
+ },
+ {
+  "off": [
+   "b15on24b"
+  ],
+  "on": [
+   "cgk04xh"
+  ],
+  "qstamp": 28,
+  "tstamp": 21000
+ },
+ {
+  "off": [
+   "cgk04xh"
+  ],
+  "on": [
+   "ffvkmz9"
+  ],
+  "qstamp": 28.5,
+  "tstamp": 21375
+ },
+ {
+  "off": [
+   "ffvkmz9"
+  ],
+  "on": [
+   "g146wte7"
+  ],
+  "qstamp": 29,
+  "tstamp": 21750
+ },
+ {
+  "off": [
+   "g146wte7"
+  ],
+  "on": [
+   "i11hgs7i"
+  ],
+  "qstamp": 29.5,
+  "tstamp": 22125
+ },
+ {
+  "off": [
+   "i11hgs7i",
+   "q1iuwyps",
+   "wzzljyr",
+   "crqel9v"
+  ],
+  "on": [
+   "kixhv1k",
+   "tn60b9w",
+   "z1x7m9c2",
+   "e1sjd0p7"
+  ],
+  "qstamp": 30,
+  "tstamp": 22500
+ },
+ {
+  "off": [
+   "kixhv1k"
+  ],
+  "on": [
+   "ms5zkt1"
+  ],
+  "qstamp": 30.5,
+  "tstamp": 22875
+ },
+ {
+  "off": [
+   "ms5zkt1"
+  ],
+  "on": [
+   "n1xjm7ca"
+  ],
+  "qstamp": 31,
+  "tstamp": 23250
+ },
+ {
+  "measureOn": "g1b41ken",
+  "off": [
+   "n1xjm7ca",
+   "tn60b9w",
+   "z1x7m9c2",
+   "e1sjd0p7"
+  ],
+  "on": [
+   "u15pnom9",
+   "eiy8kk4",
+   "j1sntez7",
+   "o71pbpd"
+  ],
+  "qstamp": 31.5,
+  "tstamp": 23625
+ },
+ {
+  "off": [
+   "u15pnom9"
+  ],
+  "on": [
+   "wx7peg6"
+  ],
+  "qstamp": 32,
+  "tstamp": 24000
+ },
+ {
+  "off": [
+   "wx7peg6"
+  ],
+  "on": [
+   "y2catwd"
+  ],
+  "qstamp": 32.5,
+  "tstamp": 24375
+ },
+ {
+  "off": [
+   "y2catwd"
+  ],
+  "on": [
+   "a18ja7ym"
+  ],
+  "qstamp": 33,
+  "tstamp": 24750
+ },
+ {
+  "off": [
+   "a18ja7ym",
+   "eiy8kk4",
+   "j1sntez7",
+   "o71pbpd"
+  ],
+  "on": [
+   "c1ls12f3",
+   "g1fmtxfr",
+   "l12i123s",
+   "r15w1rxo"
+  ],
+  "qstamp": 34.5,
+  "tstamp": 25875
+ },
+ {
+  "off": [
+   "r15w1rxo"
+  ],
+  "on": [
+   "tpcgs0q"
+  ],
+  "qstamp": 35.25,
+  "tstamp": 26438
+ },
+ {
+  "measureOn": "w19ftxu6",
+  "off": [
+   "c1ls12f3",
+   "g1fmtxfr",
+   "l12i123s",
+   "tpcgs0q"
+  ],
+  "on": [
+   "v4ou8uj",
+   "yl0j1wk"
+  ],
+  "qstamp": 36,
+  "tstamp": 27000
+ },
+ {
+  "off": [
+   "v4ou8uj",
+   "yl0j1wk"
+  ],
+  "on": [
+   "a1frtass",
+   "cqbos32"
+  ],
+  "qstamp": 36.5,
+  "tstamp": 27375
+ },
+ {
+  "off": [
+   "a1frtass",
+   "cqbos32"
+  ],
+  "on": [
+   "f1vel1qc",
+   "ic7smh9"
+  ],
+  "qstamp": 37,
+  "tstamp": 27750
+ },
+ {
+  "off": [
+   "f1vel1qc",
+   "ic7smh9"
+  ],
+  "on": [
+   "je24g09",
+   "l1nspjb",
+   "l1n5s8am",
+   "n11m0kgq"
+  ],
+  "qstamp": 37.5,
+  "tstamp": 28125
+ },
+ {
+  "off": [
+   "je24g09",
+   "l1nspjb"
+  ],
+  "on": [
+   "n1dvjb6y",
+   "rb4wmi1"
+  ],
+  "qstamp": 39,
+  "tstamp": 29250
+ },
+ {
+  "measureOn": "sf8x3r0",
+  "off": [
+   "n1dvjb6y",
+   "rb4wmi1",
+   "l1n5s8am",
+   "n11m0kgq"
+  ],
+  "on": [
+   "g5ury4e",
+   "k14dgoo4",
+   "e17s6hmz",
+   "h1vkwkc8"
+  ],
+  "qstamp": 40.5,
+  "tstamp": 30375
+ },
+ {
+  "off": [
+   "g5ury4e",
+   "k14dgoo4"
+  ],
+  "on": [
+   "l1noe2ui",
+   "treqnvm",
+   "x4qhv2q",
+   "h1n5rxeb",
+   "lh296ix",
+   "oneger5",
+   "r6mcike"
+  ],
+  "qstamp": 41,
+  "tstamp": 30750
+ },
+ {
+  "off": [
+   "l1noe2ui"
+  ],
+  "on": [
+   "np7rqg5"
+  ],
+  "qstamp": 41.5,
+  "tstamp": 31125
+ },
+ {
+  "off": [
+   "np7rqg5",
+   "treqnvm",
+   "x4qhv2q",
+   "h1n5rxeb",
+   "lh296ix",
+   "oneger5",
+   "r6mcike"
+  ],
+  "on": [
+   "o1x2yam7",
+   "a2vl8de",
+   "d1dlxll1",
+   "ur6pdp5",
+   "x1f6ktu1",
+   "z9era9i",
+   "b18p0a84"
+  ],
+  "qstamp": 42,
+  "tstamp": 31500
+ },
+ {
+  "off": [
+   "e17s6hmz",
+   "h1vkwkc8"
+  ],
+  "qstamp": 43.5,
+  "tstamp": 32625
+ },
+ {
+  "measureOn": "l1pryqzq",
+  "off": [
+   "o1x2yam7",
+   "a2vl8de",
+   "d1dlxll1",
+   "ur6pdp5",
+   "x1f6ktu1",
+   "z9era9i",
+   "b18p0a84"
+  ],
+  "on": [
+   "y1brak5q",
+   "vw5oye6",
+   "xpdzwhu"
+  ],
+  "qstamp": 45,
+  "tstamp": 33750
+ },
+ {
+  "off": [
+   "y1brak5q"
+  ],
+  "on": [
+   "b11e8pzr",
+   "e6zk46i",
+   "aqshk0g",
+   "g17khdw9",
+   "j1jdruzw"
+  ],
+  "qstamp": 45.5,
+  "tstamp": 34125
+ },
+ {
+  "off": [
+   "b11e8pzr",
+   "e6zk46i"
+  ],
+  "on": [
+   "g6az5bx",
+   "j18suc05"
+  ],
+  "qstamp": 46,
+  "tstamp": 34500
+ },
+ {
+  "off": [
+   "g6az5bx",
+   "j18suc05",
+   "aqshk0g",
+   "g17khdw9",
+   "j1jdruzw"
+  ],
+  "on": [
+   "l17e23iy",
+   "oydnzjn",
+   "q1wxr7dk",
+   "lgjc94u",
+   "o1lw3jr2"
+  ],
+  "qstamp": 46.5,
+  "tstamp": 34875
+ },
+ {
+  "off": [
+   "l17e23iy",
+   "oydnzjn",
+   "q1wxr7dk",
+   "lgjc94u",
+   "o1lw3jr2",
+   "vw5oye6",
+   "xpdzwhu"
+  ],
+  "on": [
+   "ssycuxt",
+   "u1mvpbku",
+   "w4aziq2",
+   "pzm5g91",
+   "s192kyub"
+  ],
+  "qstamp": 48,
+  "tstamp": 36000
+ },
+ {
+  "measureOn": "b1npfdko",
+  "off": [
+   "ssycuxt",
+   "u1mvpbku",
+   "w4aziq2",
+   "pzm5g91",
+   "s192kyub"
+  ],
+  "on": [
+   "p19xvmrf",
+   "m1miza2",
+   "pwzy3ec"
+  ],
+  "qstamp": 49.5,
+  "tstamp": 37125
+ },
+ {
+  "off": [
+   "p19xvmrf"
+  ],
+  "on": [
+   "r5sixcl",
+   "b1jlkueu",
+   "f1yurfzr",
+   "p1qs3afz",
+   "t1myktyj",
+   "w1z0oe6n",
+   "zgf8e2v"
+  ],
+  "qstamp": 50,
+  "tstamp": 37500
+ },
+ {
+  "off": [
+   "r5sixcl"
+  ],
+  "on": [
+   "tpu5syc"
+  ],
+  "qstamp": 50.5,
+  "tstamp": 37875
+ },
+ {
+  "off": [
+   "tpu5syc",
+   "b1jlkueu",
+   "f1yurfzr",
+   "p1qs3afz",
+   "t1myktyj",
+   "w1z0oe6n",
+   "zgf8e2v"
+  ],
+  "on": [
+   "u1osa0as",
+   "iv3ebh3",
+   "l13er4uq",
+   "c1qz1v80",
+   "fy88c66",
+   "h17q0103",
+   "j5nk4wk"
+  ],
+  "qstamp": 51,
+  "tstamp": 38250
+ },
+ {
+  "off": [
+   "u1osa0as",
+   "m1miza2",
+   "pwzy3ec"
+  ],
+  "on": [
+   "wjzv8n7"
+  ],
+  "qstamp": 52.5,
+  "tstamp": 39375
+ },
+ {
+  "measureOn": "t1hznare",
+  "off": [
+   "wjzv8n7",
+   "iv3ebh3",
+   "l13er4uq",
+   "c1qz1v80",
+   "fy88c66",
+   "h17q0103",
+   "j5nk4wk"
+  ],
+  "on": [
+   "gfrn3u3",
+   "w12jrufd"
+  ],
+  "qstamp": 54,
+  "tstamp": 40500
+ },
+ {
+  "off": [
+   "gfrn3u3"
+  ],
+  "on": [
+   "k4s0x5i",
+   "n16f88mx",
+   "v1r7d69y",
+   "amrv7tg",
+   "crs4lhq"
+  ],
+  "qstamp": 54.5,
+  "tstamp": 40875
+ },
+ {
+  "off": [
+   "k4s0x5i",
+   "n16f88mx"
+  ],
+  "on": [
+   "pzb2nxd",
+   "s12ubxu0"
+  ],
+  "qstamp": 55,
+  "tstamp": 41250
+ },
+ {
+  "off": [
+   "pzb2nxd",
+   "s12ubxu0",
+   "v1r7d69y",
+   "amrv7tg",
+   "crs4lhq"
+  ],
+  "on": [
+   "w1omecu9",
+   "zj77q00",
+   "x1izu1ut",
+   "e1jy649",
+   "i8n0erx",
+   "l1fui6cf"
+  ],
+  "qstamp": 55.5,
+  "tstamp": 41625
+ },
+ {
+  "off": [
+   "w1omecu9",
+   "zj77q00"
+  ],
+  "on": [
+   "b1lm8ozg",
+   "f1y1mgxh"
+  ],
+  "qstamp": 56.25,
+  "tstamp": 42188
+ },
+ {
+  "off": [
+   "b1lm8ozg",
+   "f1y1mgxh",
+   "e1jy649",
+   "i8n0erx",
+   "l1fui6cf",
+   "w12jrufd"
+  ],
+  "on": [
+   "k3838hl",
+   "ntm0bnk",
+   "n1ldwx9",
+   "qa3bpe5",
+   "s1w0ysrk",
+   "z17glthj"
+  ],
+  "qstamp": 57,
+  "tstamp": 42750
+ },
+ {
+  "off": [
+   "n1ldwx9",
+   "qa3bpe5",
+   "s1w0ysrk"
+  ],
+  "qstamp": 57.5,
+  "tstamp": 43125
+ },
+ {
+  "off": [
+   "k3838hl",
+   "ntm0bnk"
+  ],
+  "on": [
+   "piixq5o",
+   "r4azita"
+  ],
+  "qstamp": 57.75,
+  "tstamp": 43313
+ },
+ {
+  "qstamp": 58,
+  "tstamp": 43500
+ },
+ {
+  "measureOn": "b4l117g",
+  "off": [
+   "piixq5o",
+   "r4azita",
+   "x1izu1ut",
+   "z17glthj"
+  ],
+  "on": [
+   "o1f0x1st",
+   "hcxx37k"
+  ],
+  "qstamp": 58.5,
+  "tstamp": 43875
+ },
+ {
+  "off": [
+   "o1f0x1st"
+  ],
+  "on": [
+   "ptxenxm",
+   "i125x34",
+   "l1vagbsb",
+   "u18ubvay",
+   "n1payjnk",
+   "q1ff9ms0"
+  ],
+  "qstamp": 59,
+  "tstamp": 44250
+ },
+ {
+  "off": [
+   "ptxenxm"
+  ],
+  "on": [
+   "r11pynnw"
+  ],
+  "qstamp": 59.5,
+  "tstamp": 44625
+ },
+ {
+  "off": [
+   "r11pynnw",
+   "i125x34",
+   "l1vagbsb",
+   "u18ubvay",
+   "n1payjnk",
+   "q1ff9ms0"
+  ],
+  "on": [
+   "u1weiass",
+   "owh627u",
+   "qylusds",
+   "z8mp975",
+   "tw58grj",
+   "v1kcs7nl"
+  ],
+  "qstamp": 60,
+  "tstamp": 45000
+ },
+ {
+  "off": [
+   "u1weiass",
+   "z8mp975"
+  ],
+  "on": [
+   "x1xgl0og",
+   "baldmk2"
+  ],
+  "qstamp": 60.75,
+  "tstamp": 45563
+ },
+ {
+  "off": [
+   "x1xgl0og",
+   "baldmk2",
+   "hcxx37k"
+  ],
+  "on": [
+   "c1k0c89y",
+   "e15nrzf5"
+  ],
+  "qstamp": 61.5,
+  "tstamp": 46125
+ },
+ {
+  "off": [
+   "c1k0c89y"
+  ],
+  "on": [
+   "e1ay72b4"
+  ],
+  "qstamp": 62.25,
+  "tstamp": 46688
+ },
+ {
+  "measureOn": "xxau3ui",
+  "off": [
+   "e1ay72b4",
+   "owh627u",
+   "qylusds",
+   "e15nrzf5",
+   "tw58grj",
+   "v1kcs7nl"
+  ],
+  "on": [
+   "iqs1h9k",
+   "l1b7lb0"
+  ],
+  "qstamp": 63,
+  "tstamp": 47250
+ },
+ {
+  "on": [
+   "rsrztka",
+   "w1gsrivy",
+   "z13ni9rj",
+   "at31e4",
+   "f968hw5",
+   "i1oqhe7t"
+  ],
+  "qstamp": 63.75,
+  "tstamp": 47813
+ },
+ {
+  "off": [
+   "rsrztka",
+   "w1gsrivy",
+   "z13ni9rj",
+   "at31e4",
+   "f968hw5",
+   "i1oqhe7t"
+  ],
+  "on": [
+   "cqjkq0x",
+   "e1xtlh33",
+   "gohiuge",
+   "m93vhg2",
+   "ows8uww",
+   "q1xjwa9r"
+  ],
+  "qstamp": 64.5,
+  "tstamp": 48375
+ },
+ {
+  "off": [
+   "cqjkq0x",
+   "e1xtlh33",
+   "gohiuge",
+   "m93vhg2",
+   "ows8uww",
+   "q1xjwa9r"
+  ],
+  "on": [
+   "hwvqki6",
+   "l1f1bted",
+   "n1bu7jzk",
+   "sblq3qv",
+   "w6zcbvq",
+   "y1tgzjl9"
+  ],
+  "qstamp": 65,
+  "tstamp": 48750
+ },
+ {
+  "off": [
+   "hwvqki6",
+   "l1f1bted",
+   "n1bu7jzk",
+   "sblq3qv",
+   "w6zcbvq",
+   "y1tgzjl9"
+  ],
+  "on": [
+   "puytmcr",
+   "tcj66lx",
+   "v1q30fjz",
+   "a1hy6xhx",
+   "ems3lxb",
+   "g1rvnzw0"
+  ],
+  "qstamp": 65.5,
+  "tstamp": 49125
+ },
+ {
+  "off": [
+   "puytmcr",
+   "tcj66lx",
+   "v1q30fjz",
+   "a1hy6xhx",
+   "ems3lxb",
+   "g1rvnzw0",
+   "iqs1h9k",
+   "l1b7lb0"
+  ],
+  "on": [
+   "y1ugmoe1",
+   "c1b1nc7q",
+   "e1n0mplg",
+   "j1v2edvb",
+   "nwwtl8a",
+   "pxdki2q"
+  ],
+  "qstamp": 66,
+  "tstamp": 49500
+ },
+ {
+  "off": [
+   "y1ugmoe1",
+   "c1b1nc7q",
+   "e1n0mplg",
+   "j1v2edvb",
+   "nwwtl8a",
+   "pxdki2q"
+  ],
+  "on": [
+   "gwbkcg4",
+   "k9207q4",
+   "mnqrabc",
+   "r1nj6dg5",
+   "v1bjsup8",
+   "x1hsj1ve"
+  ],
+  "qstamp": 66.5,
+  "tstamp": 49875
+ },
+ {
+  "off": [
+   "gwbkcg4",
+   "k9207q4",
+   "mnqrabc",
+   "r1nj6dg5",
+   "v1bjsup8",
+   "x1hsj1ve"
+  ],
+  "on": [
+   "o13xokl5",
+   "s1ss5uy4",
+   "u19wbbma",
+   "z77l06n",
+   "d1qr93be",
+   "f13vfeaa"
+  ],
+  "qstamp": 67,
+  "tstamp": 50250
+ },
+ {
+  "measureOn": "p8jmme9",
+  "off": [
+   "o13xokl5",
+   "s1ss5uy4",
+   "u19wbbma",
+   "z77l06n",
+   "d1qr93be",
+   "f13vfeaa"
+  ],
+  "on": [
+   "c1jofubk",
+   "g1p91opc",
+   "i1wi6yr6",
+   "c1ixq224",
+   "g1dgssja",
+   "i1n7rzzc"
+  ],
+  "qstamp": 67.5,
+  "tstamp": 50625
+ },
+ {
+  "off": [
+   "c1jofubk",
+   "g1p91opc",
+   "i1wi6yr6",
+   "c1ixq224",
+   "g1dgssja",
+   "i1n7rzzc"
+  ],
+  "on": [
+   "k119sr3q",
+   "nv8bvlb",
+   "p5s9zss",
+   "r1bih0d0",
+   "kaeyvkr",
+   "nf5zogm",
+   "p1m0q1i3"
+  ],
+  "qstamp": 68,
+  "tstamp": 51000
+ },
+ {
+  "off": [
+   "k119sr3q",
+   "nv8bvlb",
+   "p5s9zss",
+   "r1bih0d0",
+   "kaeyvkr",
+   "nf5zogm",
+   "p1m0q1i3"
+  ],
+  "on": [
+   "se2fak2",
+   "v1li7t6w",
+   "x167038s",
+   "zt0h9qi",
+   "r67uf6y",
+   "u1q0jfge",
+   "w15eld9x"
+  ],
+  "qstamp": 68.5,
+  "tstamp": 51375
+ },
+ {
+  "off": [
+   "se2fak2",
+   "v1li7t6w",
+   "x167038s",
+   "zt0h9qi",
+   "r67uf6y",
+   "u1q0jfge",
+   "w15eld9x"
+  ],
+  "on": [
+   "c10yzw6g",
+   "f74smvy",
+   "h1xp8qtq",
+   "j1cn2q4z",
+   "a1i1yqov",
+   "d1im99ns",
+   "f1dxmf41"
+  ],
+  "qstamp": 69,
+  "tstamp": 51750
+ },
+ {
+  "off": [
+   "c10yzw6g",
+   "f74smvy",
+   "h1xp8qtq",
+   "j1cn2q4z",
+   "a1i1yqov",
+   "d1im99ns",
+   "f1dxmf41"
+  ],
+  "on": [
+   "k8jn786",
+   "o3q7s2c",
+   "q130k9sr",
+   "h19k1vdt",
+   "l1ijewwy",
+   "nwg9kau"
+  ],
+  "qstamp": 69.75,
+  "tstamp": 52313
+ },
+ {
+  "off": [
+   "k8jn786",
+   "o3q7s2c",
+   "q130k9sr",
+   "h19k1vdt",
+   "l1ijewwy",
+   "nwg9kau"
+  ],
+  "on": [
+   "s1crjcqx",
+   "w1scataq",
+   "y1a7c4v3",
+   "p1vajskt",
+   "triq1zg",
+   "v1a0m8jh"
+  ],
+  "qstamp": 70.5,
+  "tstamp": 52875
+ },
+ {
+  "measureOn": "x1k5klup",
+  "off": [
+   "s1crjcqx",
+   "w1scataq",
+   "y1a7c4v3",
+   "p1vajskt",
+   "triq1zg",
+   "v1a0m8jh"
+  ],
+  "on": [
+   "owurmxf",
+   "rapdi2a",
+   "w8re4ka"
+  ],
+  "qstamp": 72,
+  "tstamp": 54000
+ },
+ {
+  "on": [
+   "my9yo30",
+   "r1qc4nb7",
+   "uhv9odq",
+   "pb8i62n",
+   "shcrdrf",
+   "v5hyoqx"
+  ],
+  "qstamp": 72.75,
+  "tstamp": 54563
+ },
+ {
+  "off": [
+   "my9yo30",
+   "r1qc4nb7",
+   "uhv9odq",
+   "pb8i62n",
+   "shcrdrf",
+   "v5hyoqx"
+  ],
+  "on": [
+   "xy9hgqq",
+   "zypwt0b",
+   "bip5ly7",
+   "z16qel68",
+   "bk7qqvr",
+   "d1pue9ph"
+  ],
+  "qstamp": 73.5,
+  "tstamp": 55125
+ },
+ {
+  "off": [
+   "xy9hgqq",
+   "zypwt0b",
+   "bip5ly7",
+   "z16qel68",
+   "bk7qqvr",
+   "d1pue9ph",
+   "w8re4ka"
+  ],
+  "on": [
+   "ccp43yc",
+   "fltogqb",
+   "hdsrpu8",
+   "f1iiysde",
+   "i1pecaom",
+   "kn16av7"
+  ],
+  "qstamp": 74,
+  "tstamp": 55500
+ },
+ {
+  "off": [
+   "ccp43yc",
+   "fltogqb",
+   "hdsrpu8",
+   "f1iiysde",
+   "i1pecaom",
+   "kn16av7"
+  ],
+  "on": [
+   "j829p0z",
+   "lgr7s4w",
+   "n62wdna",
+   "m103tnic",
+   "ouqcmfa",
+   "qxpeerr"
+  ],
+  "qstamp": 74.5,
+  "tstamp": 55875
+ },
+ {
+  "off": [
+   "j829p0z",
+   "lgr7s4w",
+   "n62wdna",
+   "m103tnic",
+   "ouqcmfa",
+   "qxpeerr",
+   "owurmxf",
+   "rapdi2a"
+  ],
+  "on": [
+   "p8duzek",
+   "s4ljpxf",
+   "u1p8bk0d",
+   "t6kun85",
+   "w14wcff",
+   "yqr3j93"
+  ],
+  "qstamp": 75,
+  "tstamp": 56250
+ },
+ {
+  "off": [
+   "p8duzek",
+   "s4ljpxf",
+   "u1p8bk0d",
+   "t6kun85",
+   "w14wcff",
+   "yqr3j93"
+  ],
+  "on": [
+   "ww43sx",
+   "y18itf8c",
+   "ah4ifp8",
+   "a1uarc7t",
+   "c1dcwftr",
+   "e8v64zh"
+  ],
+  "qstamp": 75.5,
+  "tstamp": 56625
+ },
+ {
+  "off": [
+   "ww43sx",
+   "y18itf8c",
+   "ah4ifp8",
+   "a1uarc7t",
+   "c1dcwftr",
+   "e8v64zh"
+  ],
+  "on": [
+   "b1jcv3g2",
+   "elusdwp",
+   "g1hfi38g",
+   "g12mg86g",
+   "jvj88eb",
+   "lqjn36e"
+  ],
+  "qstamp": 76,
+  "tstamp": 57000
+ },
+ {
+  "measureOn": "a397pa4",
+  "off": [
+   "b1jcv3g2",
+   "elusdwp",
+   "g1hfi38g",
+   "g12mg86g",
+   "jvj88eb",
+   "lqjn36e"
+  ],
+  "on": [
+   "o1hrir9j",
+   "r1hqblm0",
+   "t1t3r7hz",
+   "mu2uvwg",
+   "p1f3vf8b",
+   "r1266hcx"
+  ],
+  "qstamp": 76.5,
+  "tstamp": 57375
+ },
+ {
+  "off": [
+   "o1hrir9j",
+   "r1hqblm0",
+   "t1t3r7hz",
+   "mu2uvwg",
+   "p1f3vf8b",
+   "r1266hcx"
+  ],
+  "on": [
+   "vq1y8sv",
+   "y15pqjqi",
+   "asg5cvv",
+   "tytdl95",
+   "w1l15gim",
+   "y83lsb"
+  ],
+  "qstamp": 77,
+  "tstamp": 57750
+ },
+ {
+  "off": [
+   "vq1y8sv",
+   "y15pqjqi",
+   "asg5cvv",
+   "tytdl95",
+   "w1l15gim",
+   "y83lsb"
+  ],
+  "on": [
+   "c1yfzihk",
+   "feweujp",
+   "h1wk06jc",
+   "a1artzap",
+   "d12wu9k8",
+   "fwjno80"
+  ],
+  "qstamp": 77.5,
+  "tstamp": 58125
+ },
+ {
+  "off": [
+   "c1yfzihk",
+   "feweujp",
+   "h1wk06jc",
+   "a1artzap",
+   "d12wu9k8",
+   "fwjno80"
+  ],
+  "on": [
+   "l12ow9px",
+   "n1qdgp94",
+   "p1kwvb33",
+   "j1n6fcyt",
+   "l1dx19xn",
+   "n1djk2hn"
+  ],
+  "qstamp": 78,
+  "tstamp": 58500
+ },
+ {
+  "on": [
+   "q1v86mjw"
+  ],
+  "qstamp": 78.7109375,
+  "tstamp": 59033
+ },
+ {
+  "off": [
+   "l12ow9px",
+   "n1qdgp94",
+   "p1kwvb33",
+   "q1v86mjw",
+   "j1n6fcyt",
+   "l1dx19xn",
+   "n1djk2hn"
+  ],
+  "on": [
+   "tnlojkw",
+   "wboq5r8",
+   "y9q8qgl",
+   "pgyfwja",
+   "snmxg3g",
+   "unhgns7"
+  ],
+  "qstamp": 78.75,
+  "tstamp": 59063
+ },
+ {
+  "off": [
+   "tnlojkw",
+   "wboq5r8",
+   "y9q8qgl",
+   "pgyfwja",
+   "snmxg3g",
+   "unhgns7"
+  ],
+  "on": [
+   "avx90uh",
+   "e3xejvt",
+   "h1ad4ga8",
+   "wo0766",
+   "z1dach4l",
+   "bigj7lq"
+  ],
+  "qstamp": 79.5,
+  "tstamp": 59625
+ },
+ {
+  "measureOn": "damho9h",
+  "off": [
+   "avx90uh",
+   "e3xejvt",
+   "h1ad4ga8",
+   "wo0766",
+   "z1dach4l",
+   "bigj7lq"
+  ],
+  "on": [
+   "rwmz812",
+   "v1t0kjqc",
+   "x1gvo146",
+   "o53361g",
+   "rnjstkl"
+  ],
+  "qstamp": 80.5,
+  "tstamp": 60375
+ },
+ {
+  "off": [
+   "rwmz812",
+   "v1t0kjqc",
+   "x1gvo146"
+  ],
+  "on": [
+   "cv53de7",
+   "f1lfp1l9",
+   "a1nux76o"
+  ],
+  "qstamp": 81,
+  "tstamp": 60750
+ },
+ {
+  "off": [
+   "cv53de7",
+   "f1lfp1l9",
+   "a1nux76o"
+  ],
+  "on": [
+   "n1o4oyrc",
+   "qscf2bk",
+   "sapz2qd",
+   "o1vthvz1",
+   "qokjtrk",
+   "d1j7v64m"
+  ],
+  "qstamp": 81.5,
+  "tstamp": 61125
+ },
+ {
+  "off": [
+   "n1o4oyrc",
+   "qscf2bk",
+   "sapz2qd",
+   "d1j7v64m"
+  ],
+  "on": [
+   "u1s0efxn",
+   "wna3ptb",
+   "itktn15"
+  ],
+  "qstamp": 82,
+  "tstamp": 61500
+ },
+ {
+  "off": [
+   "u1s0efxn",
+   "wna3ptb",
+   "o1vthvz1",
+   "qokjtrk",
+   "itktn15"
+  ],
+  "on": [
+   "a7buuiq",
+   "d1wv5rdu",
+   "fkvhiwm",
+   "sfs2zwu",
+   "v16v70bx",
+   "j17ebplo"
+  ],
+  "qstamp": 82.5,
+  "tstamp": 61875
+ },
+ {
+  "off": [
+   "a7buuiq",
+   "d1wv5rdu",
+   "fkvhiwm",
+   "j17ebplo"
+  ],
+  "on": [
+   "h6wpej9",
+   "k1dsqwhs",
+   "l1mxgcz7"
+  ],
+  "qstamp": 83,
+  "tstamp": 62250
+ },
+ {
+  "measureOn": "twyvobc",
+  "off": [
+   "h6wpej9",
+   "k1dsqwhs",
+   "sfs2zwu",
+   "v16v70bx",
+   "l1mxgcz7",
+   "o53361g",
+   "rnjstkl"
+  ],
+  "on": [
+   "k1h1vtpu",
+   "n1u2rwal"
+  ],
+  "qstamp": 83.5,
+  "tstamp": 62625
+ },
+ {
+  "on": [
+   "k9vx6f2",
+   "p1y7p1u5",
+   "q1c11nce",
+   "s69hl9t",
+   "x19c3zp3",
+   "b1lrnu6g",
+   "cbxbdph"
+  ],
+  "qstamp": 84,
+  "tstamp": 63000
+ },
+ {
+  "off": [
+   "k9vx6f2",
+   "p1y7p1u5",
+   "q1c11nce",
+   "s69hl9t",
+   "x19c3zp3",
+   "b1lrnu6g",
+   "cbxbdph"
+  ],
+  "on": [
+   "xfebwpz",
+   "b1mpjzzg",
+   "c8ivgsj",
+   "egspoib",
+   "e168i8ia",
+   "h797vuy",
+   "i87vuut"
+  ],
+  "qstamp": 84.5,
+  "tstamp": 63375
+ },
+ {
+  "off": [
+   "xfebwpz",
+   "b1mpjzzg",
+   "c8ivgsj",
+   "egspoib",
+   "e168i8ia",
+   "h797vuy",
+   "i87vuut"
+  ],
+  "on": [
+   "hxsn652",
+   "l2ttrtf",
+   "m1kqsml2",
+   "os6i9as",
+   "l1swt4if",
+   "ozur5vv",
+   "p1s0r0xp"
+  ],
+  "qstamp": 85,
+  "tstamp": 63750
+ },
+ {
+  "off": [
+   "hxsn652",
+   "l2ttrtf",
+   "m1kqsml2",
+   "os6i9as",
+   "l1swt4if",
+   "ozur5vv",
+   "p1s0r0xp"
+  ],
+  "on": [
+   "t1mx3hkm",
+   "x12upeam",
+   "y15hy5da",
+   "a1ht8zvd",
+   "r1kxtktn",
+   "u4qidol",
+   "v1be6462"
+  ],
+  "qstamp": 85.5,
+  "tstamp": 64125
+ },
+ {
+  "off": [
+   "t1mx3hkm",
+   "x12upeam",
+   "y15hy5da",
+   "a1ht8zvd",
+   "r1kxtktn",
+   "u4qidol",
+   "v1be6462"
+  ],
+  "on": [
+   "cb1czq0",
+   "g1rf96kg",
+   "hk49llu",
+   "jhqdwsc",
+   "xkbjzna",
+   "aqhfn5b",
+   "b1dsqitp"
+  ],
+  "qstamp": 86,
+  "tstamp": 64500
+ },
+ {
+  "off": [
+   "cb1czq0",
+   "g1rf96kg",
+   "hk49llu",
+   "jhqdwsc",
+   "xkbjzna",
+   "aqhfn5b",
+   "b1dsqitp",
+   "k1h1vtpu",
+   "n1u2rwal"
+  ],
+  "on": [
+   "l3tfemz",
+   "posyp98",
+   "q1qr0xim",
+   "s1n7fet7",
+   "d10hljws",
+   "g4rvnkd",
+   "hnfq148"
+  ],
+  "qstamp": 86.5,
+  "tstamp": 64875
+ },
+ {
+  "measureOn": "r1rwacv0",
+  "off": [
+   "l3tfemz",
+   "posyp98",
+   "q1qr0xim",
+   "s1n7fet7",
+   "d10hljws",
+   "g4rvnkd",
+   "hnfq148"
+  ],
+  "on": [
+   "njg6dev",
+   "q8tyowi"
+  ],
+  "qstamp": 88,
+  "tstamp": 66000
+ },
+ {
+  "on": [
+   "g1hj8in9",
+   "k1h6gfwk",
+   "i1fioqkn",
+   "oapbxu0",
+   "r1tmigm3",
+   "bp1uy6n"
+  ],
+  "qstamp": 88.5,
+  "tstamp": 66375
+ },
+ {
+  "off": [
+   "g1hj8in9",
+   "k1h6gfwk",
+   "bp1uy6n"
+  ],
+  "on": [
+   "mn2zld9",
+   "p1q6rob9",
+   "e109kbq7"
+  ],
+  "qstamp": 89,
+  "tstamp": 66750
+ },
+ {
+  "off": [
+   "mn2zld9",
+   "p1q6rob9",
+   "e109kbq7"
+  ],
+  "on": [
+   "rpjzb9d",
+   "urinaae",
+   "g2jsfp5"
+  ],
+  "qstamp": 89.5,
+  "tstamp": 67125
+ },
+ {
+  "off": [
+   "rpjzb9d",
+   "urinaae",
+   "i1fioqkn",
+   "oapbxu0",
+   "r1tmigm3",
+   "g2jsfp5"
+  ],
+  "on": [
+   "w1qtqz6w",
+   "z1l5eyyl",
+   "k1um06iv",
+   "t1s4lybs",
+   "w153o7sc",
+   "i1i0l5j1"
+  ],
+  "qstamp": 90,
+  "tstamp": 67500
+ },
+ {
+  "off": [
+   "w1qtqz6w",
+   "z1l5eyyl",
+   "i1i0l5j1"
+  ],
+  "on": [
+   "b2ezvgs",
+   "e1y70xr5",
+   "k10s83c9"
+  ],
+  "qstamp": 90.5,
+  "tstamp": 67875
+ },
+ {
+  "measureOn": "sfz721z",
+  "off": [
+   "b2ezvgs",
+   "e1y70xr5",
+   "k1um06iv",
+   "t1s4lybs",
+   "w153o7sc",
+   "k10s83c9",
+   "njg6dev",
+   "q8tyowi"
+  ],
+  "on": [
+   "o1eomxdo",
+   "q1jfo28d"
+  ],
+  "qstamp": 91,
+  "tstamp": 68250
+ },
+ {
+  "on": [
+   "g1ftzc1j",
+   "l1xgjiok",
+   "n1cjhzah",
+   "pa8cv8r",
+   "rs2f0u9",
+   "w1auhpih",
+   "y1nmeqan"
+  ],
+  "qstamp": 91.5,
+  "tstamp": 68625
+ },
+ {
+  "off": [
+   "g1ftzc1j",
+   "l1xgjiok",
+   "n1cjhzah",
+   "pa8cv8r",
+   "rs2f0u9",
+   "w1auhpih",
+   "y1nmeqan"
+  ],
+  "on": [
+   "r1q2fxof",
+   "v8anzxe",
+   "x14k046e",
+   "zd0ffbf",
+   "app3glt",
+   "eb467wt",
+   "g1b0eei2"
+  ],
+  "qstamp": 92,
+  "tstamp": 69000
+ },
+ {
+  "off": [
+   "r1q2fxof",
+   "v8anzxe",
+   "x14k046e",
+   "zd0ffbf",
+   "app3glt",
+   "eb467wt",
+   "g1b0eei2"
+  ],
+  "on": [
+   "c14l7p8y",
+   "gtqlbs3",
+   "i1sd2yt0",
+   "ksykmsi",
+   "j19uziws",
+   "n5k0ika",
+   "p1bymaxm"
+  ],
+  "qstamp": 92.5,
+  "tstamp": 69375
+ },
+ {
+  "off": [
+   "c14l7p8y",
+   "gtqlbs3",
+   "i1sd2yt0",
+   "ksykmsi",
+   "j19uziws",
+   "n5k0ika",
+   "p1bymaxm"
+  ],
+  "on": [
+   "m1tnwwut",
+   "qlch5cc",
+   "s1830oww",
+   "uzklsto",
+   "rfy3xl0",
+   "vwjqezn",
+   "x1nagce5"
+  ],
+  "qstamp": 93,
+  "tstamp": 69750
+ },
+ {
+  "off": [
+   "m1tnwwut",
+   "qlch5cc",
+   "s1830oww",
+   "uzklsto",
+   "rfy3xl0",
+   "vwjqezn",
+   "x1nagce5"
+  ],
+  "on": [
+   "w1wpcy5a",
+   "alx0q51",
+   "b10fdtcp",
+   "c10zd2ba",
+   "z1bt01i5",
+   "d1p3m5ok",
+   "erkobfc"
+  ],
+  "qstamp": 93.5,
+  "tstamp": 70125
+ },
+ {
+  "off": [
+   "w1wpcy5a",
+   "alx0q51",
+   "b10fdtcp",
+   "c10zd2ba",
+   "z1bt01i5",
+   "d1p3m5ok",
+   "erkobfc",
+   "o1eomxdo",
+   "q1jfo28d"
+  ],
+  "on": [
+   "e162wclf",
+   "i1uvktj4",
+   "k1fmjez6",
+   "m19zs5ya",
+   "f14w7k4c",
+   "j2gt77g",
+   "l148gl6w"
+  ],
+  "qstamp": 94,
+  "tstamp": 70500
+ },
+ {
+  "measureOn": "thqm6j0",
+  "off": [
+   "e162wclf",
+   "i1uvktj4",
+   "k1fmjez6",
+   "m19zs5ya",
+   "f14w7k4c",
+   "j2gt77g",
+   "l148gl6w"
+  ],
+  "on": [
+   "v1dw076g",
+   "y17lx793"
+  ],
+  "qstamp": 95.5,
+  "tstamp": 71625
+ },
+ {
+  "on": [
+   "hu0xg70",
+   "le1jj1z",
+   "jixje1t",
+   "m1yuewat",
+   "wob3kjg",
+   "z1snuhu4",
+   "k146lqf8"
+  ],
+  "qstamp": 96,
+  "tstamp": 72000
+ },
+ {
+  "off": [
+   "hu0xg70",
+   "le1jj1z",
+   "k146lqf8"
+  ],
+  "on": [
+   "n12pzot1",
+   "q1qalmjt",
+   "m5ilc0o"
+  ],
+  "qstamp": 96.5,
+  "tstamp": 72375
+ },
+ {
+  "off": [
+   "n12pzot1",
+   "q1qalmjt",
+   "jixje1t",
+   "m1yuewat",
+   "wob3kjg",
+   "z1snuhu4",
+   "m5ilc0o"
+  ],
+  "on": [
+   "s19zbw6s",
+   "v14ey990",
+   "o1q5a72t"
+  ],
+  "qstamp": 97,
+  "tstamp": 72750
+ },
+ {
+  "off": [
+   "s19zbw6s",
+   "v14ey990",
+   "o1q5a72t"
+  ],
+  "on": [
+   "x1jk7ism",
+   "a1ifgnk1",
+   "p1abomrx",
+   "sqq8cvw",
+   "c1yyk4xt",
+   "fbhspae",
+   "q1n5i3mp"
+  ],
+  "qstamp": 97.5,
+  "tstamp": 73125
+ },
+ {
+  "off": [
+   "x1jk7ism",
+   "a1ifgnk1",
+   "q1n5i3mp"
+  ],
+  "on": [
+   "c1r6aco1",
+   "f1k52h7j",
+   "s1a8yzh6"
+  ],
+  "qstamp": 98,
+  "tstamp": 73500
+ },
+ {
+  "measureOn": "a1q4y5tq",
+  "off": [
+   "c1r6aco1",
+   "f1k52h7j",
+   "p1abomrx",
+   "sqq8cvw",
+   "c1yyk4xt",
+   "fbhspae",
+   "s1a8yzh6",
+   "v1dw076g",
+   "y17lx793"
+  ],
+  "on": [
+   "eq5t1oj",
+   "hr9fmbr"
+  ],
+  "qstamp": 98.5,
+  "tstamp": 73875
+ },
+ {
+  "on": [
+   "p1vblgun",
+   "tpmox6l",
+   "v1n3hsjq",
+   "xjfnvte",
+   "a161zgbs",
+   "cp4eor"
+  ],
+  "qstamp": 99,
+  "tstamp": 74250
+ },
+ {
+  "off": [
+   "p1vblgun",
+   "tpmox6l",
+   "v1n3hsjq",
+   "xjfnvte",
+   "a161zgbs",
+   "cp4eor"
+  ],
+  "on": [
+   "x5sl2yy",
+   "a10usi8u",
+   "cpx87dd",
+   "e7szk1y",
+   "h1cse6s5",
+   "j1dfzlz4"
+  ],
+  "qstamp": 99.5,
+  "tstamp": 74625
+ },
+ {
+  "off": [
+   "x5sl2yy",
+   "a10usi8u",
+   "cpx87dd",
+   "e7szk1y",
+   "h1cse6s5",
+   "j1dfzlz4"
+  ],
+  "on": [
+   "fkq96l5",
+   "ibgms0m",
+   "k1cqfja7",
+   "m8c8ygd",
+   "p10ijxkm",
+   "rfxvp7b"
+  ],
+  "qstamp": 100,
+  "tstamp": 75000
+ },
+ {
+  "off": [
+   "fkq96l5",
+   "ibgms0m",
+   "k1cqfja7",
+   "m8c8ygd",
+   "p10ijxkm",
+   "rfxvp7b"
+  ],
+  "on": [
+   "m14qqyl5",
+   "p1g6s0al",
+   "rmryze",
+   "tnf5crt",
+   "wcuent5",
+   "y1j9yj4u"
+  ],
+  "qstamp": 100.5,
+  "tstamp": 75375
+ },
+ {
+  "off": [
+   "m14qqyl5",
+   "p1g6s0al",
+   "rmryze",
+   "tnf5crt",
+   "wcuent5",
+   "y1j9yj4u"
+  ],
+  "on": [
+   "t1k10g5r",
+   "v11gzymj",
+   "x1yaocb1",
+   "ayp2p6u",
+   "c1p8ut94",
+   "e1c369iq"
+  ],
+  "qstamp": 101,
+  "tstamp": 75750
+ },
+ {
+  "off": [
+   "t1k10g5r",
+   "v11gzymj",
+   "x1yaocb1",
+   "ayp2p6u",
+   "c1p8ut94",
+   "e1c369iq",
+   "eq5t1oj",
+   "hr9fmbr"
+  ],
+  "on": [
+   "zqmpck4",
+   "ctfmzpp",
+   "e15kl6r4",
+   "hn0m2b",
+   "kk9g6ol",
+   "msw4055"
+  ],
+  "qstamp": 101.5,
+  "tstamp": 76125
+ },
+ {
+  "off": [
+   "zqmpck4",
+   "ctfmzpp",
+   "e15kl6r4",
+   "hn0m2b",
+   "kk9g6ol",
+   "msw4055"
+  ],
+  "on": [
+   "gm7o9rs",
+   "jn85rw5",
+   "lznl4xc",
+   "p1sbx3el",
+   "s5b4slo",
+   "u1l2ucon"
+  ],
+  "qstamp": 102,
+  "tstamp": 76500
+ },
+ {
+  "off": [
+   "gm7o9rs",
+   "jn85rw5",
+   "lznl4xc",
+   "p1sbx3el",
+   "s5b4slo",
+   "u1l2ucon"
+  ],
+  "on": [
+   "n11zun31",
+   "qborr0",
+   "s1oyuei1",
+   "wy24wx3",
+   "z1t7orkt",
+   "b4er4j0"
+  ],
+  "qstamp": 102.5,
+  "tstamp": 76875
+ },
+ {
+  "measureOn": "l1vp83tl",
+  "off": [
+   "n11zun31",
+   "qborr0",
+   "s1oyuei1",
+   "wy24wx3",
+   "z1t7orkt",
+   "b4er4j0"
+  ],
+  "on": [
+   "x3s4woo"
+  ],
+  "qstamp": 103,
+  "tstamp": 77250
+ },
+ {
+  "on": [
+   "b9rb70k"
+  ],
+  "qstamp": 103.0390625,
+  "tstamp": 77279
+ },
+ {
+  "on": [
+   "dg2tbr6"
+  ],
+  "qstamp": 103.078125,
+  "tstamp": 77309
+ },
+ {
+  "on": [
+   "fdtl3k"
+  ],
+  "qstamp": 103.1171875,
+  "tstamp": 77338
+ },
+ {
+  "on": [
+   "b15m4ktg"
+  ],
+  "qstamp": 103.15625,
+  "tstamp": 77367
+ },
+ {
+  "on": [
+   "g1v0qadh"
+  ],
+  "qstamp": 103.1953125,
+  "tstamp": 77396
+ },
+ {
+  "on": [
+   "imdr3mp"
+  ],
+  "qstamp": 103.234375,
+  "tstamp": 77426
+ },
+ {
+  "off": [
+   "b15m4ktg",
+   "g1v0qadh",
+   "imdr3mp",
+   "x3s4woo",
+   "b9rb70k",
+   "dg2tbr6",
+   "fdtl3k"
+  ],
+  "on": [
+   "g9p6lot"
+  ],
+  "qstamp": 106,
+  "tstamp": 79500
+ },
+ {
+  "on": [
+   "kyypaho"
+  ],
+  "qstamp": 106.0390625,
+  "tstamp": 79529
+ },
+ {
+  "on": [
+   "m111dfxy"
+  ],
+  "qstamp": 106.078125,
+  "tstamp": 79559
+ },
+ {
+  "on": [
+   "o12jfq81"
+  ],
+  "qstamp": 106.1171875,
+  "tstamp": 79588
+ },
+ {
+  "on": [
+   "qulsnxr"
+  ],
+  "qstamp": 106.15625,
+  "tstamp": 79617
+ },
+ {
+  "on": [
+   "nfgzdzs"
+  ],
+  "qstamp": 106.1953125,
+  "tstamp": 79646
+ },
+ {
+  "on": [
+   "s17e071h"
+  ],
+  "qstamp": 106.234375,
+  "tstamp": 79676
+ },
+ {
+  "on": [
+   "uw3w4cx"
+  ],
+  "qstamp": 106.2734375,
+  "tstamp": 79705
+ },
+ {
+  "measureOn": "s2u6zml",
+  "off": [
+   "nfgzdzs",
+   "s17e071h",
+   "uw3w4cx",
+   "g9p6lot",
+   "kyypaho",
+   "m111dfxy",
+   "o12jfq81",
+   "qulsnxr"
+  ],
+  "on": [
+   "w1aehr9m"
+  ],
+  "qstamp": 107.5,
+  "tstamp": 80625
+ },
+ {
+  "on": [
+   "a1feaz20"
+  ],
+  "qstamp": 107.5390625,
+  "tstamp": 80654
+ },
+ {
+  "on": [
+   "ce2mbpr"
+  ],
+  "qstamp": 107.578125,
+  "tstamp": 80684
+ },
+ {
+  "on": [
+   "ewoc4g9"
+  ],
+  "qstamp": 107.6171875,
+  "tstamp": 80713
+ },
+ {
+  "on": [
+   "g1p5qty5"
+  ],
+  "qstamp": 107.65625,
+  "tstamp": 80742
+ },
+ {
+  "on": [
+   "e10fridd"
+  ],
+  "qstamp": 107.6953125,
+  "tstamp": 80771
+ },
+ {
+  "on": [
+   "j1jn7bov"
+  ],
+  "qstamp": 107.734375,
+  "tstamp": 80801
+ },
+ {
+  "on": [
+   "lt56zrr"
+  ],
+  "qstamp": 107.7734375,
+  "tstamp": 80830
+ },
+ {
+  "off": [
+   "e10fridd",
+   "j1jn7bov",
+   "lt56zrr",
+   "w1aehr9m",
+   "a1feaz20",
+   "ce2mbpr",
+   "ewoc4g9",
+   "g1p5qty5"
+  ],
+  "on": [
+   "ilm6tmo"
+  ],
+  "qstamp": 110.5,
+  "tstamp": 82875
+ },
+ {
+  "on": [
+   "ln6abwz"
+  ],
+  "qstamp": 110.5390625,
+  "tstamp": 82904
+ },
+ {
+  "on": [
+   "npfdt3n"
+  ],
+  "qstamp": 110.578125,
+  "tstamp": 82934
+ },
+ {
+  "on": [
+   "n154gjcx"
+  ],
+  "qstamp": 110.6171875,
+  "tstamp": 82963
+ },
+ {
+  "on": [
+   "p1cp2cvd"
+  ],
+  "qstamp": 110.65625,
+  "tstamp": 82992
+ },
+ {
+  "on": [
+   "r152rwhm"
+  ],
+  "qstamp": 110.6953125,
+  "tstamp": 83021
+ },
+ {
+  "on": [
+   "t9zbrsu"
+  ],
+  "qstamp": 110.734375,
+  "tstamp": 83051
+ },
+ {
+  "measureOn": "q23rznd",
+  "off": [
+   "n154gjcx",
+   "r152rwhm",
+   "t9zbrsu",
+   "ilm6tmo",
+   "ln6abwz",
+   "npfdt3n",
+   "p1cp2cvd"
+  ],
+  "on": [
+   "j4aomel",
+   "mm7fvpp",
+   "zzf6zkf",
+   "j54pt49"
+  ],
+  "qstamp": 112,
+  "tstamp": 84000
+ },
+ {
+  "off": [
+   "zzf6zkf"
+  ],
+  "on": [
+   "c1mjegsv"
+  ],
+  "qstamp": 112.25,
+  "tstamp": 84188
+ },
+ {
+  "off": [
+   "c1mjegsv"
+  ],
+  "on": [
+   "e155pp42"
+  ],
+  "qstamp": 112.5,
+  "tstamp": 84375
+ },
+ {
+  "off": [
+   "e155pp42"
+  ],
+  "on": [
+   "g1dgvwfr"
+  ],
+  "qstamp": 112.75,
+  "tstamp": 84563
+ },
+ {
+  "off": [
+   "g1dgvwfr"
+  ],
+  "on": [
+   "h1ddjqd3"
+  ],
+  "qstamp": 113,
+  "tstamp": 84750
+ },
+ {
+  "off": [
+   "h1ddjqd3"
+  ],
+  "on": [
+   "j165swps"
+  ],
+  "qstamp": 113.25,
+  "tstamp": 84938
+ },
+ {
+  "off": [
+   "j165swps",
+   "j54pt49"
+  ],
+  "on": [
+   "lunf4o3",
+   "mfpyuwg"
+  ],
+  "qstamp": 113.5,
+  "tstamp": 85125
+ },
+ {
+  "off": [
+   "lunf4o3"
+  ],
+  "on": [
+   "o1xo9kiw"
+  ],
+  "qstamp": 113.75,
+  "tstamp": 85313
+ },
+ {
+  "off": [
+   "o1xo9kiw"
+  ],
+  "on": [
+   "pzr97yq"
+  ],
+  "qstamp": 114,
+  "tstamp": 85500
+ },
+ {
+  "off": [
+   "pzr97yq"
+  ],
+  "on": [
+   "q1p0lvjv"
+  ],
+  "qstamp": 114.25,
+  "tstamp": 85688
+ },
+ {
+  "off": [
+   "q1p0lvjv"
+  ],
+  "on": [
+   "sjoswpi"
+  ],
+  "qstamp": 114.5,
+  "tstamp": 85875
+ },
+ {
+  "off": [
+   "sjoswpi"
+  ],
+  "on": [
+   "tgox84p"
+  ],
+  "qstamp": 114.75,
+  "tstamp": 86063
+ },
+ {
+  "off": [
+   "j4aomel",
+   "mm7fvpp",
+   "tgox84p",
+   "mfpyuwg"
+  ],
+  "on": [
+   "owhhlsg",
+   "w1y8aw8s",
+   "u1ek8b6k",
+   "n124zgej"
+  ],
+  "qstamp": 115,
+  "tstamp": 86250
+ },
+ {
+  "off": [
+   "u1ek8b6k"
+  ],
+  "on": [
+   "y19lu834"
+  ],
+  "qstamp": 115.25,
+  "tstamp": 86438
+ },
+ {
+  "off": [
+   "y19lu834"
+  ],
+  "on": [
+   "a1axu1mm"
+  ],
+  "qstamp": 115.5,
+  "tstamp": 86625
+ },
+ {
+  "off": [
+   "a1axu1mm"
+  ],
+  "on": [
+   "c184dtmw"
+  ],
+  "qstamp": 115.75,
+  "tstamp": 86813
+ },
+ {
+  "off": [
+   "owhhlsg",
+   "c184dtmw"
+  ],
+  "on": [
+   "q1vxd31s",
+   "enlfl8g"
+  ],
+  "qstamp": 116,
+  "tstamp": 87000
+ },
+ {
+  "off": [
+   "enlfl8g"
+  ],
+  "on": [
+   "gouxahu"
+  ],
+  "qstamp": 116.25,
+  "tstamp": 87188
+ },
+ {
+  "measureOn": "p5w6abe",
+  "off": [
+   "q1vxd31s",
+   "w1y8aw8s",
+   "gouxahu",
+   "n124zgej"
+  ],
+  "on": [
+   "b16540ii",
+   "f1iau03h",
+   "p1xmz2fk",
+   "ao71mgr"
+  ],
+  "qstamp": 116.5,
+  "tstamp": 87375
+ },
+ {
+  "off": [
+   "p1xmz2fk"
+  ],
+  "on": [
+   "tjzzkme"
+  ],
+  "qstamp": 116.75,
+  "tstamp": 87563
+ },
+ {
+  "off": [
+   "tjzzkme"
+  ],
+  "on": [
+   "v15yo4iv"
+  ],
+  "qstamp": 117,
+  "tstamp": 87750
+ },
+ {
+  "off": [
+   "v15yo4iv"
+  ],
+  "on": [
+   "x1t951ep"
+  ],
+  "qstamp": 117.25,
+  "tstamp": 87938
+ },
+ {
+  "off": [
+   "x1t951ep"
+  ],
+  "on": [
+   "y1ad8tnr"
+  ],
+  "qstamp": 117.5,
+  "tstamp": 88125
+ },
+ {
+  "off": [
+   "y1ad8tnr"
+  ],
+  "on": [
+   "a13femo0"
+  ],
+  "qstamp": 117.75,
+  "tstamp": 88313
+ },
+ {
+  "off": [
+   "a13femo0",
+   "ao71mgr"
+  ],
+  "on": [
+   "ci8jl41",
+   "c1v1oxzw"
+  ],
+  "qstamp": 118,
+  "tstamp": 88500
+ },
+ {
+  "off": [
+   "ci8jl41"
+  ],
+  "on": [
+   "fjd1b0h"
+  ],
+  "qstamp": 118.25,
+  "tstamp": 88688
+ },
+ {
+  "off": [
+   "fjd1b0h"
+  ],
+  "on": [
+   "gtn6liw"
+  ],
+  "qstamp": 118.5,
+  "tstamp": 88875
+ },
+ {
+  "off": [
+   "gtn6liw"
+  ],
+  "on": [
+   "h1m0hogy"
+  ],
+  "qstamp": 118.75,
+  "tstamp": 89063
+ },
+ {
+  "off": [
+   "h1m0hogy"
+  ],
+  "on": [
+   "j1fvsiu4"
+  ],
+  "qstamp": 119,
+  "tstamp": 89250
+ },
+ {
+  "off": [
+   "j1fvsiu4"
+  ],
+  "on": [
+   "k1ajy6lq"
+  ],
+  "qstamp": 119.25,
+  "tstamp": 89438
+ },
+ {
+  "off": [
+   "b16540ii",
+   "f1iau03h",
+   "k1ajy6lq",
+   "c1v1oxzw"
+  ],
+  "on": [
+   "h1hy9g24",
+   "kl65thn",
+   "lhmagot",
+   "dc9cpun"
+  ],
+  "qstamp": 119.5,
+  "tstamp": 89625
+ },
+ {
+  "off": [
+   "lhmagot"
+  ],
+  "on": [
+   "p19ymkrq"
+  ],
+  "qstamp": 119.75,
+  "tstamp": 89813
+ },
+ {
+  "off": [
+   "p19ymkrq"
+  ],
+  "on": [
+   "r1m87oxa"
+  ],
+  "qstamp": 120,
+  "tstamp": 90000
+ },
+ {
+  "off": [
+   "r1m87oxa"
+  ],
+  "on": [
+   "twj74fy"
+  ],
+  "qstamp": 120.25,
+  "tstamp": 90188
+ },
+ {
+  "off": [
+   "h1hy9g24",
+   "kl65thn",
+   "twj74fy"
+  ],
+  "on": [
+   "m1ok9u8f",
+   "vmmg0ty"
+  ],
+  "qstamp": 120.5,
+  "tstamp": 90375
+ },
+ {
+  "off": [
+   "vmmg0ty"
+  ],
+  "on": [
+   "xl19c9i"
+  ],
+  "qstamp": 120.75,
+  "tstamp": 90563
+ },
+ {
+  "measureOn": "fmirv6h",
+  "off": [
+   "m1ok9u8f",
+   "xl19c9i",
+   "dc9cpun"
+  ],
+  "on": [
+   "tcv4aa3",
+   "wwcwtcs",
+   "r11v70o8"
+  ],
+  "qstamp": 121,
+  "tstamp": 90750
+ },
+ {
+  "off": [
+   "r11v70o8"
+  ],
+  "on": [
+   "u19dwetf"
+  ],
+  "qstamp": 121.25,
+  "tstamp": 90938
+ },
+ {
+  "off": [
+   "u19dwetf"
+  ],
+  "on": [
+   "wkoxzm2"
+  ],
+  "qstamp": 121.5,
+  "tstamp": 91125
+ },
+ {
+  "off": [
+   "wkoxzm2"
+  ],
+  "on": [
+   "y1b1xvb"
+  ],
+  "qstamp": 121.75,
+  "tstamp": 91313
+ },
+ {
+  "off": [
+   "tcv4aa3",
+   "wwcwtcs",
+   "y1b1xvb"
+  ],
+  "on": [
+   "y2bmx5a",
+   "b1t6pmpo",
+   "z1yoctab"
+  ],
+  "qstamp": 122,
+  "tstamp": 91500
+ },
+ {
+  "off": [
+   "z1yoctab"
+  ],
+  "on": [
+   "b1nzlrp8"
+  ],
+  "qstamp": 122.25,
+  "tstamp": 91688
+ },
+ {
+  "off": [
+   "y2bmx5a",
+   "b1t6pmpo",
+   "b1nzlrp8"
+  ],
+  "on": [
+   "d1wh6snd",
+   "gb6t8r3",
+   "e12boe56"
+  ],
+  "qstamp": 122.5,
+  "tstamp": 91875
+ },
+ {
+  "off": [
+   "e12boe56"
+  ],
+  "on": [
+   "fma9shz"
+  ],
+  "qstamp": 122.75,
+  "tstamp": 92063
+ },
+ {
+  "off": [
+   "fma9shz"
+  ],
+  "on": [
+   "hk0j04l"
+  ],
+  "qstamp": 123,
+  "tstamp": 92250
+ },
+ {
+  "off": [
+   "hk0j04l"
+  ],
+  "on": [
+   "i1mp9fbk"
+  ],
+  "qstamp": 123.25,
+  "tstamp": 92438
+ },
+ {
+  "off": [
+   "i1mp9fbk"
+  ],
+  "on": [
+   "k1fxpqtc"
+  ],
+  "qstamp": 123.5,
+  "tstamp": 92625
+ },
+ {
+  "off": [
+   "k1fxpqtc"
+  ],
+  "on": [
+   "mecatjk"
+  ],
+  "qstamp": 123.75,
+  "tstamp": 92813
+ },
+ {
+  "off": [
+   "d1wh6snd",
+   "gb6t8r3",
+   "mecatjk"
+  ],
+  "on": [
+   "h19okg62",
+   "j1vfr5vs",
+   "o1s5zogi"
+  ],
+  "qstamp": 124,
+  "tstamp": 93000
+ },
+ {
+  "off": [
+   "o1s5zogi"
+  ],
+  "on": [
+   "qaf7dvj"
+  ],
+  "qstamp": 124.25,
+  "tstamp": 93188
+ },
+ {
+  "off": [
+   "qaf7dvj"
+  ],
+  "on": [
+   "r8ath0w"
+  ],
+  "qstamp": 124.5,
+  "tstamp": 93375
+ },
+ {
+  "off": [
+   "r8ath0w"
+  ],
+  "on": [
+   "tzub84u"
+  ],
+  "qstamp": 124.75,
+  "tstamp": 93563
+ },
+ {
+  "off": [
+   "h19okg62",
+   "j1vfr5vs",
+   "tzub84u"
+  ],
+  "on": [
+   "l2yqigh",
+   "o13rf7ta",
+   "v1okybm7"
+  ],
+  "qstamp": 125,
+  "tstamp": 93750
+ },
+ {
+  "off": [
+   "v1okybm7"
+  ],
+  "on": [
+   "x1j4fgxb"
+  ],
+  "qstamp": 125.25,
+  "tstamp": 93938
+ },
+ {
+  "measureOn": "z1hpx5o7",
+  "off": [
+   "l2yqigh",
+   "o13rf7ta",
+   "x1j4fgxb"
+  ],
+  "on": [
+   "m1q09uev",
+   "q1d05lxj",
+   "y1uhbc0j"
+  ],
+  "qstamp": 125.5,
+  "tstamp": 94125
+ },
+ {
+  "off": [
+   "y1uhbc0j"
+  ],
+  "on": [
+   "be3ogdv"
+  ],
+  "qstamp": 125.75,
+  "tstamp": 94313
+ },
+ {
+  "off": [
+   "m1q09uev",
+   "q1d05lxj",
+   "be3ogdv"
+  ],
+  "on": [
+   "s1e9nu7i",
+   "v14s5hxo",
+   "d19h6xhh"
+  ],
+  "qstamp": 126,
+  "tstamp": 94500
+ },
+ {
+  "off": [
+   "d19h6xhh"
+  ],
+  "on": [
+   "f1molqx0"
+  ],
+  "qstamp": 126.25,
+  "tstamp": 94688
+ },
+ {
+  "off": [
+   "s1e9nu7i",
+   "v14s5hxo",
+   "f1molqx0"
+  ],
+  "on": [
+   "wn2otfm",
+   "z1dkghe2",
+   "ht3umb0"
+  ],
+  "qstamp": 126.5,
+  "tstamp": 94875
+ },
+ {
+  "off": [
+   "ht3umb0"
+  ],
+  "on": [
+   "j1p0u1k3"
+  ],
+  "qstamp": 126.75,
+  "tstamp": 95063
+ },
+ {
+  "off": [
+   "wn2otfm",
+   "z1dkghe2",
+   "j1p0u1k3"
+  ],
+  "on": [
+   "bsymxae",
+   "e1smll02",
+   "k95xdq5",
+   "m1kfkkl4"
+  ],
+  "qstamp": 127,
+  "tstamp": 95250
+ },
+ {
+  "off": [
+   "m1kfkkl4"
+  ],
+  "on": [
+   "ojqq4ua"
+  ],
+  "qstamp": 127.25,
+  "tstamp": 95438
+ },
+ {
+  "off": [
+   "k95xdq5",
+   "ojqq4ua"
+  ],
+  "on": [
+   "o1j9mjh4",
+   "qlusavh"
+  ],
+  "qstamp": 127.5,
+  "tstamp": 95625
+ },
+ {
+  "off": [
+   "qlusavh"
+  ],
+  "on": [
+   "s1drxywl"
+  ],
+  "qstamp": 127.75,
+  "tstamp": 95813
+ },
+ {
+  "off": [
+   "o1j9mjh4",
+   "s1drxywl"
+  ],
+  "on": [
+   "p1h13rol",
+   "u1ay9fa1"
+  ],
+  "qstamp": 128,
+  "tstamp": 96000
+ },
+ {
+  "off": [
+   "u1ay9fa1"
+  ],
+  "on": [
+   "wynlxg6"
+  ],
+  "qstamp": 128.25,
+  "tstamp": 96188
+ },
+ {
+  "off": [
+   "bsymxae",
+   "e1smll02",
+   "p1h13rol",
+   "wynlxg6"
+  ],
+  "on": [
+   "s138tp0g",
+   "znusj3l"
+  ],
+  "qstamp": 128.5,
+  "tstamp": 96375
+ },
+ {
+  "off": [
+   "znusj3l"
+  ],
+  "on": [
+   "b1kjqaaf"
+  ],
+  "qstamp": 128.75,
+  "tstamp": 96563
+ },
+ {
+  "off": [
+   "b1kjqaaf"
+  ],
+  "on": [
+   "d1tymwwo"
+  ],
+  "qstamp": 129,
+  "tstamp": 96750
+ },
+ {
+  "off": [
+   "s138tp0g",
+   "d1tymwwo"
+  ],
+  "on": [
+   "u1alnzdo",
+   "f18vb9qm"
+  ],
+  "qstamp": 129.25,
+  "tstamp": 96938
+ },
+ {
+  "off": [
+   "f18vb9qm"
+  ],
+  "on": [
+   "h1dkk18t"
+  ],
+  "qstamp": 129.5,
+  "tstamp": 97125
+ },
+ {
+  "off": [
+   "h1dkk18t"
+  ],
+  "on": [
+   "j1rvlqsr"
+  ],
+  "qstamp": 129.75,
+  "tstamp": 97313
+ },
+ {
+  "measureOn": "lah82pb",
+  "off": [
+   "u1alnzdo",
+   "j1rvlqsr"
+  ],
+  "on": [
+   "a1185uof",
+   "n10ahnlu",
+   "x1gf1fim"
+  ],
+  "qstamp": 130,
+  "tstamp": 97500
+ },
+ {
+  "off": [
+   "n10ahnlu"
+  ],
+  "on": [
+   "rqhdvnu"
+  ],
+  "qstamp": 130.25,
+  "tstamp": 97688
+ },
+ {
+  "off": [
+   "rqhdvnu"
+  ],
+  "on": [
+   "tank1z7"
+  ],
+  "qstamp": 130.5,
+  "tstamp": 97875
+ },
+ {
+  "off": [
+   "tank1z7"
+  ],
+  "on": [
+   "vw7wfk4"
+  ],
+  "qstamp": 130.75,
+  "tstamp": 98063
+ },
+ {
+  "off": [
+   "vw7wfk4"
+  ],
+  "on": [
+   "xlp6nkk"
+  ],
+  "qstamp": 131,
+  "tstamp": 98250
+ },
+ {
+  "off": [
+   "xlp6nkk"
+  ],
+  "on": [
+   "y1ayihsp"
+  ],
+  "qstamp": 131.25,
+  "tstamp": 98438
+ },
+ {
+  "off": [
+   "y1ayihsp",
+   "x1gf1fim"
+  ],
+  "on": [
+   "a9q7b9u",
+   "zy9ii01"
+  ],
+  "qstamp": 131.5,
+  "tstamp": 98625
+ },
+ {
+  "off": [
+   "a9q7b9u"
+  ],
+  "on": [
+   "et7c2ko"
+  ],
+  "qstamp": 131.75,
+  "tstamp": 98813
+ },
+ {
+  "off": [
+   "et7c2ko"
+  ],
+  "on": [
+   "g1460w9u"
+  ],
+  "qstamp": 132,
+  "tstamp": 99000
+ },
+ {
+  "off": [
+   "g1460w9u"
+  ],
+  "on": [
+   "i1zvu16"
+  ],
+  "qstamp": 132.25,
+  "tstamp": 99188
+ },
+ {
+  "off": [
+   "i1zvu16"
+  ],
+  "on": [
+   "kne48rq"
+  ],
+  "qstamp": 132.5,
+  "tstamp": 99375
+ },
+ {
+  "off": [
+   "kne48rq"
+  ],
+  "on": [
+   "m12r5fwb"
+  ],
+  "qstamp": 132.75,
+  "tstamp": 99563
+ },
+ {
+  "off": [
+   "a1185uof",
+   "m12r5fwb",
+   "zy9ii01"
+  ],
+  "on": [
+   "e2p9boo",
+   "p1pqqbfx",
+   "brpzu87"
+  ],
+  "qstamp": 133,
+  "tstamp": 99750
+ },
+ {
+  "off": [
+   "p1pqqbfx"
+  ],
+  "on": [
+   "r1kx14gp"
+  ],
+  "qstamp": 133.25,
+  "tstamp": 99938
+ },
+ {
+  "off": [
+   "r1kx14gp"
+  ],
+  "on": [
+   "s10igion"
+  ],
+  "qstamp": 133.5,
+  "tstamp": 100125
+ },
+ {
+  "off": [
+   "s10igion"
+  ],
+  "on": [
+   "t1uau4mh"
+  ],
+  "qstamp": 133.75,
+  "tstamp": 100313
+ },
+ {
+  "off": [
+   "e2p9boo",
+   "t1uau4mh"
+  ],
+  "on": [
+   "f1uo5h4l",
+   "jr1yyu6",
+   "v1lziqp3"
+  ],
+  "qstamp": 134,
+  "tstamp": 100500
+ },
+ {
+  "off": [
+   "jr1yyu6"
+  ],
+  "on": [
+   "l3oqdlx"
+  ],
+  "qstamp": 134.25,
+  "tstamp": 100688
+ },
+ {
+  "measureOn": "cjc1pyf",
+  "off": [
+   "f1uo5h4l",
+   "l3oqdlx",
+   "v1lziqp3",
+   "brpzu87"
+  ],
+  "on": [
+   "q19zayu",
+   "dlcb7oa",
+   "n18oazxu"
+  ],
+  "qstamp": 134.5,
+  "tstamp": 100875
+ },
+ {
+  "off": [
+   "dlcb7oa"
+  ],
+  "on": [
+   "h1o2bxzs"
+  ],
+  "qstamp": 134.75,
+  "tstamp": 101063
+ },
+ {
+  "off": [
+   "h1o2bxzs"
+  ],
+  "on": [
+   "j1ugp5oy"
+  ],
+  "qstamp": 135,
+  "tstamp": 101250
+ },
+ {
+  "off": [
+   "j1ugp5oy"
+  ],
+  "on": [
+   "l6w7vh"
+  ],
+  "qstamp": 135.25,
+  "tstamp": 101438
+ },
+ {
+  "off": [
+   "l6w7vh"
+  ],
+  "on": [
+   "n11dz9zi"
+  ],
+  "qstamp": 135.5,
+  "tstamp": 101625
+ },
+ {
+  "off": [
+   "n11dz9zi"
+  ],
+  "on": [
+   "o1sqbmya"
+  ],
+  "qstamp": 135.75,
+  "tstamp": 101813
+ },
+ {
+  "off": [
+   "o1sqbmya",
+   "n18oazxu"
+  ],
+  "on": [
+   "q8gm0da",
+   "plvs8i2"
+  ],
+  "qstamp": 136,
+  "tstamp": 102000
+ },
+ {
+  "off": [
+   "q8gm0da"
+  ],
+  "on": [
+   "uqmp58r"
+  ],
+  "qstamp": 136.25,
+  "tstamp": 102188
+ },
+ {
+  "off": [
+   "uqmp58r"
+  ],
+  "on": [
+   "w86gz9m"
+  ],
+  "qstamp": 136.5,
+  "tstamp": 102375
+ },
+ {
+  "off": [
+   "w86gz9m"
+  ],
+  "on": [
+   "y74az4n"
+  ],
+  "qstamp": 136.75,
+  "tstamp": 102563
+ },
+ {
+  "off": [
+   "y74az4n"
+  ],
+  "on": [
+   "a16b8k1"
+  ],
+  "qstamp": 137,
+  "tstamp": 102750
+ },
+ {
+  "off": [
+   "a16b8k1"
+  ],
+  "on": [
+   "c88o1e7"
+  ],
+  "qstamp": 137.25,
+  "tstamp": 102938
+ },
+ {
+  "off": [
+   "q19zayu",
+   "c88o1e7",
+   "plvs8i2"
+  ],
+  "on": [
+   "uhubvpr",
+   "f1456s22",
+   "r3aqrvu"
+  ],
+  "qstamp": 137.5,
+  "tstamp": 103125
+ },
+ {
+  "off": [
+   "f1456s22"
+  ],
+  "on": [
+   "h14xs3wo"
+  ],
+  "qstamp": 137.75,
+  "tstamp": 103313
+ },
+ {
+  "off": [
+   "h14xs3wo"
+  ],
+  "on": [
+   "ik3osnr"
+  ],
+  "qstamp": 138,
+  "tstamp": 103500
+ },
+ {
+  "off": [
+   "ik3osnr"
+  ],
+  "on": [
+   "jo44oj9"
+  ],
+  "qstamp": 138.25,
+  "tstamp": 103688
+ },
+ {
+  "off": [
+   "uhubvpr",
+   "jo44oj9"
+  ],
+  "on": [
+   "vpo7941",
+   "ztxztka",
+   "l1clektz"
+  ],
+  "qstamp": 138.5,
+  "tstamp": 103875
+ },
+ {
+  "off": [
+   "ztxztka"
+  ],
+  "on": [
+   "buhwfr1"
+  ],
+  "qstamp": 138.75,
+  "tstamp": 104063
+ },
+ {
+  "measureOn": "s1qu9m6d",
+  "off": [
+   "vpo7941",
+   "buhwfr1",
+   "l1clektz",
+   "r3aqrvu"
+  ],
+  "on": [
+   "f1soho7e",
+   "ahqre3v",
+   "x1rx247x"
+  ],
+  "qstamp": 139,
+  "tstamp": 104250
+ },
+ {
+  "off": [
+   "ahqre3v"
+  ],
+  "on": [
+   "d2b6lqa"
+  ],
+  "qstamp": 139.25,
+  "tstamp": 104438
+ },
+ {
+  "off": [
+   "d2b6lqa"
+  ],
+  "on": [
+   "f10nlwq9"
+  ],
+  "qstamp": 139.5,
+  "tstamp": 104625
+ },
+ {
+  "off": [
+   "f10nlwq9"
+  ],
+  "on": [
+   "hvz043s"
+  ],
+  "qstamp": 139.75,
+  "tstamp": 104813
+ },
+ {
+  "off": [
+   "hvz043s"
+  ],
+  "on": [
+   "j15v4evo"
+  ],
+  "qstamp": 140,
+  "tstamp": 105000
+ },
+ {
+  "off": [
+   "j15v4evo"
+  ],
+  "on": [
+   "lhjxwh5"
+  ],
+  "qstamp": 140.25,
+  "tstamp": 105188
+ },
+ {
+  "off": [
+   "f1soho7e",
+   "lhjxwh5",
+   "x1rx247x"
+  ],
+  "on": [
+   "k1bd25eh",
+   "vcztybq",
+   "o1xyhqku"
+  ],
+  "qstamp": 140.5,
+  "tstamp": 105375
+ },
+ {
+  "off": [
+   "vcztybq"
+  ],
+  "on": [
+   "xi88r5z"
+  ],
+  "qstamp": 140.6666666666667,
+  "tstamp": 105500
+ },
+ {
+  "off": [
+   "xi88r5z"
+  ],
+  "on": [
+   "zeuykvr"
+  ],
+  "qstamp": 140.8333333333333,
+  "tstamp": 105625
+ },
+ {
+  "off": [
+   "k1bd25eh",
+   "zeuykvr",
+   "o1xyhqku"
+  ],
+  "on": [
+   "mwn53qz",
+   "d1pf2uv6",
+   "r1niz9qc"
+  ],
+  "qstamp": 141,
+  "tstamp": 105750
+ },
+ {
+  "off": [
+   "d1pf2uv6"
+  ],
+  "on": [
+   "ewp8npp"
+  ],
+  "qstamp": 141.1666666666667,
+  "tstamp": 105875
+ },
+ {
+  "off": [
+   "ewp8npp"
+  ],
+  "on": [
+   "g872woj"
+  ],
+  "qstamp": 141.3333333333333,
+  "tstamp": 106000
+ },
+ {
+  "off": [
+   "mwn53qz",
+   "g872woj",
+   "r1niz9qc"
+  ],
+  "on": [
+   "nj5ytv0",
+   "k10zbqj3",
+   "sxcf4xo"
+  ],
+  "qstamp": 141.5,
+  "tstamp": 106125
+ },
+ {
+  "off": [
+   "k10zbqj3"
+  ],
+  "on": [
+   "m109w2q1"
+  ],
+  "qstamp": 141.6666666666667,
+  "tstamp": 106250
+ },
+ {
+  "off": [
+   "m109w2q1"
+  ],
+  "on": [
+   "o4pxhyv"
+  ],
+  "qstamp": 141.8333333333333,
+  "tstamp": 106375
+ },
+ {
+  "off": [
+   "nj5ytv0",
+   "o4pxhyv",
+   "sxcf4xo"
+  ],
+  "on": [
+   "pl1i6da",
+   "s1ce6k68",
+   "ui0ht04"
+  ],
+  "qstamp": 142,
+  "tstamp": 106500
+ },
+ {
+  "off": [
+   "s1ce6k68"
+  ],
+  "on": [
+   "u1cewark"
+  ],
+  "qstamp": 142.1666666666667,
+  "tstamp": 106625
+ },
+ {
+  "off": [
+   "u1cewark"
+  ],
+  "on": [
+   "w1g2e7t9"
+  ],
+  "qstamp": 142.3333333333333,
+  "tstamp": 106750
+ },
+ {
+  "measureOn": "aey4hsn",
+  "off": [
+   "pl1i6da",
+   "w1g2e7t9",
+   "ui0ht04"
+  ],
+  "on": [
+   "nrpdxg8",
+   "s1lqqt5g",
+   "h1cr226h"
+  ],
+  "qstamp": 142.5,
+  "tstamp": 106875
+ },
+ {
+  "off": [
+   "s1lqqt5g"
+  ],
+  "on": [
+   "w1pojtnv"
+  ],
+  "qstamp": 142.75,
+  "tstamp": 107063
+ },
+ {
+  "off": [
+   "w1pojtnv"
+  ],
+  "on": [
+   "y1iouopo"
+  ],
+  "qstamp": 143,
+  "tstamp": 107250
+ },
+ {
+  "off": [
+   "y1iouopo"
+  ],
+  "on": [
+   "a1vfjhtx"
+  ],
+  "qstamp": 143.25,
+  "tstamp": 107438
+ },
+ {
+  "off": [
+   "a1vfjhtx"
+  ],
+  "on": [
+   "c1yh9l6q"
+  ],
+  "qstamp": 143.5,
+  "tstamp": 107625
+ },
+ {
+  "off": [
+   "c1yh9l6q"
+  ],
+  "on": [
+   "e9iayx8"
+  ],
+  "qstamp": 143.75,
+  "tstamp": 107813
+ },
+ {
+  "off": [
+   "e9iayx8",
+   "h1cr226h"
+  ],
+  "on": [
+   "g1m9hx3u",
+   "j1rwrxr9"
+  ],
+  "qstamp": 144,
+  "tstamp": 108000
+ },
+ {
+  "off": [
+   "g1m9hx3u"
+  ],
+  "on": [
+   "k7bzu9x"
+  ],
+  "qstamp": 144.25,
+  "tstamp": 108188
+ },
+ {
+  "off": [
+   "k7bzu9x"
+  ],
+  "on": [
+   "m1s4etu5"
+  ],
+  "qstamp": 144.5,
+  "tstamp": 108375
+ },
+ {
+  "off": [
+   "m1s4etu5"
+  ],
+  "on": [
+   "o1md6mna"
+  ],
+  "qstamp": 144.75,
+  "tstamp": 108563
+ },
+ {
+  "off": [
+   "o1md6mna"
+  ],
+  "on": [
+   "qe6vgiq"
+  ],
+  "qstamp": 145,
+  "tstamp": 108750
+ },
+ {
+  "off": [
+   "qe6vgiq"
+  ],
+  "on": [
+   "s1f6scx7"
+  ],
+  "qstamp": 145.25,
+  "tstamp": 108938
+ },
+ {
+  "off": [
+   "nrpdxg8",
+   "s1f6scx7",
+   "j1rwrxr9"
+  ],
+  "on": [
+   "p1el5l6t",
+   "ubx0ws1",
+   "l1ept2u"
+  ],
+  "qstamp": 145.5,
+  "tstamp": 109125
+ },
+ {
+  "off": [
+   "ubx0ws1"
+  ],
+  "on": [
+   "x1441jh9"
+  ],
+  "qstamp": 145.75,
+  "tstamp": 109313
+ },
+ {
+  "off": [
+   "x1441jh9"
+  ],
+  "on": [
+   "z1flr1a0"
+  ],
+  "qstamp": 146,
+  "tstamp": 109500
+ },
+ {
+  "off": [
+   "z1flr1a0"
+  ],
+  "on": [
+   "bbv0fvd"
+  ],
+  "qstamp": 146.25,
+  "tstamp": 109688
+ },
+ {
+  "off": [
+   "bbv0fvd"
+  ],
+  "on": [
+   "cgwc5d2"
+  ],
+  "qstamp": 146.5,
+  "tstamp": 109875
+ },
+ {
+  "off": [
+   "cgwc5d2"
+  ],
+  "on": [
+   "e1faxbnp"
+  ],
+  "qstamp": 146.75,
+  "tstamp": 110063
+ },
+ {
+  "measureOn": "n1bxpwxq",
+  "off": [
+   "p1el5l6t",
+   "e1faxbnp",
+   "l1ept2u"
+  ],
+  "on": [
+   "e10gzzdx",
+   "h1d5yo5z",
+   "r985qnl",
+   "d1n9hdu9"
+  ],
+  "qstamp": 147,
+  "tstamp": 110250
+ },
+ {
+  "off": [
+   "r985qnl"
+  ],
+  "on": [
+   "vmgqjwl"
+  ],
+  "qstamp": 147.25,
+  "tstamp": 110438
+ },
+ {
+  "off": [
+   "vmgqjwl"
+  ],
+  "on": [
+   "x1818bog"
+  ],
+  "qstamp": 147.5,
+  "tstamp": 110625
+ },
+ {
+  "off": [
+   "x1818bog"
+  ],
+  "on": [
+   "zok0bw2"
+  ],
+  "qstamp": 147.75,
+  "tstamp": 110813
+ },
+ {
+  "off": [
+   "zok0bw2"
+  ],
+  "on": [
+   "aqp7a5b"
+  ],
+  "qstamp": 148,
+  "tstamp": 111000
+ },
+ {
+  "off": [
+   "aqp7a5b"
+  ],
+  "on": [
+   "c6au5gx"
+  ],
+  "qstamp": 148.25,
+  "tstamp": 111188
+ },
+ {
+  "off": [
+   "c6au5gx",
+   "d1n9hdu9"
+  ],
+  "on": [
+   "ez31d19",
+   "f1h2ytgm"
+  ],
+  "qstamp": 148.5,
+  "tstamp": 111375
+ },
+ {
+  "off": [
+   "ez31d19"
+  ],
+  "on": [
+   "i1ojt2ly"
+  ],
+  "qstamp": 148.75,
+  "tstamp": 111563
+ },
+ {
+  "off": [
+   "i1ojt2ly"
+  ],
+  "on": [
+   "jhwrb2g"
+  ],
+  "qstamp": 149,
+  "tstamp": 111750
+ },
+ {
+  "off": [
+   "jhwrb2g"
+  ],
+  "on": [
+   "k14f8qzv"
+  ],
+  "qstamp": 149.25,
+  "tstamp": 111938
+ },
+ {
+  "off": [
+   "k14f8qzv"
+  ],
+  "on": [
+   "mt9d65u"
+  ],
+  "qstamp": 149.5,
+  "tstamp": 112125
+ },
+ {
+  "off": [
+   "mt9d65u"
+  ],
+  "on": [
+   "ns7ueyj"
+  ],
+  "qstamp": 149.75,
+  "tstamp": 112313
+ },
+ {
+  "off": [
+   "e10gzzdx",
+   "h1d5yo5z",
+   "ns7ueyj",
+   "f1h2ytgm"
+  ],
+  "on": [
+   "j1635suv",
+   "m3frj89",
+   "o1ddhejf",
+   "g1wmddk1"
+  ],
+  "qstamp": 150,
+  "tstamp": 112500
+ },
+ {
+  "off": [
+   "o1ddhejf"
+  ],
+  "on": [
+   "s1yamvxj"
+  ],
+  "qstamp": 150.25,
+  "tstamp": 112688
+ },
+ {
+  "off": [
+   "s1yamvxj"
+  ],
+  "on": [
+   "ut68i3d"
+  ],
+  "qstamp": 150.5,
+  "tstamp": 112875
+ },
+ {
+  "off": [
+   "ut68i3d"
+  ],
+  "on": [
+   "wvogij4"
+  ],
+  "qstamp": 150.75,
+  "tstamp": 113063
+ },
+ {
+  "off": [
+   "j1635suv",
+   "m3frj89",
+   "wvogij4"
+  ],
+  "on": [
+   "otac8kz",
+   "y1gjtv33"
+  ],
+  "qstamp": 151,
+  "tstamp": 113250
+ },
+ {
+  "off": [
+   "y1gjtv33"
+  ],
+  "on": [
+   "aupcv0s"
+  ],
+  "qstamp": 151.25,
+  "tstamp": 113438
+ },
+ {
+  "measureOn": "i1qb530p",
+  "off": [
+   "otac8kz",
+   "aupcv0s",
+   "g1wmddk1"
+  ],
+  "on": [
+   "u1wdyyss",
+   "ya8ndyy",
+   "ip7mapc",
+   "uv49zlj"
+  ],
+  "qstamp": 151.5,
+  "tstamp": 113625
+ },
+ {
+  "off": [
+   "ip7mapc"
+  ],
+  "on": [
+   "m920q1a"
+  ],
+  "qstamp": 151.75,
+  "tstamp": 113813
+ },
+ {
+  "off": [
+   "m920q1a"
+  ],
+  "on": [
+   "onuohzf"
+  ],
+  "qstamp": 152,
+  "tstamp": 114000
+ },
+ {
+  "off": [
+   "onuohzf"
+  ],
+  "on": [
+   "q187q5d"
+  ],
+  "qstamp": 152.25,
+  "tstamp": 114188
+ },
+ {
+  "off": [
+   "q187q5d"
+  ],
+  "on": [
+   "r11b0row"
+  ],
+  "qstamp": 152.5,
+  "tstamp": 114375
+ },
+ {
+  "off": [
+   "r11b0row"
+  ],
+  "on": [
+   "toybg31"
+  ],
+  "qstamp": 152.75,
+  "tstamp": 114563
+ },
+ {
+  "off": [
+   "toybg31",
+   "uv49zlj"
+  ],
+  "on": [
+   "vst0i6l",
+   "w18mstfg"
+  ],
+  "qstamp": 153,
+  "tstamp": 114750
+ },
+ {
+  "off": [
+   "vst0i6l"
+  ],
+  "on": [
+   "z8i6kom"
+  ],
+  "qstamp": 153.25,
+  "tstamp": 114938
+ },
+ {
+  "off": [
+   "z8i6kom"
+  ],
+  "on": [
+   "a1myp1v7"
+  ],
+  "qstamp": 153.5,
+  "tstamp": 115125
+ },
+ {
+  "off": [
+   "a1myp1v7"
+  ],
+  "on": [
+   "b15y0ljf"
+  ],
+  "qstamp": 153.75,
+  "tstamp": 115313
+ },
+ {
+  "off": [
+   "b15y0ljf"
+  ],
+  "on": [
+   "dqnlu5c"
+  ],
+  "qstamp": 154,
+  "tstamp": 115500
+ },
+ {
+  "off": [
+   "dqnlu5c"
+  ],
+  "on": [
+   "e1gcvecl"
+  ],
+  "qstamp": 154.25,
+  "tstamp": 115688
+ },
+ {
+  "off": [
+   "u1wdyyss",
+   "ya8ndyy",
+   "e1gcvecl",
+   "w18mstfg"
+  ],
+  "on": [
+   "a1xsc2xe",
+   "dl44n0t",
+   "fcwp6eg",
+   "x1e8hsgl"
+  ],
+  "qstamp": 154.5,
+  "tstamp": 115875
+ },
+ {
+  "off": [
+   "fcwp6eg"
+  ],
+  "on": [
+   "j1i9ejwf"
+  ],
+  "qstamp": 154.75,
+  "tstamp": 116063
+ },
+ {
+  "off": [
+   "j1i9ejwf"
+  ],
+  "on": [
+   "l15pgkxm"
+  ],
+  "qstamp": 155,
+  "tstamp": 116250
+ },
+ {
+  "off": [
+   "l15pgkxm"
+  ],
+  "on": [
+   "n1bhxckh"
+  ],
+  "qstamp": 155.25,
+  "tstamp": 116438
+ },
+ {
+  "off": [
+   "a1xsc2xe",
+   "dl44n0t",
+   "n1bhxckh"
+  ],
+  "on": [
+   "faqitng",
+   "p13kx5m0"
+  ],
+  "qstamp": 155.5,
+  "tstamp": 116625
+ },
+ {
+  "off": [
+   "p13kx5m0"
+  ],
+  "on": [
+   "r1szod22"
+  ],
+  "qstamp": 155.75,
+  "tstamp": 116813
+ },
+ {
+  "measureOn": "z1qnzl80",
+  "off": [
+   "faqitng",
+   "r1szod22",
+   "x1e8hsgl"
+  ],
+  "on": [
+   "s1unc7hx",
+   "h2y1op5",
+   "h11xquxa",
+   "fzk98qc"
+  ],
+  "qstamp": 156,
+  "tstamp": 117000
+ },
+ {
+  "off": [
+   "h11xquxa"
+  ],
+  "on": [
+   "k1kw8tjj"
+  ],
+  "qstamp": 156.25,
+  "tstamp": 117188
+ },
+ {
+  "off": [
+   "k1kw8tjj"
+  ],
+  "on": [
+   "l1ae9hqj"
+  ],
+  "qstamp": 156.5,
+  "tstamp": 117375
+ },
+ {
+  "off": [
+   "h2y1op5",
+   "l1ae9hqj"
+  ],
+  "on": [
+   "mrrbwb9",
+   "nhqavfr"
+  ],
+  "qstamp": 156.75,
+  "tstamp": 117563
+ },
+ {
+  "off": [
+   "s1unc7hx",
+   "mrrbwb9"
+  ],
+  "on": [
+   "vxwfa31",
+   "o1xuiebr"
+  ],
+  "qstamp": 157,
+  "tstamp": 117750
+ },
+ {
+  "off": [
+   "o1xuiebr"
+  ],
+  "on": [
+   "q16s3bxc"
+  ],
+  "qstamp": 157.25,
+  "tstamp": 117938
+ },
+ {
+  "off": [
+   "vxwfa31",
+   "q16s3bxc",
+   "nhqavfr",
+   "fzk98qc"
+  ],
+  "on": [
+   "xtqb96j",
+   "sjwa4yv",
+   "p1dmftdx",
+   "grj9m5x"
+  ],
+  "qstamp": 157.5,
+  "tstamp": 118125
+ },
+ {
+  "off": [
+   "p1dmftdx"
+  ],
+  "on": [
+   "r19q8wx9"
+  ],
+  "qstamp": 157.75,
+  "tstamp": 118313
+ },
+ {
+  "off": [
+   "r19q8wx9"
+  ],
+  "on": [
+   "t1nlq745"
+  ],
+  "qstamp": 158,
+  "tstamp": 118500
+ },
+ {
+  "off": [
+   "sjwa4yv",
+   "t1nlq745"
+  ],
+  "on": [
+   "tqkc6xj",
+   "ugdlhgk"
+  ],
+  "qstamp": 158.25,
+  "tstamp": 118688
+ },
+ {
+  "off": [
+   "xtqb96j",
+   "tqkc6xj"
+  ],
+  "on": [
+   "z5kbhti",
+   "u8t70nw"
+  ],
+  "qstamp": 158.5,
+  "tstamp": 118875
+ },
+ {
+  "off": [
+   "u8t70nw"
+  ],
+  "on": [
+   "wkylu69"
+  ],
+  "qstamp": 158.75,
+  "tstamp": 119063
+ },
+ {
+  "off": [
+   "z5kbhti",
+   "wkylu69",
+   "ugdlhgk",
+   "grj9m5x"
+  ],
+  "on": [
+   "b16ck4ln",
+   "zvsdfyv",
+   "xammom8",
+   "i1iomcur"
+  ],
+  "qstamp": 159,
+  "tstamp": 119250
+ },
+ {
+  "off": [
+   "xammom8"
+  ],
+  "on": [
+   "a13uj8ce"
+  ],
+  "qstamp": 159.25,
+  "tstamp": 119438
+ },
+ {
+  "off": [
+   "a13uj8ce"
+  ],
+  "on": [
+   "b1kdk34x"
+  ],
+  "qstamp": 159.5,
+  "tstamp": 119625
+ },
+ {
+  "off": [
+   "zvsdfyv",
+   "b1kdk34x"
+  ],
+  "on": [
+   "bbsnxec",
+   "dqyjbym"
+  ],
+  "qstamp": 159.75,
+  "tstamp": 119813
+ },
+ {
+  "off": [
+   "b16ck4ln",
+   "bbsnxec"
+  ],
+  "on": [
+   "efu9259",
+   "d2okxoo"
+  ],
+  "qstamp": 160,
+  "tstamp": 120000
+ },
+ {
+  "off": [
+   "d2okxoo"
+  ],
+  "on": [
+   "e142x840"
+  ],
+  "qstamp": 160.25,
+  "tstamp": 120188
+ },
+ {
+  "measureOn": "jcjryhx",
+  "off": [
+   "efu9259",
+   "e142x840",
+   "dqyjbym",
+   "i1iomcur"
+  ],
+  "on": [
+   "vf37ypv",
+   "bwby5sw",
+   "m1l1u0e5"
+  ],
+  "qstamp": 160.5,
+  "tstamp": 120375
+ },
+ {
+  "off": [
+   "bwby5sw"
+  ],
+  "on": [
+   "f110trjx"
+  ],
+  "qstamp": 160.75,
+  "tstamp": 120563
+ },
+ {
+  "off": [
+   "f110trjx"
+  ],
+  "on": [
+   "gnnitgg"
+  ],
+  "qstamp": 161,
+  "tstamp": 120750
+ },
+ {
+  "off": [
+   "gnnitgg"
+  ],
+  "on": [
+   "i1vavu36"
+  ],
+  "qstamp": 161.25,
+  "tstamp": 120938
+ },
+ {
+  "off": [
+   "i1vavu36"
+  ],
+  "on": [
+   "k13hu6b8"
+  ],
+  "qstamp": 161.5,
+  "tstamp": 121125
+ },
+ {
+  "off": [
+   "k13hu6b8"
+  ],
+  "on": [
+   "m1gkaqj1"
+  ],
+  "qstamp": 161.75,
+  "tstamp": 121313
+ },
+ {
+  "off": [
+   "vf37ypv",
+   "m1gkaqj1",
+   "m1l1u0e5"
+  ],
+  "on": [
+   "y1rf87fo",
+   "nzsqg4g",
+   "o4naop2"
+  ],
+  "qstamp": 162,
+  "tstamp": 121500
+ },
+ {
+  "off": [
+   "nzsqg4g"
+  ],
+  "on": [
+   "r15lvcg0"
+  ],
+  "qstamp": 162.25,
+  "tstamp": 121688
+ },
+ {
+  "off": [
+   "r15lvcg0"
+  ],
+  "on": [
+   "s1tnfs87"
+  ],
+  "qstamp": 162.5,
+  "tstamp": 121875
+ },
+ {
+  "off": [
+   "s1tnfs87"
+  ],
+  "on": [
+   "u1z0pb0e"
+  ],
+  "qstamp": 162.75,
+  "tstamp": 122063
+ },
+ {
+  "off": [
+   "u1z0pb0e"
+  ],
+  "on": [
+   "w7yhogn"
+  ],
+  "qstamp": 163,
+  "tstamp": 122250
+ },
+ {
+  "off": [
+   "w7yhogn"
+  ],
+  "on": [
+   "y1gmin0h"
+  ],
+  "qstamp": 163.25,
+  "tstamp": 122438
+ },
+ {
+  "off": [
+   "y1gmin0h",
+   "o4naop2"
+  ],
+  "on": [
+   "zstup7i",
+   "q1hnfp98"
+  ],
+  "qstamp": 163.5,
+  "tstamp": 122625
+ },
+ {
+  "off": [
+   "zstup7i"
+  ],
+  "on": [
+   "d1styo0y"
+  ],
+  "qstamp": 163.75,
+  "tstamp": 122813
+ },
+ {
+  "off": [
+   "d1styo0y"
+  ],
+  "on": [
+   "e1prq1dv"
+  ],
+  "qstamp": 164,
+  "tstamp": 123000
+ },
+ {
+  "off": [
+   "e1prq1dv"
+  ],
+  "on": [
+   "g9agbrl"
+  ],
+  "qstamp": 164.25,
+  "tstamp": 123188
+ },
+ {
+  "off": [
+   "g9agbrl"
+  ],
+  "on": [
+   "i11ryf8z"
+  ],
+  "qstamp": 164.5,
+  "tstamp": 123375
+ },
+ {
+  "off": [
+   "i11ryf8z"
+  ],
+  "on": [
+   "kbn43sc"
+  ],
+  "qstamp": 164.75,
+  "tstamp": 123563
+ },
+ {
+  "measureOn": "s16rnctv",
+  "off": [
+   "y1rf87fo",
+   "kbn43sc",
+   "q1hnfp98"
+  ],
+  "on": [
+   "fgilvte",
+   "l1vw1fkq",
+   "v57i7q3"
+  ],
+  "qstamp": 165,
+  "tstamp": 123750
+ },
+ {
+  "off": [
+   "l1vw1fkq"
+  ],
+  "on": [
+   "p1q161zv"
+  ],
+  "qstamp": 165.25,
+  "tstamp": 123938
+ },
+ {
+  "off": [
+   "p1q161zv"
+  ],
+  "on": [
+   "q10s5mvh"
+  ],
+  "qstamp": 165.5,
+  "tstamp": 124125
+ },
+ {
+  "off": [
+   "q10s5mvh"
+  ],
+  "on": [
+   "ssnifdf"
+  ],
+  "qstamp": 165.75,
+  "tstamp": 124313
+ },
+ {
+  "off": [
+   "ssnifdf"
+  ],
+  "on": [
+   "u1wn6a28"
+  ],
+  "qstamp": 166,
+  "tstamp": 124500
+ },
+ {
+  "off": [
+   "u1wn6a28"
+  ],
+  "on": [
+   "wj7univ"
+  ],
+  "qstamp": 166.25,
+  "tstamp": 124688
+ },
+ {
+  "off": [
+   "wj7univ",
+   "v57i7q3"
+  ],
+  "on": [
+   "xsj199m",
+   "xhnq0qj"
+  ],
+  "qstamp": 166.5,
+  "tstamp": 124875
+ },
+ {
+  "off": [
+   "xsj199m"
+  ],
+  "on": [
+   "b1cvbtgv"
+  ],
+  "qstamp": 166.75,
+  "tstamp": 125063
+ },
+ {
+  "off": [
+   "b1cvbtgv"
+  ],
+  "on": [
+   "ckv0lyz"
+  ],
+  "qstamp": 167,
+  "tstamp": 125250
+ },
+ {
+  "off": [
+   "ckv0lyz"
+  ],
+  "on": [
+   "exa78"
+  ],
+  "qstamp": 167.25,
+  "tstamp": 125438
+ },
+ {
+  "off": [
+   "exa78"
+  ],
+  "on": [
+   "g1ggc0aw"
+  ],
+  "qstamp": 167.5,
+  "tstamp": 125625
+ },
+ {
+  "off": [
+   "g1ggc0aw"
+  ],
+  "on": [
+   "i13k303r"
+  ],
+  "qstamp": 167.75,
+  "tstamp": 125813
+ },
+ {
+  "off": [
+   "fgilvte",
+   "i13k303r",
+   "xhnq0qj"
+  ],
+  "on": [
+   "h18e4bqf",
+   "j1fpznfz",
+   "z10e7vwy"
+  ],
+  "qstamp": 168,
+  "tstamp": 126000
+ },
+ {
+  "off": [
+   "j1fpznfz"
+  ],
+  "on": [
+   "m1u8zomq"
+  ],
+  "qstamp": 168.25,
+  "tstamp": 126188
+ },
+ {
+  "off": [
+   "m1u8zomq"
+  ],
+  "on": [
+   "nxvcetb"
+  ],
+  "qstamp": 168.5,
+  "tstamp": 126375
+ },
+ {
+  "off": [
+   "nxvcetb"
+  ],
+  "on": [
+   "py8nprp"
+  ],
+  "qstamp": 168.75,
+  "tstamp": 126563
+ },
+ {
+  "off": [
+   "h18e4bqf",
+   "py8nprp"
+  ],
+  "on": [
+   "i1j6tdc1",
+   "q1fnu70k"
+  ],
+  "qstamp": 169,
+  "tstamp": 126750
+ },
+ {
+  "off": [
+   "q1fnu70k"
+  ],
+  "on": [
+   "si1e981"
+  ],
+  "qstamp": 169.25,
+  "tstamp": 126938
+ },
+ {
+  "measureOn": "b1vx3s07",
+  "off": [
+   "i1j6tdc1",
+   "si1e981",
+   "z10e7vwy"
+  ],
+  "on": [
+   "n1sccoj4",
+   "tof1wj4",
+   "bcbx6x7"
+  ],
+  "qstamp": 169.5,
+  "tstamp": 127125
+ },
+ {
+  "off": [
+   "tof1wj4"
+  ],
+  "on": [
+   "w9cmusi"
+  ],
+  "qstamp": 169.75,
+  "tstamp": 127313
+ },
+ {
+  "off": [
+   "w9cmusi"
+  ],
+  "on": [
+   "y169d2kg"
+  ],
+  "qstamp": 170,
+  "tstamp": 127500
+ },
+ {
+  "off": [
+   "y169d2kg"
+  ],
+  "on": [
+   "aup9llj"
+  ],
+  "qstamp": 170.25,
+  "tstamp": 127688
+ },
+ {
+  "off": [
+   "aup9llj"
+  ],
+  "on": [
+   "c8hmirx"
+  ],
+  "qstamp": 170.5,
+  "tstamp": 127875
+ },
+ {
+  "off": [
+   "c8hmirx"
+  ],
+  "on": [
+   "e7rwvrl"
+  ],
+  "qstamp": 170.75,
+  "tstamp": 128063
+ },
+ {
+  "off": [
+   "e7rwvrl",
+   "bcbx6x7"
+  ],
+  "on": [
+   "f3zcbsc",
+   "c17cil6v"
+  ],
+  "qstamp": 171,
+  "tstamp": 128250
+ },
+ {
+  "off": [
+   "f3zcbsc"
+  ],
+  "on": [
+   "isdqxjq"
+  ],
+  "qstamp": 171.25,
+  "tstamp": 128438
+ },
+ {
+  "off": [
+   "isdqxjq"
+  ],
+  "on": [
+   "kj3wzci"
+  ],
+  "qstamp": 171.5,
+  "tstamp": 128625
+ },
+ {
+  "off": [
+   "kj3wzci"
+  ],
+  "on": [
+   "l1m4w04y"
+  ],
+  "qstamp": 171.75,
+  "tstamp": 128813
+ },
+ {
+  "off": [
+   "l1m4w04y"
+  ],
+  "on": [
+   "nv4gk2y"
+  ],
+  "qstamp": 172,
+  "tstamp": 129000
+ },
+ {
+  "off": [
+   "nv4gk2y"
+  ],
+  "on": [
+   "psahsi1"
+  ],
+  "qstamp": 172.25,
+  "tstamp": 129188
+ },
+ {
+  "off": [
+   "n1sccoj4",
+   "psahsi1",
+   "c17cil6v"
+  ],
+  "on": [
+   "phz16cl",
+   "q1ldv2pm",
+   "dzxrgml"
+  ],
+  "qstamp": 172.5,
+  "tstamp": 129375
+ },
+ {
+  "off": [
+   "q1ldv2pm"
+  ],
+  "on": [
+   "u1u2q94a"
+  ],
+  "qstamp": 172.75,
+  "tstamp": 129563
+ },
+ {
+  "off": [
+   "u1u2q94a"
+  ],
+  "on": [
+   "w1kyfobq"
+  ],
+  "qstamp": 173,
+  "tstamp": 129750
+ },
+ {
+  "off": [
+   "w1kyfobq"
+  ],
+  "on": [
+   "x1f8fbpa"
+  ],
+  "qstamp": 173.25,
+  "tstamp": 129938
+ },
+ {
+  "off": [
+   "phz16cl",
+   "x1f8fbpa"
+  ],
+  "on": [
+   "qmrqfkf",
+   "y1d00tt3"
+  ],
+  "qstamp": 173.5,
+  "tstamp": 130125
+ },
+ {
+  "off": [
+   "y1d00tt3"
+  ],
+  "on": [
+   "z190rs0a"
+  ],
+  "qstamp": 173.75,
+  "tstamp": 130313
+ },
+ {
+  "measureOn": "f154rzpf",
+  "off": [
+   "qmrqfkf",
+   "z190rs0a",
+   "dzxrgml"
+  ],
+  "on": [
+   "vs6roy4",
+   "zf3i9l0",
+   "koakt96",
+   "r1cjsqit"
+  ],
+  "qstamp": 174,
+  "tstamp": 130500
+ },
+ {
+  "off": [
+   "koakt96"
+  ],
+  "on": [
+   "m160d0ks"
+  ],
+  "qstamp": 174.25,
+  "tstamp": 130688
+ },
+ {
+  "off": [
+   "vs6roy4",
+   "zf3i9l0",
+   "m160d0ks"
+  ],
+  "on": [
+   "aeg1l6i",
+   "c1t7amua",
+   "p13sn8ez"
+  ],
+  "qstamp": 174.5,
+  "tstamp": 130875
+ },
+ {
+  "off": [
+   "p13sn8ez"
+  ],
+  "on": [
+   "quklodf"
+  ],
+  "qstamp": 174.75,
+  "tstamp": 131063
+ },
+ {
+  "off": [
+   "aeg1l6i",
+   "c1t7amua",
+   "quklodf"
+  ],
+  "on": [
+   "ehjxs6p",
+   "guuo5qf",
+   "sey0ukn"
+  ],
+  "qstamp": 175,
+  "tstamp": 131250
+ },
+ {
+  "off": [
+   "sey0ukn"
+  ],
+  "on": [
+   "t49j6zm"
+  ],
+  "qstamp": 175.25,
+  "tstamp": 131438
+ },
+ {
+  "off": [
+   "ehjxs6p",
+   "guuo5qf",
+   "t49j6zm"
+  ],
+  "on": [
+   "kjv0zpq",
+   "n1iyl032",
+   "w1et4tnk"
+  ],
+  "qstamp": 175.5,
+  "tstamp": 131625
+ },
+ {
+  "off": [
+   "w1et4tnk"
+  ],
+  "on": [
+   "x9abi3r"
+  ],
+  "qstamp": 175.75,
+  "tstamp": 131813
+ },
+ {
+  "off": [
+   "x9abi3r"
+  ],
+  "on": [
+   "z1ufjl2c"
+  ],
+  "qstamp": 176,
+  "tstamp": 132000
+ },
+ {
+  "off": [
+   "kjv0zpq",
+   "n1iyl032",
+   "z1ufjl2c"
+  ],
+  "on": [
+   "o10elg60",
+   "s1gwllja",
+   "alqhrx4"
+  ],
+  "qstamp": 176.25,
+  "tstamp": 132188
+ },
+ {
+  "off": [
+   "alqhrx4"
+  ],
+  "on": [
+   "c14leqq4"
+  ],
+  "qstamp": 176.5,
+  "tstamp": 132375
+ },
+ {
+  "off": [
+   "c14leqq4"
+  ],
+  "on": [
+   "d25r7nm"
+  ],
+  "qstamp": 176.75,
+  "tstamp": 132563
+ },
+ {
+  "off": [
+   "o10elg60",
+   "s1gwllja",
+   "d25r7nm",
+   "r1cjsqit"
+  ],
+  "on": [
+   "vxoq8sj",
+   "y11es933",
+   "grb3sa1",
+   "u1nsqt4j"
+  ],
+  "qstamp": 177,
+  "tstamp": 132750
+ },
+ {
+  "off": [
+   "grb3sa1"
+  ],
+  "on": [
+   "i1v8dodu"
+  ],
+  "qstamp": 177.25,
+  "tstamp": 132938
+ },
+ {
+  "off": [
+   "vxoq8sj",
+   "y11es933",
+   "i1v8dodu"
+  ],
+  "on": [
+   "zkyyajk",
+   "b1nlaay3",
+   "kryab1"
+  ],
+  "qstamp": 177.5,
+  "tstamp": 133125
+ },
+ {
+  "off": [
+   "kryab1"
+  ],
+  "on": [
+   "lhlwh95"
+  ],
+  "qstamp": 177.75,
+  "tstamp": 133313
+ },
+ {
+  "off": [
+   "zkyyajk",
+   "b1nlaay3",
+   "lhlwh95"
+  ],
+  "on": [
+   "dkdjuo",
+   "gm0gvey",
+   "n4gyi2c"
+  ],
+  "qstamp": 178,
+  "tstamp": 133500
+ },
+ {
+  "off": [
+   "n4gyi2c"
+  ],
+  "on": [
+   "oo6n3hk"
+  ],
+  "qstamp": 178.25,
+  "tstamp": 133688
+ },
+ {
+  "measureOn": "w382fna",
+  "off": [
+   "dkdjuo",
+   "gm0gvey",
+   "oo6n3hk",
+   "u1nsqt4j"
+  ],
+  "on": [
+   "n1d9oqw0",
+   "rhkhrm9",
+   "if832su"
+  ],
+  "qstamp": 178.5,
+  "tstamp": 133875
+ },
+ {
+  "off": [
+   "if832su"
+  ],
+  "on": [
+   "lqq0i4n"
+  ],
+  "qstamp": 178.75,
+  "tstamp": 134063
+ },
+ {
+  "off": [
+   "n1d9oqw0",
+   "rhkhrm9",
+   "lqq0i4n"
+  ],
+  "on": [
+   "sr0v46p",
+   "ufno8kc",
+   "nd5oa5a"
+  ],
+  "qstamp": 179,
+  "tstamp": 134250
+ },
+ {
+  "off": [
+   "nd5oa5a"
+  ],
+  "on": [
+   "o1becajl"
+  ],
+  "qstamp": 179.25,
+  "tstamp": 134438
+ },
+ {
+  "off": [
+   "sr0v46p",
+   "ufno8kc",
+   "o1becajl"
+  ],
+  "on": [
+   "w1doe4ye",
+   "y1pqd4vk",
+   "qw5aro8"
+  ],
+  "qstamp": 179.5,
+  "tstamp": 134625
+ },
+ {
+  "off": [
+   "qw5aro8"
+  ],
+  "on": [
+   "r1v14b55"
+  ],
+  "qstamp": 179.75,
+  "tstamp": 134813
+ },
+ {
+  "off": [
+   "w1doe4ye",
+   "y1pqd4vk",
+   "r1v14b55"
+  ],
+  "on": [
+   "bk0w9z9",
+   "eu2c8co",
+   "uu8862k"
+  ],
+  "qstamp": 180,
+  "tstamp": 135000
+ },
+ {
+  "off": [
+   "uu8862k"
+  ],
+  "on": [
+   "vodusm"
+  ],
+  "qstamp": 180.25,
+  "tstamp": 135188
+ },
+ {
+  "off": [
+   "bk0w9z9",
+   "eu2c8co",
+   "vodusm"
+  ],
+  "on": [
+   "f11kli8d",
+   "i1qa4tj5",
+   "x71v0cu"
+  ],
+  "qstamp": 180.5,
+  "tstamp": 135375
+ },
+ {
+  "off": [
+   "x71v0cu"
+  ],
+  "on": [
+   "y1d0z16x"
+  ],
+  "qstamp": 180.75,
+  "tstamp": 135563
+ },
+ {
+  "off": [
+   "f11kli8d",
+   "i1qa4tj5",
+   "y1d0z16x"
+  ],
+  "on": [
+   "j1qq58hi",
+   "m7rc6xt",
+   "a188rfct"
+  ],
+  "qstamp": 181,
+  "tstamp": 135750
+ },
+ {
+  "off": [
+   "a188rfct"
+  ],
+  "on": [
+   "bs8ar3f"
+  ],
+  "qstamp": 181.25,
+  "tstamp": 135938
+ },
+ {
+  "off": [
+   "j1qq58hi",
+   "m7rc6xt",
+   "bs8ar3f"
+  ],
+  "on": [
+   "q18dktr9",
+   "so3aaux",
+   "f1cb70g5",
+   "e1qnt4xl"
+  ],
+  "qstamp": 181.5,
+  "tstamp": 136125
+ },
+ {
+  "off": [
+   "e1qnt4xl"
+  ],
+  "on": [
+   "hwrx0sd"
+  ],
+  "qstamp": 181.75,
+  "tstamp": 136313
+ },
+ {
+  "off": [
+   "q18dktr9",
+   "so3aaux",
+   "hwrx0sd"
+  ],
+  "on": [
+   "u3mryle",
+   "xwht2hn",
+   "jvgp7pf"
+  ],
+  "qstamp": 182,
+  "tstamp": 136500
+ },
+ {
+  "off": [
+   "jvgp7pf"
+  ],
+  "on": [
+   "lrbk763"
+  ],
+  "qstamp": 182.25,
+  "tstamp": 136688
+ },
+ {
+  "off": [
+   "u3mryle",
+   "xwht2hn",
+   "lrbk763"
+  ],
+  "on": [
+   "z4p61um",
+   "cwz0q9i",
+   "n1laj2ka"
+  ],
+  "qstamp": 182.5,
+  "tstamp": 136875
+ },
+ {
+  "off": [
+   "n1laj2ka"
+  ],
+  "on": [
+   "p1qevmi6"
+  ],
+  "qstamp": 182.75,
+  "tstamp": 137063
+ },
+ {
+  "measureOn": "r1smfsgf",
+  "off": [
+   "z4p61um",
+   "cwz0q9i",
+   "f1cb70g5",
+   "p1qevmi6"
+  ],
+  "on": [
+   "l1qy4dyf",
+   "p7oswak",
+   "e1dghsxe",
+   "qagjx1y"
+  ],
+  "qstamp": 183,
+  "tstamp": 137250
+ },
+ {
+  "off": [
+   "qagjx1y"
+  ],
+  "on": [
+   "t1ul7lif"
+  ],
+  "qstamp": 183.25,
+  "tstamp": 137438
+ },
+ {
+  "off": [
+   "t1ul7lif"
+  ],
+  "on": [
+   "v1q0w9as"
+  ],
+  "qstamp": 183.5,
+  "tstamp": 137625
+ },
+ {
+  "off": [
+   "v1q0w9as"
+  ],
+  "on": [
+   "x1sb8zo6"
+  ],
+  "qstamp": 183.75,
+  "tstamp": 137813
+ },
+ {
+  "off": [
+   "e1dghsxe",
+   "x1sb8zo6"
+  ],
+  "on": [
+   "h17izjem",
+   "zeeu7yn"
+  ],
+  "qstamp": 184,
+  "tstamp": 138000
+ },
+ {
+  "off": [
+   "zeeu7yn"
+  ],
+  "on": [
+   "b1q6lx2y"
+  ],
+  "qstamp": 184.25,
+  "tstamp": 138188
+ },
+ {
+  "off": [
+   "h17izjem",
+   "b1q6lx2y"
+  ],
+  "on": [
+   "jpf9hdp",
+   "e1tolxrd"
+  ],
+  "qstamp": 184.5,
+  "tstamp": 138375
+ },
+ {
+  "off": [
+   "e1tolxrd"
+  ],
+  "on": [
+   "gu1wn1y"
+  ],
+  "qstamp": 184.75,
+  "tstamp": 138563
+ },
+ {
+  "off": [
+   "gu1wn1y"
+  ],
+  "on": [
+   "i1de7l8d"
+  ],
+  "qstamp": 185,
+  "tstamp": 138750
+ },
+ {
+  "off": [
+   "i1de7l8d"
+  ],
+  "on": [
+   "k10fbslk"
+  ],
+  "qstamp": 185.25,
+  "tstamp": 138938
+ },
+ {
+  "off": [
+   "jpf9hdp",
+   "k10fbslk"
+  ],
+  "on": [
+   "l1j1ma77",
+   "m1r7aas3"
+  ],
+  "qstamp": 185.5,
+  "tstamp": 139125
+ },
+ {
+  "off": [
+   "m1r7aas3"
+  ],
+  "on": [
+   "o1v3lzhs"
+  ],
+  "qstamp": 185.75,
+  "tstamp": 139313
+ },
+ {
+  "off": [
+   "l1qy4dyf",
+   "p7oswak",
+   "l1j1ma77",
+   "o1v3lzhs"
+  ],
+  "on": [
+   "r8r2srv",
+   "u128oq2v",
+   "n105prv0",
+   "r19kv7q0"
+  ],
+  "qstamp": 186,
+  "tstamp": 139500
+ },
+ {
+  "off": [
+   "r19kv7q0"
+  ],
+  "on": [
+   "t1ec2288"
+  ],
+  "qstamp": 186.25,
+  "tstamp": 139688
+ },
+ {
+  "off": [
+   "t1ec2288"
+  ],
+  "on": [
+   "vhj3249"
+  ],
+  "qstamp": 186.5,
+  "tstamp": 139875
+ },
+ {
+  "off": [
+   "vhj3249"
+  ],
+  "on": [
+   "x2abqpo"
+  ],
+  "qstamp": 186.75,
+  "tstamp": 140063
+ },
+ {
+  "off": [
+   "r8r2srv",
+   "u128oq2v",
+   "x2abqpo"
+  ],
+  "on": [
+   "w9ums7j",
+   "zn0qsey",
+   "bdic93v",
+   "z15ufs0m"
+  ],
+  "qstamp": 187,
+  "tstamp": 140250
+ },
+ {
+  "off": [
+   "z15ufs0m"
+  ],
+  "on": [
+   "bltekn7"
+  ],
+  "qstamp": 187.25,
+  "tstamp": 140438
+ },
+ {
+  "measureOn": "d5iwk4h",
+  "off": [
+   "w9ums7j",
+   "zn0qsey",
+   "bdic93v",
+   "n105prv0",
+   "bltekn7"
+  ],
+  "on": [
+   "pooy6s2",
+   "tj0f545",
+   "k1blsjo8",
+   "w15wvpgn"
+  ],
+  "qstamp": 187.5,
+  "tstamp": 140625
+ },
+ {
+  "off": [
+   "w15wvpgn"
+  ],
+  "on": [
+   "y1ugdq8v"
+  ],
+  "qstamp": 187.75,
+  "tstamp": 140813
+ },
+ {
+  "off": [
+   "y1ugdq8v"
+  ],
+  "on": [
+   "aaptxuk"
+  ],
+  "qstamp": 188,
+  "tstamp": 141000
+ },
+ {
+  "off": [
+   "aaptxuk"
+  ],
+  "on": [
+   "cy3apfn"
+  ],
+  "qstamp": 188.25,
+  "tstamp": 141188
+ },
+ {
+  "off": [
+   "k1blsjo8",
+   "cy3apfn"
+  ],
+  "on": [
+   "n1ak5pui",
+   "e1tifos0"
+  ],
+  "qstamp": 188.5,
+  "tstamp": 141375
+ },
+ {
+  "off": [
+   "e1tifos0"
+  ],
+  "on": [
+   "greza0j"
+  ],
+  "qstamp": 188.75,
+  "tstamp": 141563
+ },
+ {
+  "off": [
+   "n1ak5pui",
+   "greza0j"
+  ],
+  "on": [
+   "p1lxejvz",
+   "j137puca"
+  ],
+  "qstamp": 189,
+  "tstamp": 141750
+ },
+ {
+  "off": [
+   "j137puca"
+  ],
+  "on": [
+   "l1nbgay6"
+  ],
+  "qstamp": 189.25,
+  "tstamp": 141938
+ },
+ {
+  "off": [
+   "l1nbgay6"
+  ],
+  "on": [
+   "nbx3sk1"
+  ],
+  "qstamp": 189.5,
+  "tstamp": 142125
+ },
+ {
+  "off": [
+   "nbx3sk1"
+  ],
+  "on": [
+   "pv4b609"
+  ],
+  "qstamp": 189.75,
+  "tstamp": 142313
+ },
+ {
+  "off": [
+   "p1lxejvz",
+   "pv4b609"
+  ],
+  "on": [
+   "r14rfc9i",
+   "ry9j7k9"
+  ],
+  "qstamp": 190,
+  "tstamp": 142500
+ },
+ {
+  "off": [
+   "ry9j7k9"
+  ],
+  "on": [
+   "t1l03q69"
+  ],
+  "qstamp": 190.25,
+  "tstamp": 142688
+ },
+ {
+  "off": [
+   "pooy6s2",
+   "tj0f545",
+   "r14rfc9i",
+   "t1l03q69"
+  ],
+  "on": [
+   "v6nr049",
+   "y1dj5imk",
+   "tf99wxl",
+   "w1147wpb"
+  ],
+  "qstamp": 190.5,
+  "tstamp": 142875
+ },
+ {
+  "off": [
+   "w1147wpb"
+  ],
+  "on": [
+   "y191mxe5"
+  ],
+  "qstamp": 190.75,
+  "tstamp": 143063
+ },
+ {
+  "off": [
+   "y191mxe5"
+  ],
+  "on": [
+   "a8riigh"
+  ],
+  "qstamp": 191,
+  "tstamp": 143250
+ },
+ {
+  "off": [
+   "a8riigh"
+  ],
+  "on": [
+   "c14i7aap"
+  ],
+  "qstamp": 191.25,
+  "tstamp": 143438
+ },
+ {
+  "off": [
+   "v6nr049",
+   "y1dj5imk",
+   "c14i7aap"
+  ],
+  "on": [
+   "a1318p4m",
+   "d1coutft",
+   "g113cmyo",
+   "e1lon44n"
+  ],
+  "qstamp": 191.5,
+  "tstamp": 143625
+ },
+ {
+  "off": [
+   "e1lon44n"
+  ],
+  "on": [
+   "gtaok0e"
+  ],
+  "qstamp": 191.75,
+  "tstamp": 143813
+ },
+ {
+  "measureOn": "i1jl055p",
+  "off": [
+   "a1318p4m",
+   "d1coutft",
+   "g113cmyo",
+   "tf99wxl",
+   "gtaok0e"
+  ],
+  "on": [
+   "wgyzsvt",
+   "atxyn89",
+   "coh1nfu",
+   "rp9euwc"
+  ],
+  "qstamp": 192,
+  "tstamp": 144000
+ },
+ {
+  "off": [
+   "rp9euwc"
+  ],
+  "on": [
+   "u52mr6m"
+  ],
+  "qstamp": 192.25,
+  "tstamp": 144188
+ },
+ {
+  "off": [
+   "wgyzsvt",
+   "atxyn89",
+   "coh1nfu",
+   "u52mr6m"
+  ],
+  "on": [
+   "e1nb4dn5",
+   "h10u1b5",
+   "i1p8qzpr",
+   "w1d1ayoj"
+  ],
+  "qstamp": 192.5,
+  "tstamp": 144375
+ },
+ {
+  "off": [
+   "w1d1ayoj"
+  ],
+  "on": [
+   "y1cm888g"
+  ],
+  "qstamp": 192.75,
+  "tstamp": 144563
+ },
+ {
+  "off": [
+   "e1nb4dn5",
+   "h10u1b5",
+   "i1p8qzpr",
+   "y1cm888g"
+  ],
+  "on": [
+   "jqmi67s",
+   "myi1o64",
+   "ol55ynt",
+   "a1jm3jqg"
+  ],
+  "qstamp": 193,
+  "tstamp": 144750
+ },
+ {
+  "off": [
+   "a1jm3jqg"
+  ],
+  "on": [
+   "ch99ss7"
+  ],
+  "qstamp": 193.25,
+  "tstamp": 144938
+ },
+ {
+  "off": [
+   "jqmi67s",
+   "myi1o64",
+   "ol55ynt",
+   "ch99ss7"
+  ],
+  "on": [
+   "q1sf7z7v",
+   "t11oqfun",
+   "d1emdase",
+   "f1xwkn5m"
+  ],
+  "qstamp": 193.5,
+  "tstamp": 145125
+ },
+ {
+  "off": [
+   "f1xwkn5m"
+  ],
+  "on": [
+   "h11srdwm"
+  ],
+  "qstamp": 193.75,
+  "tstamp": 145313
+ },
+ {
+  "off": [
+   "d1emdase",
+   "h11srdwm"
+  ],
+  "on": [
+   "f1582txn",
+   "j1458b44"
+  ],
+  "qstamp": 194,
+  "tstamp": 145500
+ },
+ {
+  "off": [
+   "j1458b44"
+  ],
+  "on": [
+   "lerb7w4"
+  ],
+  "qstamp": 194.25,
+  "tstamp": 145688
+ },
+ {
+  "off": [
+   "f1582txn",
+   "lerb7w4"
+  ],
+  "on": [
+   "hbmz82h",
+   "n1hj860s"
+  ],
+  "qstamp": 194.5,
+  "tstamp": 145875
+ },
+ {
+  "off": [
+   "n1hj860s"
+  ],
+  "on": [
+   "pwiqyxo"
+  ],
+  "qstamp": 194.75,
+  "tstamp": 146063
+ },
+ {
+  "off": [
+   "q1sf7z7v",
+   "t11oqfun",
+   "hbmz82h",
+   "pwiqyxo"
+  ],
+  "on": [
+   "v1kxvd9d",
+   "ycj69e8",
+   "k5dvrtx",
+   "s1xth43e"
+  ],
+  "qstamp": 195,
+  "tstamp": 146250
+ },
+ {
+  "off": [
+   "s1xth43e"
+  ],
+  "on": [
+   "u19u7e5m"
+  ],
+  "qstamp": 195.25,
+  "tstamp": 146438
+ },
+ {
+  "off": [
+   "k5dvrtx",
+   "u19u7e5m"
+  ],
+  "on": [
+   "m7oaz92",
+   "w1ch73s5"
+  ],
+  "qstamp": 195.5,
+  "tstamp": 146625
+ },
+ {
+  "off": [
+   "w1ch73s5"
+  ],
+  "on": [
+   "y1sqvvyu"
+  ],
+  "qstamp": 195.75,
+  "tstamp": 146813
+ },
+ {
+  "off": [
+   "m7oaz92",
+   "y1sqvvyu"
+  ],
+  "on": [
+   "n17d0bt7",
+   "aiiviq9"
+  ],
+  "qstamp": 196,
+  "tstamp": 147000
+ },
+ {
+  "off": [
+   "aiiviq9"
+  ],
+  "on": [
+   "czc86fk"
+  ],
+  "qstamp": 196.25,
+  "tstamp": 147188
+ },
+ {
+  "measureOn": "e1joldoj",
+  "off": [
+   "v1kxvd9d",
+   "ycj69e8",
+   "n17d0bt7",
+   "czc86fk"
+  ],
+  "on": [
+   "r3nt53m",
+   "v11kk2qt",
+   "xcx8wqr",
+   "m1h3kpr9"
+  ],
+  "qstamp": 196.5,
+  "tstamp": 147375
+ },
+ {
+  "off": [
+   "m1h3kpr9"
+  ],
+  "on": [
+   "p11zj73i"
+  ],
+  "qstamp": 196.75,
+  "tstamp": 147563
+ },
+ {
+  "off": [
+   "r3nt53m",
+   "v11kk2qt",
+   "xcx8wqr",
+   "p11zj73i"
+  ],
+  "on": [
+   "zp6smkt",
+   "chpe0se",
+   "dn56ihj",
+   "rv8z5ig"
+  ],
+  "qstamp": 197,
+  "tstamp": 147750
+ },
+ {
+  "off": [
+   "rv8z5ig"
+  ],
+  "on": [
+   "t67leo4"
+  ],
+  "qstamp": 197.25,
+  "tstamp": 147938
+ },
+ {
+  "off": [
+   "zp6smkt",
+   "chpe0se",
+   "dn56ihj",
+   "t67leo4"
+  ],
+  "on": [
+   "ero8qtw",
+   "h2xwq9o",
+   "jyf3dzi",
+   "v199c46p"
+  ],
+  "qstamp": 197.5,
+  "tstamp": 148125
+ },
+ {
+  "off": [
+   "v199c46p"
+  ],
+  "on": [
+   "xj8wh95"
+  ],
+  "qstamp": 197.75,
+  "tstamp": 148313
+ },
+ {
+  "off": [
+   "ero8qtw",
+   "h2xwq9o",
+   "jyf3dzi",
+   "xj8wh95"
+  ],
+  "on": [
+   "l1g1c1rs",
+   "o401n9y",
+   "y15rlojo",
+   "a17op8p8"
+  ],
+  "qstamp": 198,
+  "tstamp": 148500
+ },
+ {
+  "off": [
+   "a17op8p8"
+  ],
+  "on": [
+   "c14r8io3"
+  ],
+  "qstamp": 198.25,
+  "tstamp": 148688
+ },
+ {
+  "off": [
+   "y15rlojo",
+   "c14r8io3"
+  ],
+  "on": [
+   "aiwahwo",
+   "e16yqvq6"
+  ],
+  "qstamp": 198.5,
+  "tstamp": 148875
+ },
+ {
+  "off": [
+   "e16yqvq6"
+  ],
+  "on": [
+   "gu8k2rx"
+  ],
+  "qstamp": 198.75,
+  "tstamp": 149063
+ },
+ {
+  "off": [
+   "aiwahwo",
+   "gu8k2rx"
+  ],
+  "on": [
+   "c1voppv7",
+   "ixnvfsf"
+  ],
+  "qstamp": 199,
+  "tstamp": 149250
+ },
+ {
+  "off": [
+   "ixnvfsf"
+  ],
+  "on": [
+   "kuuepfp"
+  ],
+  "qstamp": 199.25,
+  "tstamp": 149438
+ },
+ {
+  "off": [
+   "l1g1c1rs",
+   "o401n9y",
+   "c1voppv7",
+   "kuuepfp"
+  ],
+  "on": [
+   "qksw0mt",
+   "ts1nq1c",
+   "f1bz146c",
+   "n1i8wl5v"
+  ],
+  "qstamp": 199.5,
+  "tstamp": 149625
+ },
+ {
+  "off": [
+   "n1i8wl5v"
+  ],
+  "on": [
+   "p1xmpfle"
+  ],
+  "qstamp": 199.75,
+  "tstamp": 149813
+ },
+ {
+  "off": [
+   "f1bz146c",
+   "p1xmpfle"
+  ],
+  "on": [
+   "hoh84jp",
+   "r1hnrmyy"
+  ],
+  "qstamp": 200,
+  "tstamp": 150000
+ },
+ {
+  "off": [
+   "r1hnrmyy"
+  ],
+  "on": [
+   "txw0btn"
+  ],
+  "qstamp": 200.25,
+  "tstamp": 150188
+ },
+ {
+  "off": [
+   "hoh84jp",
+   "txw0btn"
+  ],
+  "on": [
+   "iivngvk",
+   "v1wakmq2"
+  ],
+  "qstamp": 200.5,
+  "tstamp": 150375
+ },
+ {
+  "off": [
+   "v1wakmq2"
+  ],
+  "on": [
+   "x18cqxm7"
+  ],
+  "qstamp": 200.75,
+  "tstamp": 150563
+ },
+ {
+  "measureOn": "z1md8ims",
+  "off": [
+   "qksw0mt",
+   "ts1nq1c",
+   "iivngvk",
+   "x18cqxm7"
+  ],
+  "on": [
+   "m9b9bk0",
+   "v4g6nj1",
+   "y1l8x9kj",
+   "nyc6b9g"
+  ],
+  "qstamp": 201,
+  "tstamp": 150750
+ },
+ {
+  "off": [
+   "v4g6nj1"
+  ],
+  "on": [
+   "x12he009"
+  ],
+  "qstamp": 201.25,
+  "tstamp": 150938
+ },
+ {
+  "off": [
+   "x12he009"
+  ],
+  "on": [
+   "a1ba7rg2"
+  ],
+  "qstamp": 201.5,
+  "tstamp": 151125
+ },
+ {
+  "off": [
+   "a1ba7rg2"
+  ],
+  "on": [
+   "ctgq09j"
+  ],
+  "qstamp": 201.75,
+  "tstamp": 151313
+ },
+ {
+  "off": [
+   "ctgq09j",
+   "nyc6b9g"
+  ],
+  "on": [
+   "eit35ao",
+   "qfdeckx"
+  ],
+  "qstamp": 202,
+  "tstamp": 151500
+ },
+ {
+  "off": [
+   "eit35ao"
+  ],
+  "on": [
+   "g4lazrb"
+  ],
+  "qstamp": 202.25,
+  "tstamp": 151688
+ },
+ {
+  "off": [
+   "g4lazrb",
+   "qfdeckx"
+  ],
+  "on": [
+   "s1i99nvo"
+  ],
+  "qstamp": 202.5,
+  "tstamp": 151875
+ },
+ {
+  "on": [
+   "k1ywvnhq"
+  ],
+  "qstamp": 202.75,
+  "tstamp": 152063
+ },
+ {
+  "off": [
+   "k1ywvnhq"
+  ],
+  "on": [
+   "ntrq212"
+  ],
+  "qstamp": 203,
+  "tstamp": 152250
+ },
+ {
+  "off": [
+   "ntrq212"
+  ],
+  "on": [
+   "p1nesqlp"
+  ],
+  "qstamp": 203.25,
+  "tstamp": 152438
+ },
+ {
+  "off": [
+   "p1nesqlp",
+   "s1i99nvo"
+  ],
+  "on": [
+   "r7hzkm",
+   "u1vkm9dr"
+  ],
+  "qstamp": 203.5,
+  "tstamp": 152625
+ },
+ {
+  "off": [
+   "r7hzkm"
+  ],
+  "on": [
+   "t6sz4ju"
+  ],
+  "qstamp": 203.75,
+  "tstamp": 152813
+ },
+ {
+  "off": [
+   "m9b9bk0",
+   "t6sz4ju",
+   "y1l8x9kj",
+   "u1vkm9dr"
+  ],
+  "on": [
+   "p16fnd2t",
+   "a13d7g5m",
+   "w1n57cyo"
+  ],
+  "qstamp": 204,
+  "tstamp": 153000
+ },
+ {
+  "off": [
+   "a13d7g5m"
+  ],
+  "on": [
+   "d1cibe9f"
+  ],
+  "qstamp": 204.25,
+  "tstamp": 153188
+ },
+ {
+  "off": [
+   "d1cibe9f"
+  ],
+  "on": [
+   "fhgy14n"
+  ],
+  "qstamp": 204.5,
+  "tstamp": 153375
+ },
+ {
+  "off": [
+   "fhgy14n"
+  ],
+  "on": [
+   "h6e8doc"
+  ],
+  "qstamp": 204.75,
+  "tstamp": 153563
+ },
+ {
+  "off": [
+   "p16fnd2t",
+   "h6e8doc"
+  ],
+  "on": [
+   "r1ru1udv",
+   "j151b4ko"
+  ],
+  "qstamp": 205,
+  "tstamp": 153750
+ },
+ {
+  "off": [
+   "j151b4ko"
+  ],
+  "on": [
+   "knkdii3"
+  ],
+  "qstamp": 205.25,
+  "tstamp": 153938
+ },
+ {
+  "measureOn": "x1iw1eq1",
+  "off": [
+   "r1ru1udv",
+   "knkdii3",
+   "w1n57cyo"
+  ],
+  "on": [
+   "j1x0tasw",
+   "sg4ln4z",
+   "v1rgliia",
+   "k1bsqcap"
+  ],
+  "qstamp": 205.5,
+  "tstamp": 154125
+ },
+ {
+  "off": [
+   "sg4ln4z"
+  ],
+  "on": [
+   "u1466gi9"
+  ],
+  "qstamp": 205.75,
+  "tstamp": 154313
+ },
+ {
+  "off": [
+   "u1466gi9"
+  ],
+  "on": [
+   "x9cuk23"
+  ],
+  "qstamp": 206,
+  "tstamp": 154500
+ },
+ {
+  "off": [
+   "x9cuk23"
+  ],
+  "on": [
+   "z1ds8rs8"
+  ],
+  "qstamp": 206.25,
+  "tstamp": 154688
+ },
+ {
+  "off": [
+   "z1ds8rs8",
+   "k1bsqcap"
+  ],
+  "on": [
+   "b1rfq1bv",
+   "nir3syb"
+  ],
+  "qstamp": 206.5,
+  "tstamp": 154875
+ },
+ {
+  "off": [
+   "b1rfq1bv"
+  ],
+  "on": [
+   "d54z6ey"
+  ],
+  "qstamp": 206.75,
+  "tstamp": 155063
+ },
+ {
+  "off": [
+   "d54z6ey",
+   "nir3syb"
+  ],
+  "on": [
+   "p2d7eno"
+  ],
+  "qstamp": 207,
+  "tstamp": 155250
+ },
+ {
+  "on": [
+   "h1tu7ehj"
+  ],
+  "qstamp": 207.25,
+  "tstamp": 155438
+ },
+ {
+  "off": [
+   "h1tu7ehj"
+  ],
+  "on": [
+   "k7c3jzs"
+  ],
+  "qstamp": 207.5,
+  "tstamp": 155625
+ },
+ {
+  "off": [
+   "k7c3jzs"
+  ],
+  "on": [
+   "msx95wm"
+  ],
+  "qstamp": 207.75,
+  "tstamp": 155813
+ },
+ {
+  "off": [
+   "msx95wm",
+   "p2d7eno"
+  ],
+  "on": [
+   "o1y1wo7j",
+   "r1uzqwhd"
+  ],
+  "qstamp": 208,
+  "tstamp": 156000
+ },
+ {
+  "off": [
+   "o1y1wo7j"
+  ],
+  "on": [
+   "qkgngov"
+  ],
+  "qstamp": 208.25,
+  "tstamp": 156188
+ },
+ {
+  "off": [
+   "j1x0tasw",
+   "qkgngov",
+   "v1rgliia",
+   "r1uzqwhd"
+  ],
+  "on": [
+   "m12hemsh",
+   "x1aa13q1",
+   "t1l94cu4"
+  ],
+  "qstamp": 208.5,
+  "tstamp": 156375
+ },
+ {
+  "off": [
+   "x1aa13q1"
+  ],
+  "on": [
+   "a1l3asrd"
+  ],
+  "qstamp": 208.75,
+  "tstamp": 156563
+ },
+ {
+  "off": [
+   "a1l3asrd"
+  ],
+  "on": [
+   "c2kit0d"
+  ],
+  "qstamp": 209,
+  "tstamp": 156750
+ },
+ {
+  "off": [
+   "c2kit0d"
+  ],
+  "on": [
+   "eu640pm"
+  ],
+  "qstamp": 209.25,
+  "tstamp": 156938
+ },
+ {
+  "off": [
+   "m12hemsh",
+   "eu640pm"
+  ],
+  "on": [
+   "o1ll1klz",
+   "gakhi95"
+  ],
+  "qstamp": 209.5,
+  "tstamp": 157125
+ },
+ {
+  "off": [
+   "gakhi95"
+  ],
+  "on": [
+   "hpahf2"
+  ],
+  "qstamp": 209.75,
+  "tstamp": 157313
+ },
+ {
+  "measureOn": "u1ah0x66",
+  "off": [
+   "o1ll1klz",
+   "hpahf2",
+   "t1l94cu4"
+  ],
+  "on": [
+   "i1u5nav1",
+   "q1vn0jyn",
+   "g1syf728"
+  ],
+  "qstamp": 210,
+  "tstamp": 157500
+ },
+ {
+  "off": [
+   "q1vn0jyn"
+  ],
+  "on": [
+   "u1jbaxbn"
+  ],
+  "qstamp": 210.25,
+  "tstamp": 157688
+ },
+ {
+  "off": [
+   "u1jbaxbn"
+  ],
+  "on": [
+   "w1oq13wp"
+  ],
+  "qstamp": 210.5,
+  "tstamp": 157875
+ },
+ {
+  "off": [
+   "w1oq13wp"
+  ],
+  "on": [
+   "y1r9itgi"
+  ],
+  "qstamp": 210.75,
+  "tstamp": 158063
+ },
+ {
+  "off": [
+   "y1r9itgi"
+  ],
+  "on": [
+   "a1l9qw5y"
+  ],
+  "qstamp": 211,
+  "tstamp": 158250
+ },
+ {
+  "off": [
+   "a1l9qw5y"
+  ],
+  "on": [
+   "c1796f4c"
+  ],
+  "qstamp": 211.25,
+  "tstamp": 158438
+ },
+ {
+  "off": [
+   "c1796f4c"
+  ],
+  "on": [
+   "e1qjx8bx"
+  ],
+  "qstamp": 211.5,
+  "tstamp": 158625
+ },
+ {
+  "off": [
+   "e1qjx8bx"
+  ],
+  "on": [
+   "ixfgrdt"
+  ],
+  "qstamp": 211.75,
+  "tstamp": 158813
+ },
+ {
+  "off": [
+   "ixfgrdt"
+  ],
+  "on": [
+   "k16jw1tn"
+  ],
+  "qstamp": 212,
+  "tstamp": 159000
+ },
+ {
+  "off": [
+   "k16jw1tn"
+  ],
+  "on": [
+   "m1t0of5j"
+  ],
+  "qstamp": 212.25,
+  "tstamp": 159188
+ },
+ {
+  "off": [
+   "m1t0of5j"
+  ],
+  "on": [
+   "o1u4beei"
+  ],
+  "qstamp": 212.5,
+  "tstamp": 159375
+ },
+ {
+  "off": [
+   "o1u4beei"
+  ],
+  "on": [
+   "q1uptngd"
+  ],
+  "qstamp": 212.75,
+  "tstamp": 159563
+ },
+ {
+  "off": [
+   "i1u5nav1",
+   "q1uptngd",
+   "g1syf728"
+  ],
+  "on": [
+   "m9m2ebj",
+   "r1526xvs",
+   "j1b3m5rb"
+  ],
+  "qstamp": 213,
+  "tstamp": 159750
+ },
+ {
+  "off": [
+   "r1526xvs"
+  ],
+  "on": [
+   "vhejn03"
+  ],
+  "qstamp": 213.25,
+  "tstamp": 159938
+ },
+ {
+  "off": [
+   "vhejn03"
+  ],
+  "on": [
+   "x14t1h7e"
+  ],
+  "qstamp": 213.5,
+  "tstamp": 160125
+ },
+ {
+  "off": [
+   "x14t1h7e"
+  ],
+  "on": [
+   "z1liqglf"
+  ],
+  "qstamp": 213.75,
+  "tstamp": 160313
+ },
+ {
+  "off": [
+   "z1liqglf"
+  ],
+  "on": [
+   "bq2i1pi"
+  ],
+  "qstamp": 214,
+  "tstamp": 160500
+ },
+ {
+  "off": [
+   "bq2i1pi"
+  ],
+  "on": [
+   "d10nk5cx"
+  ],
+  "qstamp": 214.25,
+  "tstamp": 160688
+ },
+ {
+  "measureOn": "l1urcigf",
+  "off": [
+   "m9m2ebj",
+   "d10nk5cx",
+   "j1b3m5rb"
+  ],
+  "on": [
+   "x18q71w3",
+   "e1wbmwlx",
+   "v1p7dpmb"
+  ],
+  "qstamp": 214.5,
+  "tstamp": 160875
+ },
+ {
+  "off": [
+   "e1wbmwlx"
+  ],
+  "on": [
+   "ilrti2o"
+  ],
+  "qstamp": 214.75,
+  "tstamp": 161063
+ },
+ {
+  "off": [
+   "ilrti2o"
+  ],
+  "on": [
+   "kcj4mch"
+  ],
+  "qstamp": 215,
+  "tstamp": 161250
+ },
+ {
+  "off": [
+   "kcj4mch"
+  ],
+  "on": [
+   "m1pmrh93"
+  ],
+  "qstamp": 215.25,
+  "tstamp": 161438
+ },
+ {
+  "off": [
+   "m1pmrh93"
+  ],
+  "on": [
+   "o12dc65d"
+  ],
+  "qstamp": 215.5,
+  "tstamp": 161625
+ },
+ {
+  "off": [
+   "o12dc65d"
+  ],
+  "on": [
+   "q120zpv7"
+  ],
+  "qstamp": 215.75,
+  "tstamp": 161813
+ },
+ {
+  "off": [
+   "x18q71w3",
+   "q120zpv7"
+  ],
+  "on": [
+   "zdv2tv7",
+   "sssj7on"
+  ],
+  "qstamp": 216,
+  "tstamp": 162000
+ },
+ {
+  "off": [
+   "sssj7on"
+  ],
+  "on": [
+   "wz3e8pt"
+  ],
+  "qstamp": 216.25,
+  "tstamp": 162188
+ },
+ {
+  "off": [
+   "wz3e8pt"
+  ],
+  "on": [
+   "y17irfnj"
+  ],
+  "qstamp": 216.5,
+  "tstamp": 162375
+ },
+ {
+  "off": [
+   "y17irfnj"
+  ],
+  "on": [
+   "agl41ny"
+  ],
+  "qstamp": 216.75,
+  "tstamp": 162563
+ },
+ {
+  "off": [
+   "agl41ny"
+  ],
+  "on": [
+   "c1snieqg"
+  ],
+  "qstamp": 217,
+  "tstamp": 162750
+ },
+ {
+  "off": [
+   "c1snieqg"
+  ],
+  "on": [
+   "exh9t5s"
+  ],
+  "qstamp": 217.25,
+  "tstamp": 162938
+ },
+ {
+  "off": [
+   "zdv2tv7",
+   "exh9t5s",
+   "v1p7dpmb"
+  ],
+  "on": [
+   "b1mxnma1",
+   "g1pd2azr",
+   "x7jnp3v"
+  ],
+  "qstamp": 217.5,
+  "tstamp": 163125
+ },
+ {
+  "off": [
+   "g1pd2azr"
+  ],
+  "on": [
+   "k8o5x0e"
+  ],
+  "qstamp": 217.75,
+  "tstamp": 163313
+ },
+ {
+  "off": [
+   "k8o5x0e"
+  ],
+  "on": [
+   "mdkntbv"
+  ],
+  "qstamp": 218,
+  "tstamp": 163500
+ },
+ {
+  "off": [
+   "mdkntbv"
+  ],
+  "on": [
+   "ox07y1v"
+  ],
+  "qstamp": 218.25,
+  "tstamp": 163688
+ },
+ {
+  "off": [
+   "ox07y1v"
+  ],
+  "on": [
+   "qbkr74v"
+  ],
+  "qstamp": 218.5,
+  "tstamp": 163875
+ },
+ {
+  "off": [
+   "qbkr74v"
+  ],
+  "on": [
+   "s1h4gi8r"
+  ],
+  "qstamp": 218.75,
+  "tstamp": 164063
+ },
+ {
+  "measureOn": "zxlyypo",
+  "off": [
+   "b1mxnma1",
+   "s1h4gi8r",
+   "x7jnp3v"
+  ],
+  "on": [
+   "d1jbs3yi",
+   "r1jxm96p"
+  ],
+  "qstamp": 219,
+  "tstamp": 164250
+ },
+ {
+  "off": [
+   "d1jbs3yi"
+  ],
+  "on": [
+   "fmmp4hp"
+  ],
+  "qstamp": 219.25,
+  "tstamp": 164438
+ },
+ {
+  "off": [
+   "fmmp4hp"
+  ],
+  "on": [
+   "hofn5ls"
+  ],
+  "qstamp": 219.5,
+  "tstamp": 164625
+ },
+ {
+  "off": [
+   "hofn5ls"
+  ],
+  "on": [
+   "iqf2ev"
+  ],
+  "qstamp": 219.75,
+  "tstamp": 164813
+ },
+ {
+  "off": [
+   "iqf2ev"
+  ],
+  "on": [
+   "jj5j1v1"
+  ],
+  "qstamp": 220,
+  "tstamp": 165000
+ },
+ {
+  "off": [
+   "jj5j1v1"
+  ],
+  "on": [
+   "lhtjr84"
+  ],
+  "qstamp": 220.25,
+  "tstamp": 165188
+ },
+ {
+  "off": [
+   "lhtjr84"
+  ],
+  "on": [
+   "ue14ju2",
+   "xb4us08"
+  ],
+  "qstamp": 220.5,
+  "tstamp": 165375
+ },
+ {
+  "qstamp": 221.5,
+  "tstamp": 166125
+ },
+ {
+  "off": [
+   "ue14ju2",
+   "xb4us08",
+   "r1jxm96p"
+  ],
+  "on": [
+   "z1k63m47",
+   "t1l5tkos"
+  ],
+  "qstamp": 222,
+  "tstamp": 166500
+ },
+ {
+  "qstamp": 223,
+  "tstamp": 167250
+ },
+ {
+  "measureOn": "vjatirz",
+  "off": [
+   "z1k63m47",
+   "t1l5tkos"
+  ],
+  "on": [
+   "i5fkery",
+   "z195pu3m",
+   "o891dsi"
+  ],
+  "qstamp": 223.5,
+  "tstamp": 167625
+ },
+ {
+  "off": [
+   "z195pu3m"
+  ],
+  "on": [
+   "b1j4xk0j"
+  ],
+  "qstamp": 223.75,
+  "tstamp": 167813
+ },
+ {
+  "off": [
+   "i5fkery",
+   "b1j4xk0j"
+  ],
+  "on": [
+   "j193hku1",
+   "l3vnah8",
+   "dc6lujb"
+  ],
+  "qstamp": 224,
+  "tstamp": 168000
+ },
+ {
+  "off": [
+   "dc6lujb"
+  ],
+  "on": [
+   "ehnrkn5"
+  ],
+  "qstamp": 224.25,
+  "tstamp": 168188
+ },
+ {
+  "off": [
+   "j193hku1",
+   "l3vnah8",
+   "ehnrkn5"
+  ],
+  "on": [
+   "nhee94p",
+   "qk3rmh0",
+   "g16x6mmq"
+  ],
+  "qstamp": 224.5,
+  "tstamp": 168375
+ },
+ {
+  "off": [
+   "g16x6mmq"
+  ],
+  "on": [
+   "hqab7qg"
+  ],
+  "qstamp": 224.75,
+  "tstamp": 168563
+ },
+ {
+  "off": [
+   "nhee94p",
+   "qk3rmh0",
+   "hqab7qg"
+  ],
+  "on": [
+   "rah90l2",
+   "uevcvjb"
+  ],
+  "qstamp": 225,
+  "tstamp": 168750
+ },
+ {
+  "qstamp": 226,
+  "tstamp": 169500
+ },
+ {
+  "off": [
+   "o891dsi"
+  ],
+  "on": [
+   "q141g4yk"
+  ],
+  "qstamp": 226.5,
+  "tstamp": 169875
+ },
+ {
+  "measureOn": "s17qeodf",
+  "off": [
+   "rah90l2",
+   "uevcvjb",
+   "q141g4yk"
+  ],
+  "on": [
+   "gqqn4yn",
+   "jm9sve7",
+   "wc4xfab",
+   "l16v2d50"
+  ],
+  "qstamp": 228,
+  "tstamp": 171000
+ },
+ {
+  "off": [
+   "wc4xfab"
+  ],
+  "on": [
+   "y9gf1uk"
+  ],
+  "qstamp": 228.25,
+  "tstamp": 171188
+ },
+ {
+  "off": [
+   "gqqn4yn",
+   "jm9sve7",
+   "y9gf1uk"
+  ],
+  "on": [
+   "l1tkrjyc",
+   "o1m2eya8",
+   "a1295ma"
+  ],
+  "qstamp": 228.5,
+  "tstamp": 171375
+ },
+ {
+  "off": [
+   "a1295ma"
+  ],
+  "on": [
+   "bqnc9d6"
+  ],
+  "qstamp": 228.75,
+  "tstamp": 171563
+ },
+ {
+  "off": [
+   "l1tkrjyc",
+   "o1m2eya8",
+   "bqnc9d6"
+  ],
+  "on": [
+   "qhydsfo",
+   "s26g39p",
+   "d1r8gwkl"
+  ],
+  "qstamp": 229,
+  "tstamp": 171750
+ },
+ {
+  "off": [
+   "d1r8gwkl"
+  ],
+  "on": [
+   "e1d4zbjg"
+  ],
+  "qstamp": 229.25,
+  "tstamp": 171938
+ },
+ {
+  "off": [
+   "qhydsfo",
+   "s26g39p",
+   "e1d4zbjg"
+  ],
+  "on": [
+   "wgm8xhu",
+   "z1e3wv2k"
+  ],
+  "qstamp": 229.5,
+  "tstamp": 172125
+ },
+ {
+  "off": [
+   "wgm8xhu",
+   "z1e3wv2k"
+  ],
+  "on": [
+   "b1tlgq1s",
+   "fj2nk79"
+  ],
+  "qstamp": 230.25,
+  "tstamp": 172688
+ },
+ {
+  "qstamp": 230.5,
+  "tstamp": 172875
+ },
+ {
+  "off": [
+   "b1tlgq1s",
+   "fj2nk79",
+   "l16v2d50"
+  ],
+  "on": [
+   "j76moti",
+   "m1nqzicz",
+   "n1wj4dpg"
+  ],
+  "qstamp": 231,
+  "tstamp": 173250
+ },
+ {
+  "off": [
+   "j76moti",
+   "m1nqzicz"
+  ],
+  "on": [
+   "n1ps16ez",
+   "rlgaxem"
+  ],
+  "qstamp": 231.75,
+  "tstamp": 173813
+ },
+ {
+  "qstamp": 232,
+  "tstamp": 174000
+ },
+ {
+  "measureOn": "p12rqd79",
+  "off": [
+   "n1ps16ez",
+   "rlgaxem",
+   "n1wj4dpg"
+  ],
+  "on": [
+   "cav8yjl",
+   "ft2gxlb",
+   "w16de0e2",
+   "ntjbas0"
+  ],
+  "qstamp": 232.5,
+  "tstamp": 174375
+ },
+ {
+  "off": [
+   "w16de0e2"
+  ],
+  "on": [
+   "z1i6og65"
+  ],
+  "qstamp": 232.75,
+  "tstamp": 174563
+ },
+ {
+  "off": [
+   "cav8yjl",
+   "ft2gxlb",
+   "z1i6og65"
+  ],
+  "on": [
+   "hwl2rap",
+   "k1lxwh9",
+   "b1y1vpjr"
+  ],
+  "qstamp": 233,
+  "tstamp": 174750
+ },
+ {
+  "off": [
+   "b1y1vpjr"
+  ],
+  "on": [
+   "d1v1shsx"
+  ],
+  "qstamp": 233.25,
+  "tstamp": 174938
+ },
+ {
+  "off": [
+   "hwl2rap",
+   "k1lxwh9",
+   "d1v1shsx"
+  ],
+  "on": [
+   "l1kek5sl",
+   "oomsjly",
+   "eovklx7"
+  ],
+  "qstamp": 233.5,
+  "tstamp": 175125
+ },
+ {
+  "off": [
+   "eovklx7"
+  ],
+  "on": [
+   "g3v2vin"
+  ],
+  "qstamp": 233.75,
+  "tstamp": 175313
+ },
+ {
+  "off": [
+   "l1kek5sl",
+   "oomsjly",
+   "g3v2vin"
+  ],
+  "on": [
+   "qsvta5o",
+   "tcuir3s"
+  ],
+  "qstamp": 234,
+  "tstamp": 175500
+ },
+ {
+  "qstamp": 235,
+  "tstamp": 176250
+ },
+ {
+  "off": [
+   "ntjbas0"
+  ],
+  "on": [
+   "q1tg5guq"
+  ],
+  "qstamp": 235.5,
+  "tstamp": 176625
+ },
+ {
+  "qstamp": 236.5,
+  "tstamp": 177375
+ },
+ {
+  "measureOn": "s1lew42w",
+  "off": [
+   "qsvta5o",
+   "tcuir3s",
+   "q1tg5guq"
+  ],
+  "on": [
+   "o1g9ojpb",
+   "n1jzglm6"
+  ],
+  "qstamp": 237,
+  "tstamp": 177750
+ },
+ {
+  "off": [
+   "o1g9ojpb"
+  ],
+  "on": [
+   "rjlvfrs"
+  ],
+  "qstamp": 237.25,
+  "tstamp": 177938
+ },
+ {
+  "off": [
+   "rjlvfrs"
+  ],
+  "on": [
+   "h17b3pwm",
+   "lh0duf4",
+   "tnq9c2e"
+  ],
+  "qstamp": 237.5,
+  "tstamp": 178125
+ },
+ {
+  "off": [
+   "tnq9c2e"
+  ],
+  "on": [
+   "vaa1rdi"
+  ],
+  "qstamp": 237.75,
+  "tstamp": 178313
+ },
+ {
+  "off": [
+   "h17b3pwm",
+   "lh0duf4",
+   "vaa1rdi"
+  ],
+  "on": [
+   "nh9t9lb",
+   "qjoieh3",
+   "x1e8cwyw"
+  ],
+  "qstamp": 238,
+  "tstamp": 178500
+ },
+ {
+  "off": [
+   "x1e8cwyw"
+  ],
+  "on": [
+   "z108jupd"
+  ],
+  "qstamp": 238.25,
+  "tstamp": 178688
+ },
+ {
+  "off": [
+   "nh9t9lb",
+   "qjoieh3",
+   "z108jupd"
+  ],
+  "on": [
+   "syjxsvc",
+   "i1cvw80a"
+  ],
+  "qstamp": 238.5,
+  "tstamp": 178875
+ },
+ {
+  "off": [
+   "syjxsvc"
+  ],
+  "on": [
+   "umuz043"
+  ],
+  "qstamp": 239,
+  "tstamp": 179250
+ },
+ {
+  "off": [
+   "umuz043"
+  ],
+  "on": [
+   "w1kuh0j3"
+  ],
+  "qstamp": 239.5,
+  "tstamp": 179625
+ },
+ {
+  "off": [
+   "w1kuh0j3",
+   "i1cvw80a",
+   "n1jzglm6"
+  ],
+  "on": [
+   "z1bnnotm",
+   "k3afbad",
+   "d18o2im3",
+   "q1cbr0ft"
+  ],
+  "qstamp": 240,
+  "tstamp": 180000
+ },
+ {
+  "on": [
+   "h1jo34xx"
+  ],
+  "qstamp": 240.0390625,
+  "tstamp": 180029
+ },
+ {
+  "on": [
+   "jmc7ohm"
+  ],
+  "qstamp": 240.078125,
+  "tstamp": 180059
+ },
+ {
+  "on": [
+   "lvx4qtx"
+  ],
+  "qstamp": 240.1171875,
+  "tstamp": 180088
+ },
+ {
+  "off": [
+   "z1bnnotm"
+  ],
+  "on": [
+   "bzc2lhd"
+  ],
+  "qstamp": 240.5,
+  "tstamp": 180375
+ },
+ {
+  "off": [
+   "bzc2lhd"
+  ],
+  "on": [
+   "d1gdw2js"
+  ],
+  "qstamp": 241,
+  "tstamp": 180750
+ },
+ {
+  "measureOn": "rzd3z4",
+  "off": [
+   "d1gdw2js",
+   "k3afbad",
+   "d18o2im3",
+   "h1jo34xx",
+   "jmc7ohm",
+   "lvx4qtx",
+   "q1cbr0ft"
+  ],
+  "on": [
+   "f1gc9v24",
+   "i1q08dsu",
+   "f1jluf3m",
+   "xd5t4t4"
+  ],
+  "qstamp": 241.5,
+  "tstamp": 181125
+ },
+ {
+  "off": [
+   "f1jluf3m"
+  ],
+  "on": [
+   "hg1by6x"
+  ],
+  "qstamp": 241.75,
+  "tstamp": 181313
+ },
+ {
+  "off": [
+   "f1gc9v24",
+   "i1q08dsu",
+   "hg1by6x"
+  ],
+  "on": [
+   "keb4j5j",
+   "n1klzfe",
+   "j1c0agx8"
+  ],
+  "qstamp": 242,
+  "tstamp": 181500
+ },
+ {
+  "off": [
+   "j1c0agx8"
+  ],
+  "on": [
+   "l1keuptq"
+  ],
+  "qstamp": 242.25,
+  "tstamp": 181688
+ },
+ {
+  "off": [
+   "keb4j5j",
+   "n1klzfe",
+   "l1keuptq"
+  ],
+  "on": [
+   "p7kjl2c",
+   "r1fdmuef",
+   "m181tudb"
+  ],
+  "qstamp": 242.5,
+  "tstamp": 181875
+ },
+ {
+  "off": [
+   "m181tudb"
+  ],
+  "on": [
+   "odivy7x"
+  ],
+  "qstamp": 242.75,
+  "tstamp": 182063
+ },
+ {
+  "off": [
+   "p7kjl2c",
+   "r1fdmuef",
+   "odivy7x"
+  ],
+  "on": [
+   "tiayhb0",
+   "w18mqe8c",
+   "q68qa5a"
+  ],
+  "qstamp": 243,
+  "tstamp": 182250
+ },
+ {
+  "off": [
+   "tiayhb0",
+   "w18mqe8c",
+   "q68qa5a",
+   "xd5t4t4"
+  ],
+  "on": [
+   "y1abo3ml",
+   "b1ufedq9",
+   "s13zmpeg",
+   "ufdpa6l",
+   "zu7slue"
+  ],
+  "qstamp": 244.5,
+  "tstamp": 183375
+ },
+ {
+  "measureOn": "aphpym7",
+  "off": [
+   "y1abo3ml",
+   "b1ufedq9",
+   "s13zmpeg",
+   "ufdpa6l",
+   "zu7slue"
+  ],
+  "on": [
+   "pi8zapv",
+   "ualgqbe",
+   "tahfc04"
+  ],
+  "qstamp": 246,
+  "tstamp": 184500
+ },
+ {
+  "off": [
+   "ualgqbe"
+  ],
+  "on": [
+   "x1yv6bkh"
+  ],
+  "qstamp": 246.25,
+  "tstamp": 184688
+ },
+ {
+  "off": [
+   "pi8zapv",
+   "x1yv6bkh"
+  ],
+  "on": [
+   "rvgkyrk",
+   "u1xfq0ny",
+   "z9py9v3"
+  ],
+  "qstamp": 246.5,
+  "tstamp": 184875
+ },
+ {
+  "off": [
+   "z9py9v3"
+  ],
+  "on": [
+   "bhi89ji"
+  ],
+  "qstamp": 246.75,
+  "tstamp": 185063
+ },
+ {
+  "off": [
+   "rvgkyrk",
+   "u1xfq0ny",
+   "bhi89ji"
+  ],
+  "on": [
+   "vvtqyhq",
+   "y1b1ooa0",
+   "c1n4dwr1"
+  ],
+  "qstamp": 247,
+  "tstamp": 185250
+ },
+ {
+  "off": [
+   "c1n4dwr1"
+  ],
+  "on": [
+   "e1trppzd"
+  ],
+  "qstamp": 247.25,
+  "tstamp": 185438
+ },
+ {
+  "off": [
+   "vvtqyhq",
+   "y1b1ooa0",
+   "e1trppzd"
+  ],
+  "on": [
+   "bubisib",
+   "o12abq0q"
+  ],
+  "qstamp": 247.5,
+  "tstamp": 185625
+ },
+ {
+  "off": [
+   "bubisib"
+  ],
+  "on": [
+   "ch42qdr"
+  ],
+  "qstamp": 248,
+  "tstamp": 186000
+ },
+ {
+  "off": [
+   "ch42qdr"
+  ],
+  "on": [
+   "e1jskt69"
+  ],
+  "qstamp": 248.5,
+  "tstamp": 186375
+ },
+ {
+  "off": [
+   "e1jskt69",
+   "o12abq0q",
+   "tahfc04"
+  ],
+  "on": [
+   "gpuzp7b",
+   "qcmdz8o",
+   "i1rpptf3"
+  ],
+  "qstamp": 249,
+  "tstamp": 186750
+ },
+ {
+  "on": [
+   "mixl79n"
+  ],
+  "qstamp": 249.0390625,
+  "tstamp": 186779
+ },
+ {
+  "on": [
+   "o10n1fsa"
+  ],
+  "qstamp": 249.078125,
+  "tstamp": 186809
+ },
+ {
+  "on": [
+   "qfkgxap"
+  ],
+  "qstamp": 249.1171875,
+  "tstamp": 186838
+ },
+ {
+  "off": [
+   "gpuzp7b"
+  ],
+  "on": [
+   "i1qmbj6p"
+  ],
+  "qstamp": 249.5,
+  "tstamp": 187125
+ },
+ {
+  "off": [
+   "i1qmbj6p"
+  ],
+  "on": [
+   "jxqtllk"
+  ],
+  "qstamp": 250,
+  "tstamp": 187500
+ },
+ {
+  "measureOn": "xj7s81j",
+  "off": [
+   "jxqtllk",
+   "qcmdz8o",
+   "i1rpptf3",
+   "mixl79n",
+   "o10n1fsa",
+   "qfkgxap"
+  ],
+  "on": [
+   "lqe1zvr",
+   "h8vdei2",
+   "z4oinmb"
+  ],
+  "qstamp": 250.5,
+  "tstamp": 187875
+ },
+ {
+  "off": [
+   "h8vdei2"
+  ],
+  "on": [
+   "jttiwqi"
+  ],
+  "qstamp": 250.75,
+  "tstamp": 188063
+ },
+ {
+  "off": [
+   "lqe1zvr",
+   "jttiwqi"
+  ],
+  "on": [
+   "n1gj0wcc",
+   "q1iui6ps",
+   "l4o2q2u"
+  ],
+  "qstamp": 251,
+  "tstamp": 188250
+ },
+ {
+  "off": [
+   "l4o2q2u"
+  ],
+  "on": [
+   "n1tg5vwi"
+  ],
+  "qstamp": 251.25,
+  "tstamp": 188438
+ },
+ {
+  "off": [
+   "n1gj0wcc",
+   "q1iui6ps",
+   "n1tg5vwi"
+  ],
+  "on": [
+   "s18vf7cy",
+   "u7pz6sy",
+   "pbm0ov9"
+  ],
+  "qstamp": 251.5,
+  "tstamp": 188625
+ },
+ {
+  "off": [
+   "pbm0ov9"
+  ],
+  "on": [
+   "q1gobjaq"
+  ],
+  "qstamp": 251.75,
+  "tstamp": 188813
+ },
+ {
+  "off": [
+   "s18vf7cy",
+   "u7pz6sy",
+   "q1gobjaq"
+  ],
+  "on": [
+   "w12hs082",
+   "zwy8ty3"
+  ],
+  "qstamp": 252,
+  "tstamp": 189000
+ },
+ {
+  "qstamp": 253,
+  "tstamp": 189750
+ },
+ {
+  "off": [
+   "w12hs082",
+   "zwy8ty3",
+   "z4oinmb"
+  ],
+  "on": [
+   "b1neywc6",
+   "efype0l",
+   "ujglb3m",
+   "x1wcg343",
+   "c1fyswta"
+  ],
+  "qstamp": 253.5,
+  "tstamp": 190125
+ },
+ {
+  "off": [
+   "c1fyswta"
+  ],
+  "on": [
+   "e18oz6g6"
+  ],
+  "qstamp": 254.25,
+  "tstamp": 190688
+ },
+ {
+  "measureOn": "gbpq7dw",
+  "off": [
+   "b1neywc6",
+   "efype0l",
+   "ujglb3m",
+   "x1wcg343",
+   "e18oz6g6"
+  ],
+  "on": [
+   "lezx197",
+   "c1tnezd",
+   "fijx62o"
+  ],
+  "qstamp": 255,
+  "tstamp": 191250
+ },
+ {
+  "off": [
+   "lezx197"
+  ],
+  "on": [
+   "o1ydjdf7",
+   "q5u0epl"
+  ],
+  "qstamp": 255.5,
+  "tstamp": 191625
+ },
+ {
+  "off": [
+   "o1ydjdf7",
+   "q5u0epl"
+  ],
+  "on": [
+   "t1o7xxu9",
+   "w10i6027"
+  ],
+  "qstamp": 256,
+  "tstamp": 192000
+ },
+ {
+  "off": [
+   "t1o7xxu9",
+   "w10i6027"
+  ],
+  "on": [
+   "x1p3i3mv",
+   "b1ud1390",
+   "z1dfn5dt",
+   "leu545o",
+   "p1sa0ges"
+  ],
+  "qstamp": 256.5,
+  "tstamp": 192375
+ },
+ {
+  "off": [
+   "c1tnezd",
+   "fijx62o"
+  ],
+  "qstamp": 257,
+  "tstamp": 192750
+ },
+ {
+  "off": [
+   "x1p3i3mv",
+   "b1ud1390"
+  ],
+  "on": [
+   "d1wvpfyl",
+   "h1u79q9r"
+  ],
+  "qstamp": 258,
+  "tstamp": 193500
+ },
+ {
+  "measureOn": "q51n091",
+  "off": [
+   "d1wvpfyl",
+   "h1u79q9r",
+   "z1dfn5dt",
+   "leu545o",
+   "p1sa0ges"
+  ],
+  "on": [
+   "e8bzwm6",
+   "h1siqkh5",
+   "b1ntny2h",
+   "e8t8d8"
+  ],
+  "qstamp": 259.5,
+  "tstamp": 194625
+ },
+ {
+  "off": [
+   "e8bzwm6",
+   "h1siqkh5"
+  ],
+  "on": [
+   "iwjnw37",
+   "qz9u4eq",
+   "up40ml4",
+   "emmsktr",
+   "iktizv9",
+   "lb2yfcz",
+   "otoipuz"
+  ],
+  "qstamp": 260,
+  "tstamp": 195000
+ },
+ {
+  "off": [
+   "iwjnw37"
+  ],
+  "on": [
+   "krf2xob"
+  ],
+  "qstamp": 260.5,
+  "tstamp": 195375
+ },
+ {
+  "off": [
+   "krf2xob",
+   "qz9u4eq",
+   "up40ml4",
+   "emmsktr",
+   "iktizv9",
+   "lb2yfcz",
+   "otoipuz"
+  ],
+  "on": [
+   "l16pwa1w",
+   "xlm8yjr",
+   "are6pmq",
+   "r7uuhps",
+   "u7fyb1s",
+   "wczlkeu",
+   "y1bytney"
+  ],
+  "qstamp": 261,
+  "tstamp": 195750
+ },
+ {
+  "off": [
+   "b1ntny2h",
+   "e8t8d8"
+  ],
+  "qstamp": 261.5,
+  "tstamp": 196125
+ },
+ {
+  "measureOn": "iiyr0h5",
+  "off": [
+   "l16pwa1w",
+   "xlm8yjr",
+   "are6pmq",
+   "r7uuhps",
+   "u7fyb1s",
+   "wczlkeu",
+   "y1bytney"
+  ],
+  "on": [
+   "v1ogn5cw",
+   "nuio5xx"
+  ],
+  "qstamp": 264,
+  "tstamp": 198000
+ },
+ {
+  "off": [
+   "v1ogn5cw"
+  ],
+  "on": [
+   "x1ejyu12",
+   "b17jwxxm",
+   "w1592rrq",
+   "cm1ym5z",
+   "e19dzu2j"
+  ],
+  "qstamp": 264.5,
+  "tstamp": 198375
+ },
+ {
+  "off": [
+   "x1ejyu12",
+   "b17jwxxm"
+  ],
+  "on": [
+   "ddzsary",
+   "g1f84j4e"
+  ],
+  "qstamp": 265,
+  "tstamp": 198750
+ },
+ {
+  "off": [
+   "ddzsary",
+   "g1f84j4e",
+   "w1592rrq",
+   "cm1ym5z",
+   "e19dzu2j"
+  ],
+  "on": [
+   "i2b8paz",
+   "l1ssvidr",
+   "m1u3s9u2",
+   "g13rar35",
+   "jqfqi1u",
+   "t42s0l2"
+  ],
+  "qstamp": 265.5,
+  "tstamp": 199125
+ },
+ {
+  "off": [
+   "i2b8paz",
+   "l1ssvidr",
+   "m1u3s9u2",
+   "g13rar35",
+   "jqfqi1u",
+   "nuio5xx",
+   "t42s0l2"
+  ],
+  "on": [
+   "o53107x",
+   "q1ga4ydk",
+   "spqattk",
+   "kxaiw3i",
+   "w1hcpt6w"
+  ],
+  "qstamp": 267,
+  "tstamp": 200250
+ },
+ {
+  "measureOn": "y8g7q70",
+  "off": [
+   "o53107x",
+   "q1ga4ydk",
+   "spqattk",
+   "kxaiw3i",
+   "w1hcpt6w"
+  ],
+  "on": [
+   "m1j2njwa",
+   "c1k1op10"
+  ],
+  "qstamp": 268.5,
+  "tstamp": 201375
+ },
+ {
+  "off": [
+   "m1j2njwa"
+  ],
+  "on": [
+   "n13xhqz0",
+   "w1hygsfy",
+   "z10g46dz",
+   "i1eok5ht",
+   "r10321yn",
+   "u11wr6wl"
+  ],
+  "qstamp": 269,
+  "tstamp": 201750
+ },
+ {
+  "off": [
+   "n13xhqz0"
+  ],
+  "on": [
+   "p2nu4sx"
+  ],
+  "qstamp": 269.5,
+  "tstamp": 202125
+ },
+ {
+  "off": [
+   "p2nu4sx",
+   "w1hygsfy",
+   "z10g46dz",
+   "i1eok5ht",
+   "r10321yn",
+   "u11wr6wl"
+  ],
+  "on": [
+   "qa1vfuk",
+   "c63jnm5",
+   "e15zo4f8",
+   "l15jd7oa",
+   "xt7ffb2",
+   "z1unb9w8"
+  ],
+  "qstamp": 270,
+  "tstamp": 202500
+ },
+ {
+  "off": [
+   "c1k1op10"
+  ],
+  "qstamp": 270.5,
+  "tstamp": 202875
+ },
+ {
+  "off": [
+   "qa1vfuk",
+   "l15jd7oa"
+  ],
+  "on": [
+   "s115ajhl",
+   "nlfnoga"
+  ],
+  "qstamp": 271.5,
+  "tstamp": 203625
+ },
+ {
+  "measureOn": "gmja5s1",
+  "off": [
+   "s115ajhl",
+   "c63jnm5",
+   "e15zo4f8",
+   "nlfnoga",
+   "xt7ffb2",
+   "z1unb9w8"
+  ],
+  "on": [
+   "t1egzqf5"
+  ],
+  "qstamp": 273,
+  "tstamp": 204750
+ },
+ {
+  "on": [
+   "u1pa9783",
+   "n23tbec"
+  ],
+  "qstamp": 273.5,
+  "tstamp": 205125
+ },
+ {
+  "off": [
+   "u1pa9783"
+  ],
+  "on": [
+   "x1b9a9h8"
+  ],
+  "qstamp": 274,
+  "tstamp": 205500
+ },
+ {
+  "off": [
+   "x1b9a9h8",
+   "n23tbec"
+  ],
+  "on": [
+   "z10s9gf8",
+   "c1x9cdb2",
+   "d4lyzy5"
+  ],
+  "qstamp": 274.5,
+  "tstamp": 205875
+ },
+ {
+  "off": [
+   "z10s9gf8",
+   "c1x9cdb2",
+   "d4lyzy5",
+   "t1egzqf5"
+  ],
+  "on": [
+   "f7xacq0",
+   "i7qcsci",
+   "ka7tn3s",
+   "vi6i70a"
+  ],
+  "qstamp": 276,
+  "tstamp": 207000
+ },
+ {
+  "measureOn": "wvy32tp",
+  "off": [
+   "f7xacq0",
+   "i7qcsci",
+   "ka7tn3s",
+   "vi6i70a"
+  ],
+  "on": [
+   "t1kxe0gj"
+  ],
+  "qstamp": 277.5,
+  "tstamp": 208125
+ },
+ {
+  "on": [
+   "khkhfcj",
+   "vbr9ckm",
+   "zl18rr9"
+  ],
+  "qstamp": 278,
+  "tstamp": 208500
+ },
+ {
+  "off": [
+   "khkhfcj"
+  ],
+  "on": [
+   "n10eu8d3"
+  ],
+  "qstamp": 278.5,
+  "tstamp": 208875
+ },
+ {
+  "off": [
+   "n10eu8d3",
+   "vbr9ckm",
+   "zl18rr9"
+  ],
+  "on": [
+   "p1ppctmu",
+   "bfy7e3l",
+   "e1pb7ijx",
+   "n1x3cfok"
+  ],
+  "qstamp": 279,
+  "tstamp": 209250
+ },
+ {
+  "off": [
+   "p1ppctmu",
+   "bfy7e3l",
+   "e1pb7ijx",
+   "n1x3cfok",
+   "t1kxe0gj"
+  ],
+  "on": [
+   "r15ddpfe",
+   "g19doiok",
+   "j1yq7f72",
+   "q6tt9v9"
+  ],
+  "qstamp": 280.5,
+  "tstamp": 210375
+ },
+ {
+  "measureOn": "xya4y3c",
+  "off": [
+   "r15ddpfe",
+   "g19doiok",
+   "j1yq7f72",
+   "q6tt9v9"
+  ],
+  "on": [
+   "l9zhhr3",
+   "x1pt5cbn"
+  ],
+  "qstamp": 282,
+  "tstamp": 211500
+ },
+ {
+  "on": [
+   "l6gyjns",
+   "y1rd7e4s",
+   "alcg5lh"
+  ],
+  "qstamp": 282.5,
+  "tstamp": 211875
+ },
+ {
+  "off": [
+   "l9zhhr3"
+  ],
+  "on": [
+   "oeaszvv"
+  ],
+  "qstamp": 282.75,
+  "tstamp": 212063
+ },
+ {
+  "off": [
+   "l6gyjns"
+  ],
+  "on": [
+   "o1vnkqo9"
+  ],
+  "qstamp": 283,
+  "tstamp": 212250
+ },
+ {
+  "off": [
+   "o1vnkqo9",
+   "y1rd7e4s",
+   "alcg5lh",
+   "oeaszvv"
+  ],
+  "on": [
+   "p1vgyr5y",
+   "cm8vf3a",
+   "fp2scc6",
+   "rzn3nmy"
+  ],
+  "qstamp": 283.5,
+  "tstamp": 212625
+ },
+ {
+  "off": [
+   "p1vgyr5y",
+   "cm8vf3a",
+   "fp2scc6",
+   "rzn3nmy",
+   "x1pt5cbn"
+  ],
+  "on": [
+   "q2ixbb3",
+   "s1rvwbrv",
+   "u5r0tf1",
+   "uwgh6ea"
+  ],
+  "qstamp": 285,
+  "tstamp": 213750
+ },
+ {
+  "measureOn": "b3lfv39",
+  "off": [
+   "q2ixbb3",
+   "s1rvwbrv",
+   "u5r0tf1",
+   "uwgh6ea"
+  ],
+  "on": [
+   "r12qyt01",
+   "bvnoss5"
+  ],
+  "qstamp": 286.5,
+  "tstamp": 214875
+ },
+ {
+  "off": [
+   "r12qyt01"
+  ],
+  "on": [
+   "vqx3g2d"
+  ],
+  "qstamp": 286.75,
+  "tstamp": 215063
+ },
+ {
+  "off": [
+   "vqx3g2d"
+  ],
+  "on": [
+   "x1tnx8ii"
+  ],
+  "qstamp": 287,
+  "tstamp": 215250
+ },
+ {
+  "off": [
+   "x1tnx8ii"
+  ],
+  "on": [
+   "z17ywerv"
+  ],
+  "qstamp": 287.25,
+  "tstamp": 215438
+ },
+ {
+  "off": [
+   "z17ywerv"
+  ],
+  "on": [
+   "ail2fnj"
+  ],
+  "qstamp": 287.5,
+  "tstamp": 215625
+ },
+ {
+  "off": [
+   "ail2fnj"
+  ],
+  "on": [
+   "c1qik8jh"
+  ],
+  "qstamp": 287.75,
+  "tstamp": 215813
+ },
+ {
+  "off": [
+   "c1qik8jh",
+   "bvnoss5"
+  ],
+  "on": [
+   "e15vu1qg",
+   "d346nnx"
+  ],
+  "qstamp": 288,
+  "tstamp": 216000
+ },
+ {
+  "off": [
+   "e15vu1qg"
+  ],
+  "on": [
+   "h1iqclid"
+  ],
+  "qstamp": 288.25,
+  "tstamp": 216188
+ },
+ {
+  "off": [
+   "h1iqclid"
+  ],
+  "on": [
+   "ixe59ze"
+  ],
+  "qstamp": 288.5,
+  "tstamp": 216375
+ },
+ {
+  "off": [
+   "ixe59ze"
+  ],
+  "on": [
+   "jl4b1lv"
+  ],
+  "qstamp": 288.75,
+  "tstamp": 216563
+ },
+ {
+  "off": [
+   "jl4b1lv"
+  ],
+  "on": [
+   "l1kn573m"
+  ],
+  "qstamp": 289,
+  "tstamp": 216750
+ },
+ {
+  "off": [
+   "l1kn573m"
+  ],
+  "on": [
+   "m1cyiuds"
+  ],
+  "qstamp": 289.25,
+  "tstamp": 216938
+ },
+ {
+  "off": [
+   "m1cyiuds",
+   "d346nnx"
+  ],
+  "on": [
+   "no72mow",
+   "eawhqw2"
+  ],
+  "qstamp": 289.5,
+  "tstamp": 217125
+ },
+ {
+  "off": [
+   "no72mow"
+  ],
+  "on": [
+   "r63f33s"
+  ],
+  "qstamp": 289.75,
+  "tstamp": 217313
+ },
+ {
+  "off": [
+   "r63f33s"
+  ],
+  "on": [
+   "t18ql0h1"
+  ],
+  "qstamp": 290,
+  "tstamp": 217500
+ },
+ {
+  "off": [
+   "t18ql0h1"
+  ],
+  "on": [
+   "vptugj7"
+  ],
+  "qstamp": 290.25,
+  "tstamp": 217688
+ },
+ {
+  "off": [
+   "vptugj7"
+  ],
+  "on": [
+   "w1dwlwjj"
+  ],
+  "qstamp": 290.5,
+  "tstamp": 217875
+ },
+ {
+  "off": [
+   "w1dwlwjj"
+  ],
+  "on": [
+   "y1h4ym4"
+  ],
+  "qstamp": 290.75,
+  "tstamp": 218063
+ },
+ {
+  "measureOn": "ie10brb",
+  "off": [
+   "y1h4ym4",
+   "eawhqw2"
+  ],
+  "on": [
+   "ir0eb81",
+   "i1bccos5"
+  ],
+  "qstamp": 291,
+  "tstamp": 218250
+ },
+ {
+  "off": [
+   "ir0eb81"
+  ],
+  "on": [
+   "l13isjn4"
+  ],
+  "qstamp": 291.25,
+  "tstamp": 218438
+ },
+ {
+  "off": [
+   "l13isjn4"
+  ],
+  "on": [
+   "m11jtegz"
+  ],
+  "qstamp": 291.5,
+  "tstamp": 218625
+ },
+ {
+  "off": [
+   "m11jtegz"
+  ],
+  "on": [
+   "nmzu9pe"
+  ],
+  "qstamp": 291.75,
+  "tstamp": 218813
+ },
+ {
+  "off": [
+   "nmzu9pe"
+  ],
+  "on": [
+   "p19eeqz"
+  ],
+  "qstamp": 292,
+  "tstamp": 219000
+ },
+ {
+  "off": [
+   "p19eeqz"
+  ],
+  "on": [
+   "q1vrd9nd"
+  ],
+  "qstamp": 292.25,
+  "tstamp": 219188
+ },
+ {
+  "off": [
+   "q1vrd9nd",
+   "i1bccos5"
+  ],
+  "on": [
+   "wczzprc",
+   "d9tqtx1",
+   "s1p4dok6",
+   "jakgqr9"
+  ],
+  "qstamp": 292.5,
+  "tstamp": 219375
+ },
+ {
+  "off": [
+   "s1p4dok6"
+  ],
+  "on": [
+   "vuur86w"
+  ],
+  "qstamp": 292.75,
+  "tstamp": 219563
+ },
+ {
+  "off": [
+   "vuur86w"
+  ],
+  "on": [
+   "x1519j35"
+  ],
+  "qstamp": 293,
+  "tstamp": 219750
+ },
+ {
+  "off": [
+   "x1519j35"
+  ],
+  "on": [
+   "zul1wb7"
+  ],
+  "qstamp": 293.25,
+  "tstamp": 219938
+ },
+ {
+  "off": [
+   "zul1wb7"
+  ],
+  "on": [
+   "b1vceznt"
+  ],
+  "qstamp": 293.5,
+  "tstamp": 220125
+ },
+ {
+  "off": [
+   "b1vceznt"
+  ],
+  "on": [
+   "d1kowz7n"
+  ],
+  "qstamp": 293.75,
+  "tstamp": 220313
+ },
+ {
+  "off": [
+   "wczzprc",
+   "d9tqtx1",
+   "d1kowz7n"
+  ],
+  "on": [
+   "zfjo0ql",
+   "f99fr20",
+   "f1floppo"
+  ],
+  "qstamp": 294,
+  "tstamp": 220500
+ },
+ {
+  "measureOn": "l17oc55o",
+  "off": [
+   "zfjo0ql",
+   "f99fr20",
+   "f1floppo",
+   "jakgqr9"
+  ],
+  "on": [
+   "b10nbjv7",
+   "n1ni0r3r"
+  ],
+  "qstamp": 295.5,
+  "tstamp": 221625
+ },
+ {
+  "off": [
+   "b10nbjv7"
+  ],
+  "on": [
+   "fi3rc36"
+  ],
+  "qstamp": 295.75,
+  "tstamp": 221813
+ },
+ {
+  "off": [
+   "fi3rc36"
+  ],
+  "on": [
+   "h1g7pfmk"
+  ],
+  "qstamp": 296,
+  "tstamp": 222000
+ },
+ {
+  "off": [
+   "h1g7pfmk"
+  ],
+  "on": [
+   "j1233bpn"
+  ],
+  "qstamp": 296.25,
+  "tstamp": 222188
+ },
+ {
+  "off": [
+   "j1233bpn"
+  ],
+  "on": [
+   "l1diasib"
+  ],
+  "qstamp": 296.5,
+  "tstamp": 222375
+ },
+ {
+  "off": [
+   "l1diasib"
+  ],
+  "on": [
+   "n11kxmes"
+  ],
+  "qstamp": 296.75,
+  "tstamp": 222563
+ },
+ {
+  "off": [
+   "n11kxmes",
+   "n1ni0r3r"
+  ],
+  "on": [
+   "p1cat5t0",
+   "pdf8fms"
+  ],
+  "qstamp": 297,
+  "tstamp": 222750
+ },
+ {
+  "off": [
+   "p1cat5t0"
+  ],
+  "on": [
+   "s1wqkjjp"
+  ],
+  "qstamp": 297.25,
+  "tstamp": 222938
+ },
+ {
+  "off": [
+   "s1wqkjjp"
+  ],
+  "on": [
+   "uuhofec"
+  ],
+  "qstamp": 297.5,
+  "tstamp": 223125
+ },
+ {
+  "off": [
+   "uuhofec"
+  ],
+  "on": [
+   "v1au05hp"
+  ],
+  "qstamp": 297.75,
+  "tstamp": 223313
+ },
+ {
+  "off": [
+   "v1au05hp"
+  ],
+  "on": [
+   "xx29edd"
+  ],
+  "qstamp": 298,
+  "tstamp": 223500
+ },
+ {
+  "off": [
+   "xx29edd"
+  ],
+  "on": [
+   "y18xfxdu"
+  ],
+  "qstamp": 298.25,
+  "tstamp": 223688
+ },
+ {
+  "off": [
+   "y18xfxdu",
+   "pdf8fms"
+  ],
+  "on": [
+   "z166sv93",
+   "q10qdpv9"
+  ],
+  "qstamp": 298.5,
+  "tstamp": 223875
+ },
+ {
+  "off": [
+   "z166sv93"
+  ],
+  "on": [
+   "dohtzww"
+  ],
+  "qstamp": 298.75,
+  "tstamp": 224063
+ },
+ {
+  "off": [
+   "dohtzww"
+  ],
+  "on": [
+   "f1bu71ik"
+  ],
+  "qstamp": 299,
+  "tstamp": 224250
+ },
+ {
+  "off": [
+   "f1bu71ik"
+  ],
+  "on": [
+   "hlxkd4o"
+  ],
+  "qstamp": 299.25,
+  "tstamp": 224438
+ },
+ {
+  "off": [
+   "hlxkd4o"
+  ],
+  "on": [
+   "i1xt5u0m"
+  ],
+  "qstamp": 299.5,
+  "tstamp": 224625
+ },
+ {
+  "off": [
+   "i1xt5u0m"
+  ],
+  "on": [
+   "k1st8ay4"
+  ],
+  "qstamp": 299.75,
+  "tstamp": 224813
+ },
+ {
+  "measureOn": "s573clv",
+  "off": [
+   "k1st8ay4",
+   "q10qdpv9"
+  ],
+  "on": [
+   "qfti065",
+   "s1cu8lxb"
+  ],
+  "qstamp": 300,
+  "tstamp": 225000
+ },
+ {
+  "off": [
+   "qfti065"
+  ],
+  "on": [
+   "t86d5fm"
+  ],
+  "qstamp": 300.25,
+  "tstamp": 225188
+ },
+ {
+  "off": [
+   "t86d5fm"
+  ],
+  "on": [
+   "up0rdjk"
+  ],
+  "qstamp": 300.5,
+  "tstamp": 225375
+ },
+ {
+  "off": [
+   "up0rdjk"
+  ],
+  "on": [
+   "vzs2v04"
+  ],
+  "qstamp": 300.75,
+  "tstamp": 225563
+ },
+ {
+  "off": [
+   "vzs2v04"
+  ],
+  "on": [
+   "x1ejodd5"
+  ],
+  "qstamp": 301,
+  "tstamp": 225750
+ },
+ {
+  "off": [
+   "x1ejodd5"
+  ],
+  "on": [
+   "yuc24h5"
+  ],
+  "qstamp": 301.25,
+  "tstamp": 225938
+ },
+ {
+  "off": [
+   "yuc24h5",
+   "s1cu8lxb"
+  ],
+  "on": [
+   "g9svhgv",
+   "n1vxd5fj",
+   "b1neee0r",
+   "t84gbv"
+  ],
+  "qstamp": 301.5,
+  "tstamp": 226125
+ },
+ {
+  "off": [
+   "b1neee0r"
+  ],
+  "on": [
+   "enf41ny"
+  ],
+  "qstamp": 301.75,
+  "tstamp": 226313
+ },
+ {
+  "off": [
+   "enf41ny"
+  ],
+  "on": [
+   "g1mqqze6"
+  ],
+  "qstamp": 302,
+  "tstamp": 226500
+ },
+ {
+  "off": [
+   "g1mqqze6"
+  ],
+  "on": [
+   "i1d6iqs"
+  ],
+  "qstamp": 302.25,
+  "tstamp": 226688
+ },
+ {
+  "off": [
+   "i1d6iqs"
+  ],
+  "on": [
+   "kuyptnz"
+  ],
+  "qstamp": 302.5,
+  "tstamp": 226875
+ },
+ {
+  "off": [
+   "kuyptnz"
+  ],
+  "on": [
+   "m12z8ita"
+  ],
+  "qstamp": 302.75,
+  "tstamp": 227063
+ },
+ {
+  "off": [
+   "g9svhgv",
+   "m12z8ita"
+  ],
+  "on": [
+   "jdq5nqs",
+   "p4eq54z"
+  ],
+  "qstamp": 303,
+  "tstamp": 227250
+ },
+ {
+  "measureOn": "v3m4a0y",
+  "off": [
+   "jdq5nqs",
+   "n1vxd5fj",
+   "p4eq54z",
+   "t84gbv"
+  ],
+  "on": [
+   "itejfjx",
+   "q1glcn27",
+   "wihpkpi",
+   "q188f8nm"
+  ],
+  "qstamp": 304.5,
+  "tstamp": 228375
+ },
+ {
+  "off": [
+   "wihpkpi"
+  ],
+  "on": [
+   "z36xvli"
+  ],
+  "qstamp": 304.75,
+  "tstamp": 228563
+ },
+ {
+  "off": [
+   "z36xvli"
+  ],
+  "on": [
+   "b13iz21x"
+  ],
+  "qstamp": 305,
+  "tstamp": 228750
+ },
+ {
+  "off": [
+   "b13iz21x"
+  ],
+  "on": [
+   "d1khndph"
+  ],
+  "qstamp": 305.25,
+  "tstamp": 228938
+ },
+ {
+  "off": [
+   "d1khndph"
+  ],
+  "on": [
+   "fiiwzly"
+  ],
+  "qstamp": 305.5,
+  "tstamp": 229125
+ },
+ {
+  "off": [
+   "fiiwzly"
+  ],
+  "on": [
+   "hwny35u"
+  ],
+  "qstamp": 305.75,
+  "tstamp": 229313
+ },
+ {
+  "off": [
+   "itejfjx",
+   "hwny35u"
+  ],
+  "on": [
+   "l16kts5q",
+   "kga6i51"
+  ],
+  "qstamp": 306,
+  "tstamp": 229500
+ },
+ {
+  "off": [
+   "l16kts5q",
+   "q1glcn27",
+   "kga6i51",
+   "q188f8nm"
+  ],
+  "on": [
+   "n27mayj",
+   "n9e8om3"
+  ],
+  "qstamp": 307.5,
+  "tstamp": 230625
+ },
+ {
+  "measureOn": "u1gcc7sl",
+  "off": [
+   "n27mayj",
+   "n9e8om3"
+  ],
+  "on": [
+   "gymb9dt",
+   "k1t4bbr0",
+   "t1nn0x6i",
+   "t1fs695f"
+  ],
+  "qstamp": 309,
+  "tstamp": 231750
+ },
+ {
+  "off": [
+   "t1nn0x6i"
+  ],
+  "on": [
+   "w1rh89s"
+  ],
+  "qstamp": 309.25,
+  "tstamp": 231938
+ },
+ {
+  "off": [
+   "w1rh89s"
+  ],
+  "on": [
+   "y1jin0n6"
+  ],
+  "qstamp": 309.5,
+  "tstamp": 232125
+ },
+ {
+  "off": [
+   "y1jin0n6"
+  ],
+  "on": [
+   "a1sq6m6"
+  ],
+  "qstamp": 309.75,
+  "tstamp": 232313
+ },
+ {
+  "off": [
+   "a1sq6m6"
+  ],
+  "on": [
+   "b1lwbko6"
+  ],
+  "qstamp": 310,
+  "tstamp": 232500
+ },
+ {
+  "off": [
+   "b1lwbko6"
+  ],
+  "on": [
+   "d6iwa2a"
+  ],
+  "qstamp": 310.25,
+  "tstamp": 232688
+ },
+ {
+  "off": [
+   "d6iwa2a"
+  ],
+  "on": [
+   "h15nzw64"
+  ],
+  "qstamp": 310.5,
+  "tstamp": 232875
+ },
+ {
+  "off": [
+   "h15nzw64"
+  ],
+  "on": [
+   "is5upbo"
+  ],
+  "qstamp": 311,
+  "tstamp": 233250
+ },
+ {
+  "off": [
+   "is5upbo"
+  ],
+  "on": [
+   "kdvnwqj"
+  ],
+  "qstamp": 311.5,
+  "tstamp": 233625
+ },
+ {
+  "off": [
+   "gymb9dt",
+   "k1t4bbr0",
+   "kdvnwqj",
+   "t1fs695f"
+  ],
+  "on": [
+   "nixm8zt",
+   "p202bxb",
+   "nmkytnv"
+  ],
+  "qstamp": 312,
+  "tstamp": 234000
+ },
+ {
+  "off": [
+   "nmkytnv"
+  ],
+  "on": [
+   "ockvvz5"
+  ],
+  "qstamp": 312.5,
+  "tstamp": 234375
+ },
+ {
+  "off": [
+   "ockvvz5"
+  ],
+  "on": [
+   "qu1qfk9"
+  ],
+  "qstamp": 313,
+  "tstamp": 234750
+ },
+ {
+  "measureOn": "xz7znf9",
+  "off": [
+   "nixm8zt",
+   "p202bxb",
+   "qu1qfk9"
+  ],
+  "on": [
+   "v14ucjx8"
+  ],
+  "qstamp": 313.5,
+  "tstamp": 235125
+ },
+ {
+  "on": [
+   "y1cq6n6z"
+  ],
+  "qstamp": 313.5390625,
+  "tstamp": 235154
+ },
+ {
+  "on": [
+   "ab4vca9"
+  ],
+  "qstamp": 313.578125,
+  "tstamp": 235184
+ },
+ {
+  "on": [
+   "ceib43h"
+  ],
+  "qstamp": 313.6171875,
+  "tstamp": 235213
+ },
+ {
+  "on": [
+   "j173l3dc"
+  ],
+  "qstamp": 313.65625,
+  "tstamp": 235242
+ },
+ {
+  "on": [
+   "nd1vpo4"
+  ],
+  "qstamp": 313.6953125,
+  "tstamp": 235271
+ },
+ {
+  "on": [
+   "pbntxq0"
+  ],
+  "qstamp": 313.734375,
+  "tstamp": 235301
+ },
+ {
+  "on": [
+   "q1di4g62"
+  ],
+  "qstamp": 313.7734375,
+  "tstamp": 235330
+ },
+ {
+  "off": [
+   "j173l3dc",
+   "nd1vpo4",
+   "pbntxq0",
+   "q1di4g62",
+   "v14ucjx8",
+   "y1cq6n6z",
+   "ab4vca9",
+   "ceib43h"
+  ],
+  "qstamp": 316.5,
+  "tstamp": 237375
+ },
+ {
+  "qstamp": 317.5,
+  "tstamp": 238125
+ },
+ {
+  "qstamp": 318,
+  "tstamp": 238500
+ }
+]

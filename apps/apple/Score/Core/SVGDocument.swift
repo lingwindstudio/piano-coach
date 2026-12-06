@@ -33,6 +33,9 @@ public struct FingerSpot: Sendable, Equatable {
 
 /// A Verovio SVG page reduced to a flat display list.
 public struct ScorePage: Sendable {
+    /// Identifies this engraving: every page read from Verovio gets a new one, so a view can skip redrawing a
+    /// page whose id and marks have not changed.
+    public private(set) var id = UUID()
     public var viewBox: Rect
     public var items: [DisplayItem]
     /// Bounding box of every engraved note, for scrolling to the cursor.

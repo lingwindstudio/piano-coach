@@ -24,13 +24,18 @@ RENDER_OPTIONS = {
     "breaks": "auto",
 }
 SVG_SCORES = {"twinkle", "fur-elise"}
+# Library scores whose Verovio view a platform test needs: Clair de lune has two ties ending on one note.
+LIBRARY_SCORES = ["debussy-clair-de-lune"]
 
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     out_dir = root / "verovio"
     out_dir.mkdir(exist_ok=True)
-    for score in sorted((root / "scores").glob("*.musicxml")):
+    library = [
+        root / "library" / "scores" / f"{name}.musicxml" for name in LIBRARY_SCORES
+    ]
+    for score in sorted((root / "scores").glob("*.musicxml")) + library:
         name = score.name.removesuffix(".musicxml")
         toolkit = verovio.toolkit()
         toolkit.setOptions(OPTIONS)
