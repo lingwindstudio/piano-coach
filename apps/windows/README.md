@@ -259,7 +259,11 @@ pressed note by note; the metronome only counts its clicks.
   a scratch folder and never the user's scores or history; `PIANOCOACH_THEME=Dark` forces the dark theme.
   `PIANOCOACH_DATA_DIR` (honoured in real mode too) moves the whole data folder — history, settings, logs and imported
   scores — away from `%LOCALAPPDATA%\PianoCoach`, so an acceptance run can use the real MIDI/synth output without
-  touching the user's data.
+  touching the user's data. Everything the app writes is under that folder: `DataIsolationTests` allows no other per-user
+  location in the code, and `tests/ui/DataDirIsolationE2E.ps1` (also in CI) starts the published app in real mode with
+  it, presses Home › Continue, closes it and checks that nothing under the real `%LOCALAPPDATA%\PianoCoach` or
+  `%APPDATA%\PianoCoach` changed. The log's startup line names the build, process id, data folder and exe, e.g.
+  `Piano Coach 1.0.0+b612.<commit> starting: pid 1234, data D:\scratch\data, exe C:\PianoCoach-Test\windows\PianoCoach.exe`.
   The demo is retried once, with a printed note, only when test mode reports it was stopped by a Stop demo click the
   script did not send (seen rarely locally, never in CI); it must then play to its end with the exact message count.
   Locally: `pwsh tests/ui/FakePianoE2E.ps1 -App <publish dir>\PianoCoach.exe -Shots <dir>`.
