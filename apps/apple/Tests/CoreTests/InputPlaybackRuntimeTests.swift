@@ -3,10 +3,6 @@ import InputCore
 import PlaybackCore
 import Testing
 
-/// Records what a `NoteOutput` would be asked to play.
-
-/// `MIDIManager` lets go of a piano (disconnect, piano gone, background, quit) only through
-/// `PianoOutputs.cleanUp`; `MIDIDeviceOutput` sends a demo run only through `PianoRun`.
 @Suite("Input connection (R2.3)")
 struct ConnectionGateTests {
     @Test func staleConnectionNotesAreDropped() throws {
@@ -33,6 +29,8 @@ struct ConnectionGateTests {
         #expect(!gate.accepts(tag: 0))
     }
 }
+
+/// Records what a `NoteOutput` would be asked to play.
 private struct FakeOutput {
     var sounding: Set<UInt8> = []
     var log: [NoteAction] = []
@@ -51,6 +49,7 @@ private struct FakeOutput {
         }
     }
 }
+
 @Suite("Demo cursor")
 struct DemoCursorTests {
     private func schedule() throws -> PlaybackSchedule {
@@ -139,6 +138,7 @@ struct DemoCursorTests {
         #expect(output.sounding == Set(first.map(\.pitch)))
     }
 }
+
 @Suite("Demo route")
 struct DemoRouteTests {
     private let fp10In = DemoEndpoint(id: 1, name: "FP-10", device: 100)
@@ -185,6 +185,7 @@ struct DemoRouteTests {
         #expect(DemoRoute(connected: fakeIn, destinations: [first, offlineSecond]) == .piano(11))
     }
 }
+
 @Suite("Output health")
 struct OutputHealthTests {
     let piano = DemoEndpoint(id: 2, name: "FP-10", device: 100)
@@ -215,6 +216,9 @@ struct OutputHealthTests {
         #expect(health.unreleased.isEmpty)
     }
 }
+
+/// `MIDIManager` lets go of a piano (disconnect, piano gone, background, quit) only through
+/// `PianoOutputs.cleanUp`; `MIDIDeviceOutput` sends a demo run only through `PianoRun`.
 @Suite("Piano cleanup (R7)")
 @MainActor
 struct PianoCleanupTests {

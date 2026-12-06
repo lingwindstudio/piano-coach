@@ -1,13 +1,4 @@
 /// A message to a piano's MIDI output.
-
-/// Everything sent to pianos goes through here: it keeps `health`, and it ends the demo runs on a
-/// piano before letting go of it (disconnect, the piano going away, background, quitting), so no note
-/// reaches it afterwards, whatever the demo's own timer does next.
-
-/// One demo run's notes to one piano. Once retired it sends nothing more.
-
-/// Where a demo plays, and why not on the piano (R7.1).
-
 public enum PianoMessage: Equatable, Sendable {
     case noteOn(UInt8, velocity: UInt8)
     case noteOff(UInt8)
@@ -18,12 +9,18 @@ public enum PianoMessage: Equatable, Sendable {
 
     var kind: OutputHealth.Kind {
         switch self {
-        case .noteOn, .sustain(true): .note
-        case .noteOff, .sustain(false): .noteOff
+        case .noteOn: .note
+        case .noteOff: .noteOff
+        case .sustain(true): .pedalDown
+        case .sustain(false): .pedalUp
         case .allNotesOff: .allNotesOff
         }
     }
 }
+
+/// Everything sent to pianos goes through here: it keeps `health`, and it ends the demo runs on a
+/// piano before letting go of it (disconnect, the piano going away, background, quitting), so no note
+/// reaches it afterwards, whatever the demo's own timer does next.
 @MainActor
 public final class PianoOutputs {
     /// Sends one message; returns why it failed, or `nil` when it was sent.
@@ -68,6 +65,8 @@ public final class PianoOutputs {
         if let error = transport(.allNotesOff, piano) {
             return .device(notice: .notUsable(piano: piano.name, cause: error))
         }
+        // A pedal an earlier demo could not lift is lifted before this one starts.
+        if health.pedalHeld(on: piano) { send(.sustain(false), to: piano) }
         return .piano(piano)
     }
 
@@ -88,8 +87,9 @@ public final class PianoOutputs {
         return run
     }
 
-    /// Lets go of `piano`: every run on it is retired (its held notes released, then CC123), then a
-    /// final CC123 is sent. Returns why that final release failed; the failure also stays in `health`.
+    /// Lets go of `piano`: every run on it is retired (its held notes released, then CC123), a pedal not
+    /// yet lifted is lifted, then a final CC123 is sent. Returns why that final release failed; the
+    /// failure also stays in `health`.
     @discardableResult
     public func cleanUp(_ piano: DemoEndpoint) -> String? {
         for entry in runs {
@@ -98,6 +98,8 @@ public final class PianoOutputs {
             }
         }
         runs.removeAll { $0.run == nil || $0.run?.isRetired == true }
+        // A lift that failed (now or in an earlier run) is tried again: CC123 does not lift the pedal.
+        if health.pedalHeld(on: piano) { send(.sustain(false), to: piano) }
         return send(.allNotesOff, to: piano)
     }
 
@@ -105,6 +107,8 @@ public final class PianoOutputs {
         weak var run: PianoRun?
     }
 }
+
+/// One demo run's notes to one piano. Once retired it sends nothing more.
 @MainActor
 public final class PianoRun {
     public let piano: DemoEndpoint
@@ -194,10 +198,13 @@ public final class PianoRun {
         return false
     }
 }
+
+/// Where a demo plays, and why not on the piano (R7.1).
 public enum DemoOutput: Equatable, Sendable {
     case piano(DemoEndpoint)
     case device(notice: DemoNotice?)
 }
+
 public enum DemoNotice: Equatable, Sendable {
     /// The piano's output could not be opened, or its check was refused or failed.
     case notUsable(piano: String, cause: String)

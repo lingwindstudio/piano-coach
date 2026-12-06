@@ -1,11 +1,11 @@
 import Foundation
 import InputCore
 import PlaybackCore
-/// Demo playback follows the score's pedal marks, dynamics and articulations (A33). Pedal is never graded.
 import Practice
 import ScoreCore
 import Testing
 
+/// Demo playback follows the score's pedal marks, dynamics and articulations (A33). Pedal is never graded.
 @Suite("Demo expression")
 struct PlaybackExpressionTests {
     /// One 4/4 measure played twice, the second time at half the tempo: a pp/f opening (per staff), an
@@ -112,6 +112,7 @@ struct PlaybackExpressionTests {
         #expect(!actions.contains { if case .pedal = $0 { true } else { false } })
     }
 }
+
 @Suite("Piano sustain (R7)")
 @MainActor
 struct PianoSustainTests {
@@ -144,5 +145,62 @@ struct PianoSustainTests {
         #expect(wire.sent == [.sustain(true), .sustain(false), .allNotesOff, .allNotesOff])
         #expect(MIDIEncoder.sustain(down: true) == 0x20B0_407F)
         #expect(MIDIEncoder.sustain(down: false) == 0x20B0_4000)
+    }
+
+    /// A failed lift keeps the piano listed as maybe sounding, with its cause, through a successful CC123
+    /// and the run's retirement, until a lift reaches the piano (the next clean-up or demo tries again).
+    @Test func aFailedPedalLiftOutlastsAllNotesOffUntilALiftReachesThePiano() {
+        let wire = Wire()
+        var liftFails = true
+        let outputs = PianoOutputs { message, _ in
+            wire.sent.append(message)
+            return message == .sustain(false) && liftFails ? "Could not send" : nil
+        }
+        let run = outputs.startRun(on: piano)
+        run.sustain(true)
+        run.noteOn(60, velocity: 80)
+        run.allNotesOff()
+        #expect(wire.sent == [.sustain(true), .noteOn(60, velocity: 80), .sustain(false), .allNotesOff])
+        #expect(outputs.health.unreleased == [piano], "CC123 reached the piano, but the pedal is still down")
+        #expect(outputs.health.pedalFailures == [.init(piano: piano, error: "Could not send")])
+        #expect(outputs.health.cleanupFailures.isEmpty)
+
+        // Clean-up retires the run (its lift fails again) and tries once more: the warning stays.
+        wire.sent = []
+        #expect(outputs.cleanUp(piano) == nil)
+        #expect(wire.sent == [.sustain(false), .allNotesOff, .sustain(false), .allNotesOff])
+        #expect(run.isRetired)
+        #expect(outputs.health.unreleased == [piano])
+        #expect(outputs.health.pedalFailures.map(\.piano) == [piano])
+
+        // The next demo's check lifts it once the piano takes it.
+        liftFails = false
+        wire.sent = []
+        #expect(outputs.demoOutput(for: piano) == .device(notice: .faulted(piano: piano.name, cause: "Could not send")))
+        outputs.reconnected()
+        #expect(outputs.demoOutput(for: piano) == .piano(piano))
+        #expect(wire.sent == [.allNotesOff, .sustain(false)])
+        #expect(outputs.health.unreleased.isEmpty)
+        #expect(outputs.health.pedalFailures.isEmpty)
+        #expect(!outputs.health.pedalHeld(on: piano))
+
+        // A later clean-up sends no CC64 once the pedal is up.
+        wire.sent = []
+        outputs.cleanUp(piano)
+        #expect(wire.sent == [.allNotesOff])
+    }
+
+    @Test func aFailedLiftWithoutAPressIsNotAWarning() {
+        var health = OutputHealth()
+        health.record(.pedalUp, to: piano, error: "Could not send")
+        #expect(health.unreleased.isEmpty)
+        #expect(health.pedalFailures.isEmpty)
+        health.record(.pedalDown, to: piano, error: nil)
+        health.record(.pedalUp, to: piano, error: "Could not send")
+        health.record(.allNotesOff, to: piano, error: nil)
+        #expect(health.unreleased == [piano])
+        health.record(.pedalUp, to: piano, error: nil)
+        #expect(health.unreleased.isEmpty)
+        #expect(health.pedalFailures.isEmpty)
     }
 }

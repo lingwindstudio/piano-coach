@@ -10,10 +10,20 @@ struct PianoWarnings: View {
 
     var body: some View {
         ForEach(health.unreleased, id: \.id) { unreleased in
-            warning(
-                String(
-                    localized: "Notes may still be sounding on \(unreleased.name): all notes off could not be sent."),
-                id: "releaseWarning")
+            if let pedal = health.pedalFailures.first(where: { $0.piano.id == unreleased.id }) {
+                warning(
+                    String(
+                        localized:
+                            "Notes may still be sounding on \(unreleased.name): the pedal could not be lifted: \(pedal.error)"
+                    ),
+                    id: "releaseWarning")
+            } else {
+                warning(
+                    String(
+                        localized:
+                            "Notes may still be sounding on \(unreleased.name): all notes off could not be sent."),
+                    id: "releaseWarning")
+            }
         }
         ForEach(cleanupOnly, id: \.piano.id) { failure in
             warning(

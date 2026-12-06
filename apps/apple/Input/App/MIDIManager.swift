@@ -2,15 +2,9 @@ import CoreMIDI
 import Foundation
 import InputCore
 import Observation
-/// A MIDI source or destination as the system reports it.
 import PlaybackCore
 
-/// CoreMIDI client (UMP / `MIDIEventList` APIs). Inputs are only opened when the player picks a
-/// device; nothing is connected automatically, including after a device returns.
-
-/// Milliseconds on a monotonic clock, for Practice timestamps.
-
-/// Arrival stamps for every played note (CoreMIDI and the on-screen keyboard), on the same clock.
+/// A MIDI source or destination as the system reports it.
 struct MIDIEndpointInfo: Identifiable, Hashable, Sendable {
     /// `kMIDIPropertyUniqueID`, stable across reconnects of the same device.
     let id: MIDIUniqueID
@@ -19,6 +13,9 @@ struct MIDIEndpointInfo: Identifiable, Hashable, Sendable {
     /// Unique ID of the device (entity) the endpoint belongs to; `nil` for virtual endpoints.
     var device: MIDIUniqueID? = nil
 }
+
+/// CoreMIDI client (UMP / `MIDIEventList` APIs). Inputs are only opened when the player picks a
+/// device; nothing is connected automatically, including after a device returns.
 @MainActor
 @Observable
 final class MIDIManager {
@@ -296,10 +293,15 @@ final class MIDIManager {
         return nil
     }
 }
+
 extension MIDIEndpointInfo {
     var demoEndpoint: DemoEndpoint { DemoEndpoint(id: id, name: name, device: device, isOffline: isOffline) }
 }
+
+/// Milliseconds on a monotonic clock, for Practice timestamps.
 func monotonicMilliseconds() -> Int64 {
     Int64(ProcessInfo.processInfo.systemUptime * 1000)
 }
+
+/// Arrival stamps for every played note (CoreMIDI and the on-screen keyboard), on the same clock.
 let inputTimeline = InputTimeline { monotonicMilliseconds() }
