@@ -129,6 +129,7 @@ public sealed partial class MainWindow : Window
         Root.PreviewKeyDown += OnQuickFixKey;
         Root.PreviewKeyDown += (_, e) => OnKey(e, down: true);
         Root.PreviewKeyUp += (_, e) => OnKey(e, down: false);
+        Root.GotFocus += (_, _) => UpdateIme();
         InitZoom();
         Activated += (_, a) =>
         {
@@ -401,11 +402,11 @@ public sealed partial class MainWindow : Window
     private void AddImported(ScoreEntry entry) =>
         ScoreBox.Items.Insert(Scores.TakeWhile(s => s.Imported || s.Piece.Level is null).Count(), entry);
 
-    /// <summary>%LOCALAPPDATA%\PianoCoach\Scores; in test mode (fake piano) PIANOCOACH_SCORES_DIR can point it at a scratch folder.</summary>
+    /// <summary><see cref="DataDir"/>\Scores; in test mode (fake piano) PIANOCOACH_SCORES_DIR can point it at a scratch folder.</summary>
     private static string ImportedScoresDir { get; } =
         MidiInputService.FakePianoEnabled && Environment.GetEnvironmentVariable("PIANOCOACH_SCORES_DIR") is { Length: > 0 } dir
             ? dir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PianoCoach", "Scores");
+            : Path.Combine(DataDir, "Scores");
 
     private async Task AddImportedScoresAsync()
     {
@@ -1738,6 +1739,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnKey(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e, bool down)
     {
+        UpdateIme();
         if (_input.ConnectedKeyboard is not { } keys || KeyboardLetter(e) is not { } key)
         {
             return;
@@ -1751,7 +1753,7 @@ public sealed partial class MainWindow : Window
 
         if (_quickFix is not null || _screen != Screen.Practice)
         {
-            _log.Debug($"Key {key} not played: {(_quickFix is not null ? "quick fix" : $"{_screen} page")}");
+            KeysNotPlayed(_quickFix is not null ? "quick fix open" : $"{_screen} page shown");
             return;
         }
 
@@ -1761,7 +1763,7 @@ public sealed partial class MainWindow : Window
         if (focused is TextBox or PasswordBox or RichEditBox || PickerPanel.Visibility == Visibility.Visible
             || Held(Windows.System.VirtualKey.Control) || Held(Windows.System.VirtualKey.Menu))
         {
-            _log.Debug($"Key {key} not played: {(focused is TextBox or PasswordBox or RichEditBox ? $"text box {(focused as FrameworkElement)?.Name} has the focus" : "picker open or Ctrl/Alt held")}");
+            KeysNotPlayed(focused is TextBox or PasswordBox or RichEditBox ? "a text box has the focus" : "picker open or Ctrl/Alt held");
             return;
         }
 
@@ -1771,7 +1773,20 @@ public sealed partial class MainWindow : Window
             keys.KeyUp(key);
         }
 
+        _keysNotPlayed = null;
         e.Handled = keys.KeyDown(key);
+    }
+
+    private string? _keysNotPlayed;
+
+    /// <summary>Logs why letter keys are not played, once per change of reason; never the keys themselves (they may be typed text).</summary>
+    private void KeysNotPlayed(string reason)
+    {
+        if (_keysNotPlayed != reason)
+        {
+            _keysNotPlayed = reason;
+            _log.Debug($"Computer keyboard letters not played: {reason}");
+        }
     }
 
     /// <summary>
@@ -1792,6 +1807,36 @@ public sealed partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint MapVirtualKeyW(uint code, uint mapType);
 
+    [System.Runtime.InteropServices.DllImport("imm32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool ImmAssociateContextEx(IntPtr window, IntPtr context, uint flags);
+
+    private const uint ImeChildren = 0x1, ImeDefault = 0x10;
+    private bool _imeOff;
+
+    /// <summary>
+    /// While the computer keyboard plays notes (connected, practice page, no quick fix, no text box focused) the
+    /// window's input method (e.g. Chinese Pinyin) is switched off, so letter keys reach the app as plain keys instead
+    /// of being composed; it is switched back on otherwise. Letters an input method still takes are read from their
+    /// scan code (<see cref="KeyboardLetter"/>).
+    /// </summary>
+    private void UpdateIme()
+    {
+        var off = _input.ConnectedKeyboard is not null && _screen == Screen.Practice && _quickFix is null
+            && Root.XamlRoot is { } root
+            && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is not (TextBox or PasswordBox or RichEditBox);
+        if (off == _imeOff)
+        {
+            return;
+        }
+
+        if (ImmAssociateContextEx(WinRT.Interop.WindowNative.GetWindowHandle(this), IntPtr.Zero, off ? ImeChildren : ImeChildren | ImeDefault))
+        {
+            _imeOff = off;
+            _log.Debug(off ? "Input method off for computer-keyboard notes" : "Input method back on");
+        }
+    }
+
     /// <summary>VK_PROCESSKEY: a key an input method took (not in the WinRT VirtualKey enum).</summary>
     private const Windows.System.VirtualKey ProcessKey = (Windows.System.VirtualKey)229;
 
@@ -1803,6 +1848,7 @@ public sealed partial class MainWindow : Window
         var map = keys is null ? "" : $"Keys: {keys.Describe()}";
         KeyMapText.Text = map;
         KeyMapText.Visibility = keys is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateIme();
     }
 
     private void OnDeviceLost(MidiDeviceEntry device)

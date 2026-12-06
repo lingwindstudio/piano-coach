@@ -804,6 +804,8 @@ try {
     Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
     $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
     Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
+    Check ($inputLog -match 'DEBUG \[\d+\] Input method off for computer-keyboard notes') 'the input method is switched off while the computer keyboard plays notes on the practice page'
+    Check ($inputLog -notmatch 'DEBUG \[\d+\] Key [A-Z] ') 'letter keys that are not played (typed text) are never written to the log'
     Set-Text 'LibrarySearch' ''
     Select-Item 'HandsBox' 'Both'
     Select-Item 'ScoreBox' $scale

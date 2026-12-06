@@ -89,4 +89,51 @@ public class NoteEchoTests
         Assert.Equal(5, output.Log.Count);
         Assert.Equal(2, attempts);
     }
+
+    private sealed class GatedOutput : IDemoOutput
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Log { get; } = new();
+
+        public TaskCompletionSource FirstOn { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ManualResetEventSlim Continue { get; } = new(false);
+
+        public void NoteOn(int pitch)
+        {
+            Log.Enqueue($"on{pitch}");
+            if (FirstOn.TrySetResult())
+            {
+                Continue.Wait(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        public void NoteOff(int pitch) => Log.Enqueue($"off{pitch}");
+
+        public void AllNotesOff() => Log.Enqueue("allOff");
+    }
+
+    [Fact]
+    public async Task AReleaseAllDuringTheReadyFlushIsNeverOvertakenByItsNoteOns()
+    {
+        var output = new GatedOutput();
+        var open = new TaskCompletionSource<IDemoOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var echo = new NoteEcho(() => open.Task);
+        echo.NoteOn(60);
+        echo.NoteOn(62);
+        var warmUp = echo.WarmUp();
+        open.SetResult(output);
+        await output.FirstOn.Task.WaitAsync(TimeSpan.FromSeconds(10)); // the flush is sounding the held notes
+
+        var release = Task.Run(echo.ReleaseAll);
+        await Task.Delay(100);
+        Assert.False(release.IsCompleted); // waits for the flush instead of interleaving with it
+        output.Continue.Set();
+        await Task.WhenAll(release, warmUp).WaitAsync(TimeSpan.FromSeconds(10));
+        echo.NoteOff(62);
+
+        var log = output.Log.ToArray();
+        Assert.Equal(["on60", "on62"], log[..2].Order());
+        Assert.Equal(["off60", "off62"], log[2..4].Order());
+        Assert.Equal(["allOff"], log[4..]);
+    }
 }
