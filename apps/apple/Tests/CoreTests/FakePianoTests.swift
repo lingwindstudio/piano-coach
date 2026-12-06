@@ -141,6 +141,7 @@ struct FakePianoScriptTests {
         }
     }
 }
+
 @Suite("Fake script runner")
 struct FakeScriptRunnerTests {
     final class Log: @unchecked Sendable {

@@ -224,7 +224,8 @@ The app never connects by itself; you choose the device.
   (MIDI out to the same device, no sound from the phone, iPad or Mac); with no piano connected it
   plays on this device. If the piano disconnects mid-demo, or one is connected, the demo pauses;
   *Play* continues where it now plays. Pause, stop, the end of the piece, leaving the score and going
-  to the background release the demo's notes and send the piano all notes off (CC123). Before each
+  to the background release the demo's notes, then send the piano Sustain Off (CC64 0) and all notes
+  off (CC123), even for a score without pedal marks. Before each
   demo the piano's output is checked (an all notes off); if it is refused or can't be opened, the demo
   plays on this device and says why. If sending fails mid-demo, that demo stops with a notice and later
   demos play on this device until the piano is reconnected (D8, R7). Lost piano mid-demo: paused.

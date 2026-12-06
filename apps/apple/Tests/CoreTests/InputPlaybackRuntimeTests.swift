@@ -3,10 +3,6 @@ import InputCore
 import PlaybackCore
 import Testing
 
-/// Records what a `NoteOutput` would be asked to play.
-
-/// `MIDIManager` lets go of a piano (disconnect, piano gone, background, quit) only through
-/// `PianoOutputs.cleanUp`; `MIDIDeviceOutput` sends a demo run only through `PianoRun`.
 @Suite("Input connection (R2.3)")
 struct ConnectionGateTests {
     @Test func staleConnectionNotesAreDropped() throws {
@@ -33,6 +29,8 @@ struct ConnectionGateTests {
         #expect(!gate.accepts(tag: 0))
     }
 }
+
+/// Records what a `NoteOutput` would be asked to play.
 private struct FakeOutput {
     var sounding: Set<UInt8> = []
     var log: [NoteAction] = []
@@ -51,6 +49,7 @@ private struct FakeOutput {
         }
     }
 }
+
 @Suite("Demo cursor")
 struct DemoCursorTests {
     private func schedule() throws -> PlaybackSchedule {
@@ -139,6 +138,7 @@ struct DemoCursorTests {
         #expect(output.sounding == Set(first.map(\.pitch)))
     }
 }
+
 @Suite("Demo route")
 struct DemoRouteTests {
     private let fp10In = DemoEndpoint(id: 1, name: "FP-10", device: 100)
@@ -185,6 +185,7 @@ struct DemoRouteTests {
         #expect(DemoRoute(connected: fakeIn, destinations: [first, offlineSecond]) == .piano(11))
     }
 }
+
 @Suite("Output health")
 struct OutputHealthTests {
     let piano = DemoEndpoint(id: 2, name: "FP-10", device: 100)
@@ -215,6 +216,9 @@ struct OutputHealthTests {
         #expect(health.unreleased.isEmpty)
     }
 }
+
+/// `MIDIManager` lets go of a piano (disconnect, piano gone, background, quit) only through
+/// `PianoOutputs.cleanUp`; `MIDIDeviceOutput` sends a demo run only through `PianoRun`.
 @Suite("Piano cleanup (R7)")
 @MainActor
 struct PianoCleanupTests {
@@ -308,7 +312,7 @@ struct PianoCleanupTests {
         #expect(
             wire.sent == [
                 .noteOn(48, velocity: 80), .noteOn(60, velocity: 80), .noteOff(48),
-                .noteOff(60), .allNotesOff, .allNotesOff,
+                .noteOff(60), .sustain(false), .allNotesOff, .sustain(false), .allNotesOff,
             ])
         #expect(run.isRetired)
         #expect(error == "Could not send")
@@ -351,7 +355,8 @@ struct PianoCleanupTests {
 
         #expect(
             wire.sent == [
-                .noteOn(60, velocity: 80), .noteOff(60), .noteOff(60), .allNotesOff, .allNotesOff,
+                .noteOn(60, velocity: 80), .noteOff(60), .noteOff(60), .sustain(false), .allNotesOff,
+                .sustain(false), .allNotesOff,
             ])
         #expect(run.failure == "Could not send")
     }
@@ -366,14 +371,15 @@ struct PianoCleanupTests {
         run.allNotesOff()
         #expect(
             wire.sent == [
-                .noteOn(60, velocity: 80), .noteOn(64, velocity: 80), .allNotesOff, .noteOff(60), .noteOff(64),
+                .noteOn(60, velocity: 80), .noteOn(64, velocity: 80), .sustain(false), .allNotesOff, .noteOff(60),
+                .noteOff(64),
             ])
 
         // 60 was released; 64 is still unconfirmed, so letting go tries it again before CC123.
         wire.sent = []
         wire.failing = { _ in false }
         outputs.cleanUp(piano)
-        #expect(wire.sent == [.noteOff(64), .allNotesOff, .allNotesOff])
+        #expect(wire.sent == [.noteOff(64), .sustain(false), .allNotesOff, .sustain(false), .allNotesOff])
         #expect(run.isRetired)
     }
 
@@ -384,6 +390,6 @@ struct PianoCleanupTests {
         outputs.cleanUp(DemoEndpoint(id: 9, name: "Other", device: nil))
         run.noteOn(60, velocity: 80)
         #expect(!run.isRetired)
-        #expect(wire.sent == [.allNotesOff, .noteOn(60, velocity: 80)])
+        #expect(wire.sent == [.sustain(false), .allNotesOff, .noteOn(60, velocity: 80)])
     }
 }

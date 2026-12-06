@@ -65,15 +65,15 @@ final class FakePianoUITests: XCTestCase {
         snapshot("3-practice-clean-pass")
 
         // The whole demo reaches the fake piano: the output check (CC123), exactly the right-hand notes,
-        // each released, then CC123.
+        // each released, then Sustain Off (CC64 0) and CC123 (R7.2).
         setDemo(true)
         playFromMenu("Clear demo-out log")
         tap(app.buttons["Play"])
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 40), "the demo did not finish")
-        let fullDemo = waitForLog(timeout: 5) { $0 == "cc123 " + Self.scaleDemoLog + " cc123" }
+        let fullDemo = waitForLog(timeout: 5) { $0 == "cc123 " + Self.scaleDemoLog + " cc64 cc123" }
         snapshot("4-demo-through-fake-piano")
-        XCTAssertEqual(fullDemo, "cc123 " + Self.scaleDemoLog + " cc123")
+        XCTAssertEqual(fullDemo, "cc123 " + Self.scaleDemoLog + " cc64 cc123")
 
         // Playing the fake piano during the demo does not count as practice.
         playFromMenu("Play this piece")
@@ -197,7 +197,7 @@ final class FakePianoUITests: XCTestCase {
         _ = waitForLog(timeout: 10) { $0.contains("+60") }
         tap(app.buttons["Pause"])
         let paused = waitForLog(timeout: 5, Self.isBalanced)
-        XCTAssertTrue(Self.isBalanced(paused), "Pause did not release everything with CC123: \(paused)")
+        XCTAssertTrue(Self.isBalanced(paused), "Pause did not release everything with CC64 0 and CC123: \(paused)")
         XCTAssertTrue(paused.hasPrefix("cc123 +48 +60 "), "the demo did not start on the piano: \(paused)")
         snapshot("11-demo-on-piano-paused")
 
@@ -208,7 +208,7 @@ final class FakePianoUITests: XCTestCase {
         openInDemo("Twinkle")
         XCTAssertTrue(routeLabel("Plays on Fake Piano").waitForExistence(timeout: 5))
 
-        // Disconnect the piano mid-demo: the demo pauses, its notes are released with CC123, and
+        // Disconnect the piano mid-demo: the demo pauses, its notes are released with CC64 0 and CC123, and
         // nothing more reaches the piano.
         playFromMenu("Clear demo-out log")
         tap(app.buttons["Play"])
@@ -223,7 +223,7 @@ final class FakePianoUITests: XCTestCase {
         XCTAssertTrue(Self.isBalanced(released), "notes left sounding on the piano: \(released)")
         // Disconnecting retires the run at once: no note-on reaches the piano after its release (the
         // first CC123 is the output check before the demo).
-        let afterRelease = released.split(separator: " ").dropFirst().drop { $0 != "cc123" }
+        let afterRelease = released.split(separator: " ").dropFirst().drop { !$0.hasPrefix("cc") }
         XCTAssertFalse(afterRelease.contains { $0.hasPrefix("+") }, "a note-on followed the release: \(released)")
         snapshot("12-demo-paused-on-disconnect")
 
@@ -270,13 +270,15 @@ final class FakePianoUITests: XCTestCase {
         tap(app.buttons["Done"])
         XCTAssertTrue(warning.exists, "the release warning disappeared without an all notes off")
 
-        // Disconnecting with no demo playing still sends all notes off (R7), which clears the warning.
+        // Disconnecting with no demo playing still sends Sustain Off and all notes off (R7.2), which clears
+        // the warning.
         playFromMenu("Clear demo-out log")
         tap(app.buttons["practicePiano"])
         tap(app.buttons["source.Fake Piano"])
         XCTAssertTrue(routeLabel("Plays on this device").waitForExistence(timeout: 5))
         tap(app.buttons["Done"])
-        XCTAssertEqual(waitForLog(timeout: 5) { $0 == "cc123" }, "cc123", "idle disconnect sent no CC123")
+        XCTAssertEqual(
+            waitForLog(timeout: 5) { $0 == "cc64 cc123" }, "cc64 cc123", "idle disconnect sent no CC64 0, CC123")
         XCTAssertFalse(warning.exists, "the warning stayed after all notes off reached the piano")
         snapshot("14-idle-disconnect-released")
 
@@ -289,7 +291,8 @@ final class FakePianoUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(2)
         app.activate()
-        XCTAssertEqual(waitForLog(timeout: 5) { $0 == "cc123" }, "cc123", "idle background sent no CC123")
+        XCTAssertEqual(
+            waitForLog(timeout: 5) { $0 == "cc64 cc123" }, "cc64 cc123", "idle background sent no CC64 0, CC123")
 
         // Unplugging with no demo: all notes off cannot reach it. Nothing was playing, so no notes are
         // said to be sounding, but the failed release is shown in Practice too, until one reaches it.
@@ -446,7 +449,8 @@ final class FakePianoUITests: XCTestCase {
     static let scaleDemoLog = [60, 62, 64, 65, 67, 69, 71, 72, 72, 71, 69, 67, 65, 64, 62, 60]
         .map { "+\($0) -\($0)" }.joined(separator: " ")
 
-    /// Every note-on received has its note-off, followed by all notes off (CC123) at the end.
+    /// Every note-on received has its note-off, followed by Sustain Off (CC64 0) then all notes off (CC123)
+    /// at the end.
     static func isBalanced(_ log: String) -> Bool {
         let entries = log.split(separator: " ")
         var sounding: [Substring: Int] = [:]
@@ -454,8 +458,8 @@ final class FakePianoUITests: XCTestCase {
             sounding[entry.dropFirst(), default: 0] += entry.hasPrefix("+") ? 1 : -1
         }
         // The app may send all notes off more than once (the demo and leaving the piano both do).
-        let beforeRelease = entries.reversed().drop { $0 == "cc123" }
-        return entries.count > 1 && sounding.values.allSatisfy { $0 == 0 } && entries.last == "cc123"
+        let beforeRelease = entries.reversed().drop { $0.hasPrefix("cc") }
+        return entries.count > 1 && sounding.values.allSatisfy { $0 == 0 } && entries.suffix(2) == ["cc64", "cc123"]
             && beforeRelease.first?.hasPrefix("-") == true
     }
 
