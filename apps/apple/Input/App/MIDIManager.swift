@@ -184,8 +184,8 @@ final class MIDIManager {
         outputs?.startRun(on: destination.demoEndpoint)
     }
 
-    /// Lets go of a piano: its demo runs stop sending and release their notes, then all notes off
-    /// (CC123). A failure stays in `health` until a later all notes off reaches that piano.
+    /// Lets go of a piano: its demo runs stop sending and release their notes, then Sustain Off (CC64 0)
+    /// and all notes off (CC123). A failure stays in `health` until a later one reaches that piano.
     func cleanUp(_ destination: MIDIEndpointInfo) {
         outputs?.cleanUp(destination.demoEndpoint)
     }

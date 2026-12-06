@@ -122,7 +122,7 @@ struct PianoSustainTests {
         var sent: [PianoMessage] = []
     }
 
-    @Test func releasingLiftsAHeldPedalBeforeAllNotesOff() {
+    @Test func everyReleaseLiftsThePedalBeforeAllNotesOff() {
         let wire = Wire()
         let outputs = PianoOutputs { message, _ in
             wire.sent.append(message)
@@ -130,7 +130,7 @@ struct PianoSustainTests {
         }
         let run = outputs.startRun(on: piano)
         run.allNotesOff()
-        #expect(wire.sent == [.allNotesOff], "no CC64 without a pedal")
+        #expect(wire.sent == [.sustain(false), .allNotesOff], "CC64 0 even without a pedal (R7.2)")
 
         wire.sent = []
         run.sustain(true)
@@ -142,7 +142,7 @@ struct PianoSustainTests {
         wire.sent = []
         run.sustain(true)
         outputs.cleanUp(piano)
-        #expect(wire.sent == [.sustain(true), .sustain(false), .allNotesOff, .allNotesOff])
+        #expect(wire.sent == [.sustain(true), .sustain(false), .allNotesOff, .sustain(false), .allNotesOff])
         #expect(MIDIEncoder.sustain(down: true) == 0x20B0_407F)
         #expect(MIDIEncoder.sustain(down: false) == 0x20B0_4000)
     }
@@ -184,10 +184,11 @@ struct PianoSustainTests {
         #expect(outputs.health.pedalFailures.isEmpty)
         #expect(!outputs.health.pedalHeld(on: piano))
 
-        // A later clean-up sends no CC64 once the pedal is up.
+        // A later clean-up still sends Sustain Off then CC123 (R7.2), and nothing is reported.
         wire.sent = []
         outputs.cleanUp(piano)
-        #expect(wire.sent == [.allNotesOff])
+        #expect(wire.sent == [.sustain(false), .allNotesOff])
+        #expect(outputs.health == OutputHealth())
     }
 
     @Test func aFailedLiftWithoutAPressIsNotAWarning() {
