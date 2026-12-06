@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -588,21 +589,17 @@ class ScoreEngine(
                 try {
                     PreparedScore.of(raw, fingering.marks, fingering.display)
                 } catch (e: ScoreRejectedException) {
-                    throw IllegalStateException("This score cannot be practised: ${e.message}", e)
+                    throw practiseError(e)
                 }
             drawnCache = Triple(raw, fingering, prepared.drawn)
             val xml = prepared.drawn
             // The performance is read while Verovio engraves (AN35); a rejected score still fails the load.
-            val reading = async(Dispatchers.Default) { prepared.performance }
-            val tk = loadInto(info, xml, prepared.engraved)
-            val timemap = ExpectedEventBuilder.parseTimemap(tk.renderToTimemap(TIMEMAP_OPTIONS))
-            val meiXml = tk.getMei()
-            val performance =
-                try {
-                    reading.await()
-                } catch (e: ScoreRejectedException) {
-                    throw IllegalStateException("This score cannot be practised: ${e.message}", e)
+            val (engraved, performance) =
+                readWhile({ prepared.performance }) {
+                    val tk = loadInto(info, xml, prepared.engraved)
+                    Triple(tk, ExpectedEventBuilder.parseTimemap(tk.renderToTimemap(TIMEMAP_OPTIONS)), tk.getMei())
                 }
+            val (tk, timemap, meiXml) = engraved
             val mei = ExpectedEventBuilder.parseMei(meiXml, performance?.pianoPartId)
             // Read from the MEI in one pass (AN35); Verovio's own lookup searches the whole score per note.
             val pitches =
@@ -741,3 +738,27 @@ class ScoreEngine(
                 ?.trim()
     }
 }
+
+/** Why a score R8 rejects cannot be loaded. */
+internal fun practiseError(e: ScoreRejectedException) = IllegalStateException("This score cannot be practised: ${e.message}", e)
+
+/**
+ * Runs [work] while [read] runs on another thread (AN35). A [ScoreRejectedException] from [read] stays in
+ * that child, so it neither cancels [work] nor escapes unwrapped; it fails as [practiseError] after [work].
+ */
+internal suspend fun <W, P> readWhile(
+    read: () -> P,
+    work: suspend () -> W,
+): Pair<W, P> =
+    coroutineScope {
+        val reading =
+            async(Dispatchers.Default) {
+                try {
+                    Result.success(read())
+                } catch (e: ScoreRejectedException) {
+                    Result.failure(e)
+                }
+            }
+        val done = work()
+        done to reading.await().getOrElse { throw practiseError(it as ScoreRejectedException) }
+    }
