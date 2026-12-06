@@ -46,6 +46,9 @@ object ExpectedEventBuilder {
         val measureOrder: List<String> = emptyList(),
         val together: Map<String, List<String>> = emptyMap(),
         val pitches: Map<String, Int> = emptyMap(),
+        val marks: List<MeiMark> = emptyList(),
+        val meterUnits: Map<String, Int> = emptyMap(),
+        val articulations: Map<String, Set<String>> = emptyMap(),
     ) {
         /**
          * The pitch of the timemap note [id]. Repeat expansion copies a note as `<id>-rend<N>`, once per
@@ -62,6 +65,25 @@ object ExpectedEventBuilder {
     }
 
     private val EXPANDED_COPY = Regex("-rend\\d+$")
+
+    /** What a performance mark asks of playback (AN36). */
+    enum class MarkKind { PEDAL_DOWN, PEDAL_UP, PEDAL_CHANGE, DYNAMIC, CRESCENDO, DIMINUENDO }
+
+    /**
+     * A pedal, dynamic or hairpin of the piano, written in [measureId] at MEI `tstamp` (in beats of the
+     * measure's meter, from 1) or on note [startId]; a hairpin ends at [tstamp2] (`Xm+B`) or [endId].
+     * A dynamic keeps its [text] and the score's own playback [velocity] (`dynam@val`) if it has one.
+     */
+    data class MeiMark(
+        val kind: MarkKind,
+        val measureId: String,
+        val tstamp: Double? = null,
+        val startId: String? = null,
+        val tstamp2: String? = null,
+        val endId: String? = null,
+        val text: String = "",
+        val velocity: Int? = null,
+    )
 
     fun build(
         timemapJson: String,
@@ -188,6 +210,34 @@ object ExpectedEventBuilder {
         var measureIndex = 0
         val groups = HashMap<String, List<String>>()
         val arpeggios = ArrayList<List<String>>()
+        val marks = ArrayList<MeiMark>()
+        val meterUnits = HashMap<String, Int>()
+        val articulations = HashMap<String, MutableSet<String>>()
+        var unit = 4
+
+        fun Element.ref(name: String) = getAttribute(name).removePrefix("#").takeIf { it.isNotEmpty() }
+
+        fun Element.onPiano() = getAttribute("staff").split(' ').firstNotNullOfOrNull { it.toIntOrNull() }?.let { hand(it) != 0 } ?: true
+
+        fun mark(
+            e: Element,
+            kind: MarkKind,
+            measureId: String,
+            text: String = "",
+            velocity: Int? = null,
+        ) {
+            if (e.onPiano()) {
+                marks +=
+                    MeiMark(kind, measureId, e.getAttribute("tstamp").toDoubleOrNull(), e.ref("startid"), e.ref("tstamp2"), e.ref("endid"), text, velocity)
+            }
+        }
+
+        fun articulate(
+            ids: List<String>,
+            value: String,
+        ) = value.split(' ').filter { it.isNotEmpty() }.forEach { a -> ids.forEach { articulations.getOrPut(it) { LinkedHashSet() } += a } }
+
+        fun notesIn(e: Element) = e.getElementsByTagNameNS("*", "note").let { l -> (0 until l.length).mapNotNull { (l.item(it) as Element).xmlId() } }
 
         fun walk(
             node: Node,
@@ -208,6 +258,38 @@ object ExpectedEventBuilder {
                         mN = node.getAttribute("n").toIntOrNull() ?: measureIndex
                         measures[mId] = mN
                         order += mId
+                        meterUnits[mId] = unit
+                    }
+                    "scoreDef", "staffDef" -> node.getAttribute("meter.unit").toIntOrNull()?.let { unit = it }
+                    "meterSig" -> node.getAttribute("unit").toIntOrNull()?.let { unit = it }
+                    "pedal" ->
+                        when (node.getAttribute("dir")) {
+                            "down" -> mark(node, MarkKind.PEDAL_DOWN, mId)
+                            "up" -> mark(node, MarkKind.PEDAL_UP, mId)
+                            "bounce" -> mark(node, MarkKind.PEDAL_CHANGE, mId)
+                        }
+                    "dynam" ->
+                        mark(
+                            node,
+                            MarkKind.DYNAMIC,
+                            mId,
+                            node.textContent.trim(),
+                            node.getAttribute("val").toDoubleOrNull()?.let { Math.round(it).toInt() },
+                        )
+                    "hairpin" ->
+                        when (node.getAttribute("form")) {
+                            "cres" -> mark(node, MarkKind.CRESCENDO, mId)
+                            "dim" -> mark(node, MarkKind.DIMINUENDO, mId)
+                        }
+                    "artic" -> {
+                        val parent = node.parentNode as? Element
+                        val ids =
+                            when (parent?.let { it.localName ?: it.tagName }) {
+                                "note" -> listOfNotNull(parent.xmlId())
+                                "chord" -> notesIn(parent)
+                                else -> emptyList()
+                            }
+                        articulate(ids, node.getAttribute("artic"))
                     }
                     "staff" -> s = node.getAttribute("n").toIntOrNull()?.let(::hand) ?: 0
                     "tie" ->
@@ -219,10 +301,8 @@ object ExpectedEventBuilder {
                     "chord" -> {
                         node.getAttribute("staff").toIntOrNull()?.let { s = hand(it) }
                         if (node.hasAttribute("grace")) g = true
-                        node.xmlId()?.let { id ->
-                            val l = node.getElementsByTagNameNS("*", "note")
-                            groups[id] = (0 until l.length).mapNotNull { (l.item(it) as Element).xmlId() }
-                        }
+                        node.xmlId()?.let { id -> groups[id] = notesIn(node) }
+                        articulate(notesIn(node), node.getAttribute("artic"))
                     }
                     "arpeg" ->
                         arpeggios +=
@@ -237,6 +317,7 @@ object ExpectedEventBuilder {
                             val drawnOn = node.getAttribute("staff").toIntOrNull()?.let(::hand) ?: s
                             notes[id] = MeiNote(drawnOn, mId, mN, tieAttr == "t" || tieAttr == "m", g || node.hasAttribute("grace"))
                             pitches[id] = meiPitch(node)
+                            articulate(listOf(id), node.getAttribute("artic"))
                         }
                 }
             }
@@ -254,7 +335,7 @@ object ExpectedEventBuilder {
             val members = plist.flatMap { groups[it] ?: listOf(it) }.distinct()
             members.forEach { together[it] = members }
         }
-        return MeiIndex(notes, measures, order, together, pitches)
+        return MeiIndex(notes, measures, order, together, pitches, marks, meterUnits, articulations)
     }
 
     /**

@@ -26,9 +26,16 @@ object NativeSynth : Synth {
         if (loaded) nativeNote(pitch, 0)
     }
 
+    override fun sustain(down: Boolean) {
+        if (loaded) nativeNote(if (down) 1 else 0, PEDAL)
+    }
+
     override fun allNotesOff() {
         if (loaded) nativeNote(0, -1)
     }
+
+    /** The velocity that marks a pedal command; its pitch is 1 for down, 0 for up. */
+    private const val PEDAL = -2
 
     @JvmStatic private external fun nativeStart(): Boolean
 

@@ -42,6 +42,51 @@ class MidiNoteOutTest {
     }
 
     @Test
+    fun theScorePedalIsCc64AndIsReleasedBeforeCc123() {
+        val bytes =
+            sent(false) {
+                sustain(true)
+                noteOn(60, 70)
+                noteOff(60)
+                sustain(false)
+                sustain(true)
+                noteOn(62, 70)
+                allNotesOff()
+                // Released already: only CC123 again.
+                allNotesOff()
+            }
+        assertEquals(
+            listOf(
+                listOf(0xB0, 64, 127),
+                listOf(0x90, 60, 70),
+                listOf(0x80, 60, 0),
+                listOf(0xB0, 64, 0),
+                listOf(0xB0, 64, 127),
+                listOf(0x90, 62, 70),
+                listOf(0x80, 62, 0),
+                listOf(0xB0, 64, 0),
+                listOf(0xB0, 123, 0),
+                listOf(0xB0, 123, 0),
+            ),
+            bytes,
+        )
+    }
+
+    @Test
+    fun aPedalWhoseReleaseFailedIsStuckUntilItIsReleased() {
+        var broken = true
+        val out = MidiNoteOut { b -> if (broken && b[1].toInt() == 64 && b[2].toInt() == 0) throw java.io.IOException("port closed") }
+        out.sustain(true)
+        out.allNotesOff()
+        assertEquals(false, out.released)
+        assertTrue(out.stuck)
+        broken = false
+        out.allNotesOff()
+        assertEquals(true, out.released)
+        assertFalse(out.stuck)
+    }
+
+    @Test
     fun umpConnectionsGetMidi1ChannelVoicePackets() {
         assertEquals(
             listOf(listOf(0x20, 0x90, 60, 80), listOf(0x20, 0x80, 60, 0), listOf(0x20, 0xB0, 123, 0)),

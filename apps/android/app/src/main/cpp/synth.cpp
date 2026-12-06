@@ -15,15 +15,17 @@ namespace {
 constexpr int kVoices = 24;
 constexpr int kRing = 256;
 constexpr float kTwoPi = 6.28318530718f;
+constexpr int kPedal = -2;
 
 struct Command {
     int pitch;
     int velocity;
-}; // velocity 0 = note off, -1 = all off
+}; // velocity 0 = note off, -1 = all off, -2 = sustain pedal (pitch 1 down, 0 up)
 
 struct Voice {
     int pitch = -1;
     bool held = false;
+    bool sustained = false; // released while the pedal is down: still sounding
     float phase = 0, step = 0, amp = 0, gain = 0, decay = 0, release = 0;
     uint64_t age = 0;
 };
@@ -89,14 +91,27 @@ class Synth : public oboe::AudioStreamDataCallback {
     }
 
     void apply(const Command &c) {
+        if (c.velocity == kPedal) {
+            pedal_ = c.pitch != 0;
+            if (!pedal_)
+                for (auto &v : voices_)
+                    if (v.sustained) v.held = v.sustained = false;
+            return;
+        }
         if (c.velocity < 0) {
+            pedal_ = false;
             for (auto &v : voices_)
-                v.held = false;
+                v.held = v.sustained = false;
             return;
         }
         if (c.velocity == 0) {
             for (auto &v : voices_)
-                if (v.pitch == c.pitch) v.held = false;
+                if (v.pitch == c.pitch && v.held) {
+                    if (pedal_)
+                        v.sustained = true;
+                    else
+                        v.held = false;
+                }
             return;
         }
         Voice *slot = nullptr;
@@ -114,6 +129,7 @@ class Synth : public oboe::AudioStreamDataCallback {
         float sustainSeconds = std::max(0.6f, 4.0f - (c.pitch - 21) * 0.04f);
         slot->pitch = c.pitch;
         slot->held = true;
+        slot->sustained = false;
         slot->phase = 0;
         slot->step = kTwoPi * freq / rate_;
         slot->amp = 1.0f;
@@ -130,6 +146,7 @@ class Synth : public oboe::AudioStreamDataCallback {
     std::atomic<uint32_t> head_{0}, tail_{0};
     std::mutex producer_;
     uint64_t clock_ = 0;
+    bool pedal_ = false;
 };
 
 Synth *gSynth = nullptr;

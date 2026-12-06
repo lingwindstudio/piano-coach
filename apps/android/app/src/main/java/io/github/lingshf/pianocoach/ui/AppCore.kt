@@ -331,6 +331,8 @@ class AppCore(
 
                 override fun noteOff(pitch: Int) = synchronized(demoLock) { if (demoLiveRun == run) demoOut.noteOff(pitch) }
 
+                override fun sustain(down: Boolean) = synchronized(demoLock) { if (demoLiveRun == run) demoOut.sustain(down) }
+
                 override fun allNotesOff() = synchronized(demoLock) { if (demoLiveRun == run) demoOut.allNotesOff() }
             },
         )
