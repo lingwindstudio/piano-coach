@@ -18,7 +18,7 @@ class MidiNoteOutTest {
     }
 
     @Test
-    fun allNotesOffReleasesWhatIsStillSoundingThenSendsCc123() {
+    fun allNotesOffReleasesWhatIsStillSoundingThenSendsSustainOffThenCc123() {
         val bytes =
             sent(false) {
                 noteOn(60, 80)
@@ -35,6 +35,7 @@ class MidiNoteOutTest {
                 listOf(0x90, 67, 90),
                 listOf(0x80, 64, 0),
                 listOf(0x80, 67, 0),
+                listOf(0xB0, 64, 0),
                 listOf(0xB0, 123, 0),
             ),
             bytes,
@@ -52,7 +53,7 @@ class MidiNoteOutTest {
                 sustain(true)
                 noteOn(62, 70)
                 allNotesOff()
-                // Released already: only CC123 again.
+                // Released already: Sustain Off and CC123 again (R7.2).
                 allNotesOff()
             }
         assertEquals(
@@ -66,6 +67,7 @@ class MidiNoteOutTest {
                 listOf(0x80, 62, 0),
                 listOf(0xB0, 64, 0),
                 listOf(0xB0, 123, 0),
+                listOf(0xB0, 64, 0),
                 listOf(0xB0, 123, 0),
             ),
             bytes,
@@ -89,7 +91,12 @@ class MidiNoteOutTest {
     @Test
     fun umpConnectionsGetMidi1ChannelVoicePackets() {
         assertEquals(
-            listOf(listOf(0x20, 0x90, 60, 80), listOf(0x20, 0x80, 60, 0), listOf(0x20, 0xB0, 123, 0)),
+            listOf(
+                listOf(0x20, 0x90, 60, 80),
+                listOf(0x20, 0x80, 60, 0),
+                listOf(0x20, 0xB0, 64, 0),
+                listOf(0x20, 0xB0, 123, 0),
+            ),
             sent(true) {
                 noteOn(60, 80)
                 allNotesOff()
@@ -110,14 +117,17 @@ class MidiNoteOutTest {
         out.noteOn(64, 80)
         assertNull(out.failure.value)
         out.allNotesOff()
-        assertEquals(listOf(listOf(0x80, 60, 0), listOf(0x80, 64, 0), listOf(0xB0, 123, 0)), bytes.drop(2))
+        assertEquals(
+            listOf(listOf(0x80, 60, 0), listOf(0x80, 64, 0), listOf(0xB0, 64, 0), listOf(0xB0, 123, 0)),
+            bytes.drop(2),
+        )
         assertEquals("a note release did not reach the piano (port closed)", out.failure.value)
         assertEquals("a port that failed is not trusted again", out.failure.value, out.start())
 
-        // CC123 got through, so nothing is left to release.
+        // CC123 got through, so only Sustain Off and CC123 are sent again.
         bytes.clear()
         out.allNotesOff()
-        assertEquals(listOf(listOf(0xB0, 123, 0)), bytes)
+        assertEquals(listOf(listOf(0xB0, 64, 0), listOf(0xB0, 123, 0)), bytes)
     }
 
     @Test
@@ -139,6 +149,6 @@ class MidiNoteOutTest {
         out.allNotesOff()
         assertEquals(true, out.released)
         assertFalse(out.stuck)
-        assertEquals(listOf(listOf(0x80, 60, 0), listOf(0xB0, 123, 0)), bytes)
+        assertEquals(listOf(listOf(0x80, 60, 0), listOf(0xB0, 64, 0), listOf(0xB0, 123, 0)), bytes)
     }
 }

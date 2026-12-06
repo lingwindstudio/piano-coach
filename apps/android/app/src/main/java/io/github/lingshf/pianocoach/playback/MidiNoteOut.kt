@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Plays on a connected piano over MIDI out (AN14): MIDI 1.0 note messages on channel 1, as raw
  * bytes or, for a MIDI 2.0 connection, as UMP MIDI 1.0 channel voice packets, and the score's
  * sustain pedal as CC64 (AN36). It never makes a local sound. [allNotesOff] tries to release every
- * note it started, then the pedal if it pressed it (a held pedal keeps notes sounding through All
- * Notes Off), and then sends CC123 (All Notes Off), even when some of those sends fail. A [send]
+ * note it started, then sends CC64 0 (Sustain Off: a held pedal keeps notes sounding through All
+ * Notes Off) and then CC123 (All Notes Off), per R7.2, even when some of those sends fail. A [send]
  * that throws never escapes; it is reported in [failure] instead. Thread-safe.
  */
 class MidiNoteOut(private val ump: Boolean = false, private val send: (ByteArray) -> Unit) : Synth {
@@ -62,7 +62,8 @@ class MidiNoteOut(private val ump: Boolean = false, private val send: (ByteArray
     override fun allNotesOff() =
         synchronized(this) {
             sounding.toList().forEach { if (message(NOTE_OFF, it, 0, "a note release")) sounding -= it }
-            if (pedalled && message(CONTROL_CHANGE, SUSTAIN, 0, "the pedal release")) pedalled = false
+            // R7.2: Sustain Off before All Notes Off on the channel, whether or not this pedalled.
+            if (message(CONTROL_CHANGE, SUSTAIN, 0, "the pedal release")) pedalled = false
             val ok = message(CONTROL_CHANGE, ALL_NOTES_OFF, 0, "all notes off")
             if (ok) sounding.clear()
             released = ok && !pedalled
