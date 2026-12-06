@@ -72,7 +72,7 @@ object ExpectedEventBuilder {
     /**
      * A pedal, dynamic or hairpin of the piano, written in [measureId] at MEI `tstamp` (in beats of the
      * measure's meter, from 1) or on note [startId]; a hairpin ends at [tstamp2] (`Xm+B`) or [endId].
-     * A dynamic keeps its [text] and the score's own playback [velocity] (`dynam@val`) if it has one.
+     * A dynamic keeps its [text].
      */
     data class MeiMark(
         val kind: MarkKind,
@@ -82,7 +82,6 @@ object ExpectedEventBuilder {
         val tstamp2: String? = null,
         val endId: String? = null,
         val text: String = "",
-        val velocity: Int? = null,
     )
 
     fun build(
@@ -224,11 +223,10 @@ object ExpectedEventBuilder {
             kind: MarkKind,
             measureId: String,
             text: String = "",
-            velocity: Int? = null,
         ) {
             if (e.onPiano()) {
                 marks +=
-                    MeiMark(kind, measureId, e.getAttribute("tstamp").toDoubleOrNull(), e.ref("startid"), e.ref("tstamp2"), e.ref("endid"), text, velocity)
+                    MeiMark(kind, measureId, e.getAttribute("tstamp").toDoubleOrNull(), e.ref("startid"), e.ref("tstamp2"), e.ref("endid"), text)
             }
         }
 
@@ -268,14 +266,7 @@ object ExpectedEventBuilder {
                             "up" -> mark(node, MarkKind.PEDAL_UP, mId)
                             "bounce" -> mark(node, MarkKind.PEDAL_CHANGE, mId)
                         }
-                    "dynam" ->
-                        mark(
-                            node,
-                            MarkKind.DYNAMIC,
-                            mId,
-                            node.textContent.trim(),
-                            node.getAttribute("val").toDoubleOrNull()?.let { Math.round(it).toInt() },
-                        )
+                    "dynam" -> mark(node, MarkKind.DYNAMIC, mId, node.textContent.trim())
                     "hairpin" ->
                         when (node.getAttribute("form")) {
                             "cres" -> mark(node, MarkKind.CRESCENDO, mId)

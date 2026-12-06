@@ -83,13 +83,13 @@ class DemoExpressionTest {
                         MeiMark(MarkKind.CRESCENDO, "m1", tstamp = 2.0, tstamp2 = "0m+4"),
                         MeiMark(MarkKind.DYNAMIC, "m2", tstamp = 1.0, text = "f"),
                         MeiMark(MarkKind.DYNAMIC, "m2", startId = "b3", text = "sfz"),
-                        MeiMark(MarkKind.DYNAMIC, "m2", tstamp = 4.0, text = "fp", velocity = 100),
+                        MeiMark(MarkKind.DYNAMIC, "m2", tstamp = 4.0, text = "fp"),
                     ),
                     articulations = mapOf("b2" to setOf("acc")),
                 ),
             )
         assertEquals(
-            mapOf(60 to 49, 62 to 49, 64 to 73, 65 to 96, 67 to 96, 69 to 112, 71 to 112, 72 to 100),
+            mapOf(60 to 49, 62 to 49, 64 to 73, 65 to 96, 67 to 96, 69 to 116, 71 to 112, 72 to 96),
             steps.velocities(),
         )
     }

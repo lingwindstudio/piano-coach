@@ -42,7 +42,7 @@ class MeiMarksTest {
         // The marks of the other part's staff 1 are not the piano's.
         assertEquals(
             listOf(
-                MeiMark(MarkKind.DYNAMIC, "m1", tstamp = 1.0, text = "p  espressivo", velocity = 54),
+                MeiMark(MarkKind.DYNAMIC, "m1", tstamp = 1.0, text = "p  espressivo"),
                 MeiMark(MarkKind.CRESCENDO, "m1", tstamp = 2.0, tstamp2 = "1m+1.5"),
                 MeiMark(MarkKind.PEDAL_DOWN, "m1", tstamp = 1.0),
                 MeiMark(MarkKind.PEDAL_CHANGE, "m1", startId = "l"),

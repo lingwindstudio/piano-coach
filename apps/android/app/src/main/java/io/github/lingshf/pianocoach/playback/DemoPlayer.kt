@@ -209,10 +209,10 @@ object DemoSchedule {
 /**
  * The score's pedal and dynamics in performance quarters (AN36), for Demo and Listen; never graded (R8).
  * [pedals] are the pedal changes in time order, each as its list of states (a change is up, then down).
- * Dynamics are global to the piano: the last level mark sets the level (the score's own `dynam@val`,
- * else [LEVELS]); sf-type marks only strike the notes they are on; a hairpin ramps to the next level
- * written up to 2 quarters after its end, else one step ([STEP]), and holds it until the next level mark; an accent adds [STEP],
- * a marcato more. Unmarked music plays at [UNMARKED], as before.
+ * Dynamics are global to the piano: the last level mark sets the level ([LEVELS], as on Apple);
+ * sf-type marks only strike the notes they are on (at ff; fp at f, then p); a hairpin ramps to the
+ * next level written up to 2 quarters after its end, else one step ([STEP]), and holds it until the
+ * next level mark; an accent adds [ACCENT], a marcato [MARCATO]. Unmarked music plays at [UNMARKED].
  */
 internal class Expression private constructor(
     val pedals: List<Pair<Double, List<Boolean>>>,
@@ -239,12 +239,10 @@ internal class Expression private constructor(
             }
         val artics = articulations[id].orEmpty()
         val accent =
-            if ("marc" in artics) {
-                STEP * 3 / 2
-            } else if ("acc" in artics) {
-                STEP
-            } else {
-                0
+            when {
+                "marc" in artics -> MARCATO
+                "acc" in artics -> ACCENT
+                else -> 0
             }
         return (base + accent).coerceIn(1, 127)
     }
@@ -252,6 +250,8 @@ internal class Expression private constructor(
     companion object {
         const val UNMARKED = 80
         const val STEP = 16
+        const val ACCENT = 20
+        const val MARCATO = 30
         private const val EPS = 1e-6
         val LEVELS = mapOf("pppp" to 8, "ppp" to 16, "pp" to 33, "p" to 49, "mp" to 64, "mf" to 80, "f" to 96, "ff" to 112, "fff" to 127, "ffff" to 127)
         private val ACCENTED = setOf("sf", "sfz", "sffz", "fz", "ffz", "rf", "rfz", "sfp", "sfpp", "fp", "fzp")
@@ -321,10 +321,10 @@ internal class Expression private constructor(
                         .first()
                         .lowercase()
                 if (word in ACCENTED) {
-                    strikes += p.q to (p.mark.velocity ?: if (word.startsWith("fp")) LEVELS.getValue("f") else LEVELS.getValue("ff"))
+                    strikes += p.q to LEVELS.getValue(if (word.startsWith("fp")) "f" else "ff")
                     AFTER[word]?.let { levels += p.q to LEVELS.getValue(it) }
                 } else {
-                    (p.mark.velocity ?: LEVELS[word])?.let { levels += p.q to it }
+                    LEVELS[word]?.let { levels += p.q to it }
                 }
             }
             val ramps = ArrayList<Ramp>()
