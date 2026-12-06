@@ -14,5 +14,9 @@ interface Synth {
 
     fun noteOff(pitch: Int)
 
+    /** The sustain pedal (CC64): while it is down, released notes keep sounding until it comes up. */
+    fun sustain(down: Boolean)
+
+    /** Releases every note and the pedal. */
     fun allNotesOff()
 }

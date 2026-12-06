@@ -186,6 +186,12 @@ class AppCoreTest {
             sounding -= pitch
         }
 
+        val pedal = mutableListOf<Boolean>()
+
+        override fun sustain(down: Boolean) {
+            pedal += down
+        }
+
         override fun allNotesOff() {
             sounding.clear()
         }

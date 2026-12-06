@@ -39,7 +39,7 @@ public class PianoOutTests
         output.FailOff60 = true;
 
         Assert.IsType<IOException>(Record.Exception(output.ReleaseAll));
-        Assert.Equal(new byte[][] { [0x80, 60, 0], [0x80, 64, 0], [0xB0, 123, 0] }, output.Attempts.Skip(2));
+        Assert.Equal(new byte[][] { [0x80, 60, 0], [0x80, 64, 0], [0xB0, 64, 0], [0xB0, 123, 0] }, output.Attempts.Skip(2));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class PianoOutTests
         output.Attempts.Clear();
         output.ReleaseAll();
 
-        Assert.Equal(new byte[][] { [0x80, 60, 0], [0xB0, 123, 0] }, output.Attempts);
+        Assert.Equal(new byte[][] { [0x80, 60, 0], [0xB0, 64, 0], [0xB0, 123, 0] }, output.Attempts);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class PianoOutTests
         output.Dispose();
 
         Assert.IsType<IOException>(output.CloseError);
-        Assert.Equal(new byte[][] { [0x80, 60, 0], [0xB0, 123, 0] }, output.Attempts.Skip(1));
+        Assert.Equal(new byte[][] { [0x80, 60, 0], [0xB0, 64, 0], [0xB0, 123, 0] }, output.Attempts.Skip(1));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class PianoOutTests
         output.Dispose();
 
         Assert.Null(output.CloseError);
-        Assert.Equal(new byte[][] { [0x90, 60, 90], [0x80, 60, 0], [0xB0, 123, 0] }, sent);
+        Assert.Equal(new byte[][] { [0x90, 60, 90], [0x80, 60, 0], [0xB0, 64, 0], [0xB0, 123, 0] }, sent);
     }
 
     [Fact]
