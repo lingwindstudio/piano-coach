@@ -115,8 +115,9 @@ scan or timer enforcement is established by this charter.
 | Decision source | Direct user instruction in the Piano Coach Project on 2026-11-30: “you create pr and merge” and “no approve from me”. The team creates and merges PRs without per-PR user approval. Installation alone was not a selection. |
 | Leader / executor | Existing native Piano Coach Project coordinator is the unique Team Leader. The authoring development session edits, commits, pushes, opens the PR and executes the approved merge. Knowledge Lead supplies documentation integration facts. |
 | Baseline authority | Non-author Team Leader may accept routine scoped baselines after applicable independent design review and domain-owner confirmation. Major scope/meaning changes return to the user/owner. |
-| Integration | The non-author Team Leader approves a merge only after independent code review passes on the exact head (separate conformance and quality conclusions), independent QA passes, and all required CI for that head is green. Docs-only changes trigger no workflow and must still pass review and QA. |
-| Merge executor | The authoring development session runs `gh pr merge <n> --repo lingwindstudio/piano-coach --squash --match-head-commit <approved SHA>`. Before merging it re-reads the PR head and target; `main` has no branch protection, so if `main` advanced in a way that affects the reviewed evidence, re-verify before merging. |
+| Integration | The non-author Team Leader approves a merge only after independent code review passes on the exact head (separate conformance and quality conclusions), independent QA passes, and all required CI for that head is green. The approval binds the head SHA, the base (`main`) SHA and mode r3. Required CI is decided per PR from its exact changed paths and the current workflow path filters; a PR whose paths match no workflow has no required CI but still needs review and QA. |
+| Merge executor | The authoring development session, immediately before merging, re-reads the PR head and current `main`. It merges only if both still equal the approved SHAs, with `gh pr merge <n> --repo lingwindstudio/piano-coach --squash --match-head-commit <approved head SHA>`. If `main` has advanced, it stops, updates the branch, and obtains fresh review, QA, applicable CI and a new approval on the new head and base. |
+| Serialization | `main` has no branch protection or merge queue, and `--match-head-commit` pins only the PR head. The Team Leader therefore allows one integration in flight at a time. The remaining race between the final read and the merge is an accepted residual risk. |
 | Excluded | Release, TestFlight/store publishing, production deployment, destructive history operations, and repository settings or secrets. |
 | Allowed actions / host boundary | Task-scoped commit, push, PR and approved-merge actions remain subject to the current assignment and real tool approvals; auto does not bypass a denied operation. |
 | Local deployment | None configured: no safe target, recipe, startup/update/recovery or availability check. Local deployment is blocked alone; do not invent a target or block unrelated approved work. |
@@ -133,7 +134,8 @@ Decision log:
   Recorded for branch `lingshf-team-adoption-next-increment` at base `931427bd1c31650e5035f33c9d4507450521369c`.
 - r3 (2026-11-30): direct user instruction above. Replaces the `ios-native`-only push limit with
   task branches pushed to `origin` and PRs to `main`, and lets the authoring session merge after the
-  Team Leader's integration approval of the exact head. All other restrictions are kept.
+  Team Leader's integration approval of the exact head and base. Integrations are serialized one at
+  a time. All other restrictions are kept.
 
 ## Permissions
 
