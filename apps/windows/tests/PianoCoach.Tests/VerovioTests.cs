@@ -327,6 +327,39 @@ public class VerovioTests
         }
     }
 
+    [Fact]
+    public void DemoPlaysTheWrittenDynamicsArticulationsAndPedal()
+    {
+        if (!Init.Value)
+        {
+            return;
+        }
+
+        static string Quarter(string step, string marks = "") =>
+            $"<note><pitch><step>{step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><staff>1</staff>{(marks.Length > 0 ? $"<notations><articulations>{marks}</articulations></notations>" : "")}</note>";
+        static string Direction(string type, string sound = "") => $"<direction><direction-type>{type}</direction-type>{sound}</direction>";
+        using var tk = new VerovioToolkit(Path.Combine(Dir!, "data"));
+        var timeline = ScoreDocument.Load(tk, OneStaffScore(
+            Measure(1, Direction("<dynamics><f/></dynamics>", "<sound dynamics=\"106.67\"/>") + Direction("<pedal type=\"start\"/>")
+                + Quarter("C", "<staccato/>") + Quarter("D", "<accent/>") + Direction("<pedal type=\"stop\"/>")
+                + "<note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>half</type><staff>1</staff></note>"),
+            Measure(2, Direction("<dynamics><p/></dynamics>") + Whole("F", "")))).Timeline;
+
+        Assert.Equal(
+            [(0d, 250d, 96), (500, 1000, 108), (1000, 2000, 96), (2000, 4000, 54)],
+            timeline.PerformancePlaybackNotes().Select(n => (n.OnMs, n.OffMs, n.Velocity)));
+        Assert.Equal([new PedalMark(0, true), new PedalMark(1000, false)], timeline.PerformancePedals());
+
+        var plan = new Playback.DemoPlan(timeline.PerformancePlaybackNotes(), measures: timeline.PerformanceMeasureMarks(), pedals: timeline.PerformancePedals());
+        var actions = plan.Due(double.MaxValue);
+        Assert.Equal(
+            [Playback.DemoActionKind.NoteOn, Playback.DemoActionKind.SustainOn],
+            actions.Where(a => a.AtMs == 0 && a.Kind != Playback.DemoActionKind.Measure).Select(a => a.Kind));
+        Assert.Equal(
+            [Playback.DemoActionKind.SustainOff, Playback.DemoActionKind.NoteOff, Playback.DemoActionKind.NoteOn],
+            actions.Where(a => a.AtMs == 1000).Select(a => a.Kind));
+    }
+
     private static string Whole(string step, string tie) =>
         $"<note><pitch><step>{step}</step><octave>4</octave></pitch><duration>4</duration>{tie[..Math.Max(0, tie.IndexOf("<notations>", StringComparison.Ordinal))]}<type>whole</type><staff>1</staff>{(tie.Contains("<notations>", StringComparison.Ordinal) ? tie[tie.IndexOf("<notations>", StringComparison.Ordinal)..] : "")}</note>";
 

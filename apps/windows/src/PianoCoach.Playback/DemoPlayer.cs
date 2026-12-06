@@ -8,7 +8,18 @@ public interface IDemoOutput
     void NoteOn(int pitch);
     void NoteOff(int pitch);
 
-    /// <summary>Called when a run ends (played to the end, stopped, replaced or failed), after its notes were released.</summary>
+    /// <summary>A note at the written dynamic; outputs without velocity play it as <see cref="NoteOn(int)"/>.</summary>
+    void NoteOn(int pitch, int velocity) => NoteOn(pitch);
+
+    /// <summary>Presses or lifts the sustain pedal (CC64).</summary>
+    void Sustain(bool down)
+    {
+    }
+
+    /// <summary>
+    /// Called when a run ends (played to the end, stopped, replaced or failed), after its notes were released. A sounding
+    /// output lifts the sustain pedal (CC64 0) and then sends All Notes Off (CC123) on each channel it used (R7.2).
+    /// </summary>
     void AllNotesOff()
     {
     }
@@ -187,7 +198,11 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
                     }
                     if (action.Kind == DemoActionKind.NoteOn && sounding.Add(action.Pitch))
                     {
-                        output.NoteOn(action.Pitch);
+                        output.NoteOn(action.Pitch, action.Velocity);
+                    }
+                    else if (action.Kind is DemoActionKind.SustainOn or DemoActionKind.SustainOff)
+                    {
+                        output.Sustain(action.Kind == DemoActionKind.SustainOn);
                     }
                     else if (action.Kind == DemoActionKind.NoteOff && sounding.Remove(action.Pitch))
                     {

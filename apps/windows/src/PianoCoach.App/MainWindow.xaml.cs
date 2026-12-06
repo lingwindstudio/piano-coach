@@ -1433,7 +1433,7 @@ public sealed partial class MainWindow : Window
         DemoPlan plan;
         try
         {
-            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks());
+            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), _score.Timeline.PerformancePedals());
         }
         catch (Exception ex)
         {
@@ -1522,13 +1522,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Test mode: what the app sent to the fake piano, e.g. "42 MIDI note messages and 1 All Notes Off".</summary>
+    /// <summary>
+    /// Test mode: what the app sent to the fake piano, e.g. "42 MIDI note messages, then 1 Sustain Off and 1 All Notes Off"
+    /// ("then" only when the last two messages are Sustain Off followed by All Notes Off, the R7.2 order).
+    /// </summary>
     private static string DescribeOut(IEnumerable<byte[]> messages)
     {
         var list = messages.ToList();
         var notes = list.Count(m => m.Length == 3 && (m[0] & 0xE0) == 0x80);
+        var sustainOff = list.Count(m => m is [_, 64, 0] && (m[0] & 0xF0) == 0xB0);
         var allOff = list.Count(m => m.Length == 3 && (m[0] & 0xF0) == 0xB0 && m[1] == 123);
-        return $"{notes} MIDI note messages and {allOff} All Notes Off" + (list.Count > notes + allOff ? $" ({list.Count - notes - allOff} other)" : "");
+        var ordered = list is [.., [0xB0, 64, 0], [0xB0, 123, 0]] ? "then " : "";
+        var other = list.Count - notes - sustainOff - allOff;
+        return $"{notes} MIDI note messages, {ordered}{sustainOff} Sustain Off and {allOff} All Notes Off" + (other > 0 ? $" ({other} other)" : "");
     }
 
     /// <summary>The demo plays on the piano being closed, switched or lost: stop it (its notes were already released there).</summary>
