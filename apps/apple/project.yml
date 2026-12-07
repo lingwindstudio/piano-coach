@@ -141,7 +141,11 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources: [AppTests]
-    dependencies: [{ target: PianoCoach }]
+    dependencies:
+      - target: PianoCoach
+      # For the module search path of `@testable import PianoCoach`; the app embeds it.
+      - framework: Verovio/build/Verovio.framework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lingshf.pianocoach.tests
