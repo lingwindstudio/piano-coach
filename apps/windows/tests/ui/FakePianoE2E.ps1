@@ -590,14 +590,15 @@ try {
     foreach ($b in @(@('ToBox', 4), @('FromBox', 3))) {
         (Find $b[0]).GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($b[1])
     }
-    Click 'DemoButton'
-    Wait-Until { (Text 'DemoButton') -eq 'Stop listening' } 30 'Listen to play' | Out-Null
     # Sample the followed measure on the practice screen only (MidiActivity is on the settings page) until Listen ends.
-    # The elements are read directly (Find closes the settings flyout first, which costs a second per read).
+    # The elements are read directly, from the click on (Find and Text close the settings flyout first, which costs a
+    # second per read: the 6 s section could be over before sampling began).
     $followed = [ordered]@{}
     $samples = [System.Collections.Generic.List[string]]::new()
     $scroller = Find 'ScoreScroller'
     $listen = Find 'DemoButton'
+    $listen.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { $listen.Current.Name -eq 'Stop listening' } 30 'Listen to play' | Out-Null
     Wait-Until {
         $h = $scroller.Current.HelpText
         $playing = $listen.Current.Name -ne 'Listen'
@@ -611,7 +612,7 @@ try {
     $sectionNotes = @($scale.'score-partwise'.part.measure | Where-Object { $_.number -in '3', '4' } | ForEach-Object { $_.note } |
         Where-Object { $_.pitch -and $_.staff -eq '1' -and -not ($_.tie | Where-Object { $_.type -eq 'stop' }) }).Count
     Check ($out -eq 2 * $sectionNotes -and $why -match 'Stopped by: end' -and $why -match ' of 6000 ms\.') "Listen plays the right hand of measures 3-4 only: $out messages for its $sectionNotes notes ($why)"
-    Check ($followed.Count -ge 2) "the score follows the section's measures while it plays ($($followed.Keys -join ', '); samples: $(($samples | Select-Object -First 4) -join ' | '))"
+    Check ($followed.Count -ge 2) "the score follows the section's measures while it plays ($($followed.Keys -join ', '); samples: $(($samples | ForEach-Object { ($_ -split ';')[0] } | Select-Object -Unique) -join ' | '); $($samples.Count) read))"
     Check ((Text 'DemoButton') -eq 'Listen') 'the button reads Listen again when it ends'
     (Find 'SectionCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Select-Item 'HandsBox' 'Both'
