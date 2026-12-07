@@ -44,6 +44,7 @@ public sealed partial class MainWindow
     /// <summary>The chip's flyout takes the settings panel back before it opens.</summary>
     private void OnSettingsOpening(object sender, object e)
     {
+        _settingsClosing = false;
         if (DetailSettingsHost.Child == SettingsPanel)
         {
             DetailSettingsHost.Child = null;

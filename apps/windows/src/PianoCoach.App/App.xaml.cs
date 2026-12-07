@@ -14,7 +14,7 @@ public partial class App : Application
         // Which copy of the app this is and where it keeps its data, so a log line is never mistaken for another install's.
         var build = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? $"{typeof(App).Assembly.GetName().Version}";
-        AppLog.Current.Info($"Piano Coach {build} starting: pid {Environment.ProcessId}, data {MainWindow.DataDir}, exe {Environment.ProcessPath}");
+        AppLog.Current.Info($"Piano Coach {build} starting: pid {Environment.ProcessId}, data {MainWindow.HistoryDir}, exe {Environment.ProcessPath}");
         InitializeComponent();
         // A failure in a UI callback is logged and shown; the app keeps running instead of closing (or freezing while
         // Windows writes a crash dump).
