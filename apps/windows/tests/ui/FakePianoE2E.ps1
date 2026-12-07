@@ -608,8 +608,8 @@ try {
     } 60 'the section to be played' | Out-Null
     $why = Wait-Until { $t = Text 'MidiActivity'; if ($t -match 'fake piano received \d+ MIDI') { $t } } 15 'the demo-out count'
     $out = if ($why -match 'fake piano received (\d+) MIDI') { [int]$Matches[1] } else { -1 }
-    [xml]$scale = $defaultScore
-    $sectionNotes = @($scale.'score-partwise'.part.measure | Where-Object { $_.number -in '3', '4' } | ForEach-Object { $_.note } |
+    [xml]$listenXml = $defaultScore
+    $sectionNotes = @($listenXml.'score-partwise'.part.measure | Where-Object { $_.number -in '3', '4' } | ForEach-Object { $_.note } |
         Where-Object { $_.pitch -and $_.staff -eq '1' -and -not ($_.tie | Where-Object { $_.type -eq 'stop' }) }).Count
     Check ($out -eq 2 * $sectionNotes -and $why -match 'Stopped by: end' -and $why -match ' of 6000 ms\.') "Listen plays the right hand of measures 3-4 only: $out messages for its $sectionNotes notes ($why)"
     Check ($followed.Count -ge 2) "the score follows the section's measures while it plays ($($followed.Keys -join ', '); samples: $(($samples | ForEach-Object { ($_ -split ';')[0] } | Select-Object -Unique) -join ' | '); $($samples.Count) read))"
