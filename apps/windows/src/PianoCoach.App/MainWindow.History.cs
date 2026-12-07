@@ -7,7 +7,11 @@ namespace PianoCoach.App;
 /// <summary>Practice history (R4.4): finished sessions are kept per profile (history-{id}.json, W16) on this PC only, never uploaded.</summary>
 public sealed partial class MainWindow
 {
-    /// <summary>The app's data folder (history, settings, logs, imported scores): PIANOCOACH_DATA_DIR if set (real or test mode, for an isolated install), else %LOCALAPPDATA%\PianoCoach.</summary>
+    /// <summary>
+    /// The app's data folder (history, settings, logs, imported scores, OMR work folders): PIANOCOACH_DATA_DIR if set
+    /// (real or test mode, for an isolated install), else %LOCALAPPDATA%\PianoCoach. The only place the app resolves a
+    /// per-user folder; everything it writes is under this one (<c>DataIsolationTests</c>).
+    /// </summary>
     internal static string DataDir { get; } =
         Environment.GetEnvironmentVariable("PIANOCOACH_DATA_DIR") is { Length: > 0 } data
             ? Path.GetFullPath(data)

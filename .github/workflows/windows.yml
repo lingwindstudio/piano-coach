@@ -102,7 +102,8 @@ jobs:
           dotnet test tests/PianoCoach.Tests -c Release
 
       - name: Publish app (unpackaged, self-contained, x64)
-        run: dotnet publish src/PianoCoach.App -c Release -p:Platform=x64 -r win-x64 -o ${{ github.workspace }}/out/PianoCoach
+        # The build number goes into the app's version (the SDK appends the commit), which its startup log line names.
+        run: dotnet publish src/PianoCoach.App -c Release -p:Platform=x64 -r win-x64 "-p:InformationalVersion=1.0.0+b${{ github.run_number }}" -o ${{ github.workspace }}/out/PianoCoach
 
       - name: Check published XAML resources
         run: |
@@ -116,6 +117,9 @@ jobs:
 
       - name: UI end-to-end with the fake piano and score import (UI Automation)
         run: ./tests/ui/FakePianoE2E.ps1 -App "${{ github.workspace }}/out/PianoCoach/PianoCoach.exe" -Shots "${{ github.workspace }}/out/ui-shots"
+
+      - name: Real-mode data isolation (PIANOCOACH_DATA_DIR)
+        run: ./tests/ui/DataDirIsolationE2E.ps1 -App "${{ github.workspace }}/out/PianoCoach/PianoCoach.exe" -Build "b${{ github.run_number }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
