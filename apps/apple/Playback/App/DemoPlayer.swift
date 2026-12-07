@@ -49,7 +49,8 @@ final class DemoPlayer {
         }
         output = newOutput
         if cursor?.isAtEnd == true {
-            apply(cursor?.seek(to: cursor?.startMs ?? 0) ?? [])
+            let startMs = cursor?.startMs ?? 0
+            apply(cursor?.seek(to: startMs) ?? [])
             positionMs = cursor?.positionMs ?? 0
         }
         state = .playing
@@ -77,7 +78,8 @@ final class DemoPlayer {
     func stop() {
         ticker?.cancel()
         ticker = nil
-        apply(cursor?.seek(to: cursor?.startMs ?? 0) ?? [])
+        let startMs = cursor?.startMs ?? 0
+        apply(cursor?.seek(to: startMs) ?? [])
         if state != .stopped {
             output?.endDemo()
         }
