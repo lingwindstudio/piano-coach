@@ -1,12 +1,12 @@
 import Foundation
 import Observation
 import PlaybackCore
+import Practice
+
 /// Plays a score through a `NoteOutput` with the highlight following along. Speed scales the
 /// written tempo; demo playback never counts as practice. Note, velocity and pedal timing live in
 /// `DemoCursor`. Pausing, stopping or finishing releases the notes it played, lifts the pedal and calls
 /// `endDemo` (CC123).
-import Practice
-
 @MainActor
 @Observable
 final class DemoPlayer {

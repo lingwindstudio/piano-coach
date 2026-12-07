@@ -1,21 +1,7 @@
 import Practice
-/// One note the demo plays, in score milliseconds at the written tempo.
 import ScoreCore
 
-/// The sustain pedal going down or up, from the score's pedal marks (never graded).
-
-/// Notes sounding from a moment on, for the follow-along highlight.
-
-/// Where a measure starts, in score milliseconds at the written tempo.
-
-/// Demo playback plan built from the Verovio timemap. Tied notes sound once, for the whole tie, with
-/// the velocity of the written dynamics and accents and the length of staccato; pedal marks become
-/// sustain. Demo playback never counts as a pass (docs/domain.md, glossary).
-
-/// Places the MEI's pedal and dynamic marks on the timemap's clock, once per time their measure is played.
-
-/// Written levels by time. A mark applies from its moment on to every staff; where marks on several
-/// staves share a moment, each staff takes its own.
+/// One note the demo plays, in score milliseconds at the written tempo.
 public struct ScheduledNote: Sendable, Equatable {
     public var startMs: Double
     public var endMs: Double
@@ -24,19 +10,29 @@ public struct ScheduledNote: Sendable, Equatable {
     /// From the written dynamics and accents.
     public var velocity: UInt8 = PlaybackSchedule.defaultVelocity
 }
+
+/// The sustain pedal going down or up, from the score's pedal marks (never graded).
 public struct PedalChange: Sendable, Equatable {
     public var timeMs: Double
     public var down: Bool
 }
+
+/// Notes sounding from a moment on, for the follow-along highlight.
 public struct HighlightFrame: Sendable, Equatable {
     public var timeMs: Double
     public var noteIDs: [String]
 }
+
+/// Where a measure starts, in score milliseconds at the written tempo.
 public struct MeasureMark: Sendable, Equatable {
     public var timeMs: Double
     /// The MEI `measure` id.
     public var measureID: String
 }
+
+/// Demo playback plan built from the Verovio timemap. Tied notes sound once, for the whole tie, with
+/// the velocity of the written dynamics and accents and the length of staccato; pedal marks become
+/// sustain. Demo playback never counts as a pass (docs/domain.md, glossary).
 public struct PlaybackSchedule: Sendable {
     /// Before the first dynamic mark (mf).
     public static let defaultVelocity: UInt8 = 80
@@ -126,6 +122,8 @@ public struct PlaybackSchedule: Sendable {
         notes.filter { $0.startMs < timeMs && $0.endMs > timeMs }
     }
 }
+
+/// Places the MEI's pedal and dynamic marks on the timemap's clock, once per time their measure is played.
 private struct Controls {
     var pedals: [PedalChange] = []
     var dynamics = Dynamics()
@@ -178,6 +176,9 @@ private struct Controls {
         dynamics = Dynamics(levels)
     }
 }
+
+/// Written levels by time. A mark applies from its moment on to every staff; where marks on several
+/// staves share a moment, each staff takes its own.
 struct Dynamics {
     private var moments: [(timeMs: Double, byStaff: [Int?: UInt8], first: UInt8)] = []
 

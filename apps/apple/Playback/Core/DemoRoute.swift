@@ -52,6 +52,9 @@ public enum DemoRoute: Equatable, Sendable {
 public struct OutputHealth: Equatable, Sendable {
     public enum Kind: Sendable {
         case note, noteOff, allNotesOff
+        /// Sustain pedal (CC64) down or up. A held pedal keeps notes sounding through CC123, so a failed
+        /// lift is cleared only by a lift that reaches the piano.
+        case pedalDown, pedalUp
     }
 
     /// An all-notes-off that could not be sent, and why. Kept per piano, whether or not notes were
@@ -66,36 +69,68 @@ public struct OutputHealth: Equatable, Sendable {
         }
     }
 
+    /// Pianos whose notes may still be sounding: a release or all-notes-off failed after notes were sent, or
+    /// the pedal could not be lifted.
     public private(set) var unreleased: [DemoEndpoint] = []
     public private(set) var cleanupFailures: [CleanupFailure] = []
+    /// Pedal lifts that could not be sent, and why: kept per piano, whatever CC123 does, until a lift
+    /// reaches that piano.
+    public private(set) var pedalFailures: [CleanupFailure] = []
     /// Pianos sent a note since their last confirmed all-notes-off.
     private var played: Set<Int32> = []
+    /// Pianos whose notes could not be released since their last confirmed all-notes-off.
+    private var notesStuck: Set<Int32> = []
+    /// Pianos sent the pedal down without a confirmed lift since.
+    private var pedalDown: Set<Int32> = []
+    /// Pianos whose pedal lift failed, until a lift reaches them (CC123 does not lift it).
+    private var pedalStuck: Set<Int32> = []
 
     public init() {}
+
+    /// Whether the pedal was sent down to `piano` and no lift has reached it since.
+    public func pedalHeld(on piano: DemoEndpoint) -> Bool { pedalDown.contains(piano.id) }
 
     /// Records an outcome with its error (`nil` when it was sent).
     public mutating func record(_ kind: Kind, to piano: DemoEndpoint, error: String?) {
         record(kind, to: piano, ok: error == nil)
-        guard kind == .allNotesOff else { return }
-        cleanupFailures.removeAll { $0.piano.id == piano.id }
-        if let error {
-            cleanupFailures.append(CleanupFailure(piano: piano, error: error))
+        switch kind {
+        case .allNotesOff:
+            cleanupFailures.removeAll { $0.piano.id == piano.id }
+            if let error { cleanupFailures.append(CleanupFailure(piano: piano, error: error)) }
+        case .pedalUp:
+            pedalFailures.removeAll { $0.piano.id == piano.id }
+            if let error, pedalDown.contains(piano.id) {
+                pedalFailures.append(CleanupFailure(piano: piano, error: error))
+            }
+        default:
+            break
         }
     }
 
     public mutating func record(_ kind: Kind, to piano: DemoEndpoint, ok: Bool) {
+        let id = piano.id
         switch (kind, ok) {
         case (.note, true):
-            played.insert(piano.id)
+            played.insert(id)
         case (.allNotesOff, true):
-            played.remove(piano.id)
-            unreleased.removeAll { $0.id == piano.id }
+            played.remove(id)
+            notesStuck.remove(id)
         case (.noteOff, false), (.allNotesOff, false):
-            if played.contains(piano.id), !unreleased.contains(where: { $0.id == piano.id }) {
-                unreleased.append(piano)
-            }
+            if played.contains(id) { notesStuck.insert(id) }
+        case (.pedalDown, true):
+            pedalDown.insert(id)
+        case (.pedalUp, true):
+            pedalDown.remove(id)
+            pedalStuck.remove(id)
+        case (.pedalUp, false):
+            if pedalDown.contains(id) { pedalStuck.insert(id) }
         default:
             break
+        }
+        if notesStuck.contains(id) || pedalStuck.contains(id) {
+            if !unreleased.contains(where: { $0.id == id }) { unreleased.append(piano) }
+        } else {
+            unreleased.removeAll { $0.id == id }
         }
     }
 }
