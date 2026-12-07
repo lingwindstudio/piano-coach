@@ -61,6 +61,11 @@ class LicenseDocs(
 /** Publisher line on the About screen; the app is proprietary (no licence granting rights). */
 const val COPYRIGHT = "© 2026 lingshf. All rights reserved."
 
+/** CC BY 3.0 attribution for the piano sound (AN37); the full list of changes is in SalamanderGrandPiano-NOTICE. */
+const val PIANO_CREDIT =
+    "The piano sound uses \"Salamander Grand Piano V3\" by Alexander Holm, CC BY 3.0, trimmed and re-encoded " +
+        "(fewer velocity layers, mono, shortened, Ogg Vorbis); see SalamanderGrandPiano-NOTICE."
+
 /** "Version 0.1.0 (1)" for the About screen. */
 fun versionText() = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
@@ -112,7 +117,8 @@ fun LicensesScreen(
                     Text("Third-party notices", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
                     Text(
                         "Piano Coach includes open-source software. Verovio is used under the LGPL-3.0 as a separate " +
-                            "library (libverovio.so) that you may replace; see the summary for its source and how to relink.",
+                            "library (libverovio.so) that you may replace; see the summary for its source and how to relink. " +
+                            PIANO_CREDIT,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
