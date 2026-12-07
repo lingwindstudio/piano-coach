@@ -834,7 +834,7 @@ try {
     $tigers = Wait-Until { $t = Text 'ProgressText'; if ($t -like '*measure 2, beat 1*') { $t } } 15 'Two Tigers to move on to measure 2'
     $activity = Text 'MidiActivity'
     $soundedAfter = if ($activity -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
-    Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Demo') "C D E C typed through an input method are matched, the demo stays off: $tigers"
+    Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Listen') "C D E C typed through an input method are matched, the demo stays off: $tigers"
     Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
     $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
     Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
@@ -1198,12 +1198,12 @@ try {
     Check ([bool]$credit) "Clair de lune opens for practice: $credit"
     foreach ($round in 1, 2) {
         Click 'DemoButton'
-        $playing = Wait-Until { if ((Text 'DemoButton') -match 'Stop demo') { $true } } 30 "Clair de lune's demo to play ($round)"
+        $playing = Wait-Until { if ((Text 'DemoButton') -eq 'Stop listening') { $true } } 30 "Clair de lune's demo to play ($round)"
         Start-Sleep -Seconds 2
         $proc.Refresh(); $alive = -not $proc.HasExited -and $proc.Responding
         Check ($playing -eq $true -and $alive -and (Text 'LastResultText') -like 'Demo playing*') "Clair de lune's demo plays and the app answers ($round)"
         Click 'DemoButton'
-        $stopped = Wait-Until { if ((Text 'DemoButton') -eq 'Demo') { $true } } 15 "Clair de lune's demo to stop ($round)"
+        $stopped = Wait-Until { if ((Text 'DemoButton') -eq 'Listen') { $true } } 15 "Clair de lune's demo to stop ($round)"
         Check ($stopped -eq $true) "Clair de lune's demo stops ($round)"
     }
     Set-Text 'LibrarySearch' ''
