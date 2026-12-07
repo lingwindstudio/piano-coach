@@ -95,6 +95,11 @@ struct ScoreScreen: View {
     @State private var settingsApplied = false
     /// The launch (start a pass, play the demo) has run once the score was first laid out.
     @State private var launched = false
+    /// Listen was asked for (here or on the piece detail) before the score was laid out: it plays once it is,
+    /// unless a second tap or leaving the app cancels it (P2).
+    @State private var listenQueued = false
+    /// The hands and span the demo has loaded, so an unchanged choice does not stop it.
+    @State private var demoLoaded: DemoChoice?
     /// The reported session's hotspot measures (MEI ids), tinted beside its report until practice starts (R10.6).
     @State private var hotspotTint: Set<String> = []
 
@@ -135,15 +140,12 @@ struct ScoreScreen: View {
             }
         }
         .onChange(of: practice.hands) { _, _ in
-            if let score {
-                demo.load(
-                    PlaybackSchedule(
-                        timemap: score.timemap, mei: score.mei, pitches: score.pitches, hands: practice.hands))
-            }
+            loadDemo()
         }
         .onChange(of: practice.section) { _, _ in
-            // A new section jumps to its start.
+            // A new section jumps to its start, and the demo plays only it.
             following = true
+            loadDemo()
         }
         .onChange(of: showSettings) { _, showing in
             // The settings covered the score while the section may have moved: jump there now.
@@ -777,12 +779,11 @@ struct ScoreScreen: View {
         }
     }
 
-    /// Switches between practising and listening to the demo.
+    /// Listen: one tap plays the demo of the chosen hands and section (queued while the score loads); tapped
+    /// again it goes back to practice, cancelling a queued Listen.
     private var demoToggle: some View {
-        Button {
-            mode = mode == .demo ? .practice : .demo
-        } label: {
-            Label("Demo", systemImage: mode == .demo ? "headphones.circle.fill" : "headphones")
+        Button(action: toggleListen) {
+            Label("Listen", systemImage: mode == .demo ? "headphones.circle.fill" : "headphones")
                 .labelStyle(.iconOnly)
                 .font(.title3)
                 .frame(minWidth: 44, minHeight: 44)
@@ -1116,6 +1117,7 @@ struct ScoreScreen: View {
         }
         if launch == .listen {
             mode = .demo
+            listenQueued = true
         }
     }
 
@@ -1177,15 +1179,46 @@ struct ScoreScreen: View {
         guard !launched else { return }
         launched = true
         switch launch {
-        case .ready: break
+        case .ready, .listen: break
         case .start: startPractice()
-        case .listen: playDemo()
         }
+        if listenQueued, mode == .demo {
+            listenQueued = false
+            playDemo()
+        }
+    }
+
+    private func toggleListen() {
+        if mode == .demo {
+            listenQueued = false
+            mode = .practice
+        } else {
+            mode = .demo
+            if score == nil { listenQueued = true } else { playDemo() }
+        }
+    }
+
+    /// The demo of the chosen hands, only the section's measures when one is set.
+    private func loadDemo() {
+        guard let score else { return }
+        let schedule = PlaybackSchedule(
+            timemap: score.timemap, mei: score.mei, pitches: score.pitches, hands: practice.hands)
+        let span = practice.section.flatMap { schedule.span(of: $0, measureNumbers: score.mei.measureNumberByID) }
+        let choice = DemoChoice(hands: practice.hands, span: span)
+        guard choice != demoLoaded else { return }
+        demoLoaded = choice
+        demo.load(schedule, span: span)
+    }
+
+    private struct DemoChoice: Equatable {
+        var hands: HandSelection
+        var span: Range<Double>?
     }
 
     /// Nothing plays or counts in the background: the audio background mode is only there so CoreMIDI
     /// virtual endpoints (the fake piano) can be created.
     private func enterBackground() {
+        listenQueued = false
         fakePiano.stop()
         demo.pause()
         practice.pause()
@@ -1426,6 +1459,13 @@ struct ScoreScreen: View {
         let width = ScoreZoom.layoutWidth(forViewWidth: viewWidth, percent: zoom)
         guard viewWidth > 0, width != layoutWidth else { return }
         do {
+            // UI tests pass `-uiTestScoreLoadDelay` (seconds) to hold the first layout, so taps really land
+            // while the score loads.
+            let delay = UserDefaults.standard.double(forKey: "uiTestScoreLoadDelay")
+            if score == nil, delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+            }
             let loaded = try await ScoreEngine.shared.load(
                 file, width: width, fingers: fingering.display(for: file.id))
             // A newer layout (zoom, rotation) replaced this one while it was drawn.
@@ -1442,9 +1482,7 @@ struct ScoreScreen: View {
             if firstLayout, !sessionRunning {
                 // The section was chosen on the detail screen; keep it inside this score.
                 practice.section = practice.section?.clamped(to: loaded.measureRange)
-                demo.load(
-                    PlaybackSchedule(
-                        timemap: loaded.timemap, mei: loaded.mei, pitches: loaded.pitches, hands: practice.hands))
+                loadDemo()
                 runLaunch()
             }
         } catch  where score != nil {

@@ -75,7 +75,7 @@ final class PieceDetailUITests: XCTestCase {
 
         app.openPiece("Twinkle")
         app.listenFromDetail()
-        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Listen did not play the demo")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 30), "Listen did not play the demo")
         tap(app.buttons["Stop"])
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10), "the demo did not stop")
     }

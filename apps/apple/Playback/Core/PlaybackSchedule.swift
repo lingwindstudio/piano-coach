@@ -117,6 +117,34 @@ public struct PlaybackSchedule: Sendable {
         return found
     }
 
+    /// The time the demo plays for `section`, from the start of its first measure to the start of the measure
+    /// after its last, in performance order like `Section.select` (R8.10): without repeats the measures
+    /// between the two ends; with repeats from the `from` measure's chosen pass to the first `to` measure at or
+    /// after it. `nil` when an end is not in the score.
+    public func span(of section: Section, measureNumbers: [String: Int]) -> Range<Double>? {
+        let numbers = measures.map { measureNumbers[$0.measureID] }
+        let repeated = Set(numbers.compactMap { $0 }).count < numbers.compactMap { $0 }.count
+        let first: Int
+        let last: Int
+        if !repeated && section.fromOccurrence == 1 {
+            let inside = numbers.indices.filter { numbers[$0].map(section.contains(measure:)) ?? false }
+            guard let low = inside.first, let high = inside.last else { return nil }
+            first = low
+            last = high
+        } else {
+            guard
+                let start = numbers.indices.filter({ numbers[$0] == section.from }).dropFirst(
+                    section.fromOccurrence - 1
+                ).first,
+                let end = numbers[start...].firstIndex(where: { $0 == section.to })
+            else { return nil }
+            first = start
+            last = end
+        }
+        let endMs = last + 1 < measures.count ? measures[last + 1].timeMs : durationMs
+        return measures[first].timeMs..<max(endMs, measures[first].timeMs)
+    }
+
     /// Notes already started and still held at `timeMs`, to re-sound them when playback resumes.
     public func notesSounding(at timeMs: Double) -> [ScheduledNote] {
         notes.filter { $0.startMs < timeMs && $0.endMs > timeMs }

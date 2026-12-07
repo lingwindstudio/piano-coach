@@ -315,6 +315,73 @@ final class FakePianoUITests: XCTestCase {
         XCTAssertTrue(waitUntilGone(cleanup), "the cleanup warning stayed after all notes off reached the piano")
     }
 
+    /// P2 Listen first: one tap plays the chosen hands and section, with the cursor following. Tapped while the
+    /// score loads it is queued, and a second tap cancels it.
+    func testListenPlaysTheChosenHandsAndSection() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES", "-uiTestScoreLoadDelay", "8"]
+        app.launch()
+        app.openPiece("C Major Scale")
+        connectOnDetail()
+        tapOnDetail(app.buttons["Right"])
+        chooseSection(from: 2, to: 3)
+        // Into practice without waiting for the score, which loads behind it.
+        app.reveal(app.buttons["detailStart"])
+        tap(app.buttons["detailStart"])
+
+        // While the score loads: Listen is queued, and tapped again, cancelled; nothing plays once it is loaded.
+        let toggle = app.buttons["demoToggle"]
+        let score = app.scrollViews["scoreScroll"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertFalse(score.exists, "the score loaded before the taps")
+        tap(toggle)
+        XCTAssertEqual(toggle.value as? String, "On")
+        tap(toggle)
+        XCTAssertEqual(toggle.value as? String, "Off")
+        XCTAssertFalse(score.exists, "the score loaded before the taps were answered")
+        XCTAssertTrue(score.waitForExistence(timeout: 60), "the score did not load")
+        sleep(2)
+        XCTAssertEqual(toggle.value as? String, "Off", "a cancelled Listen came back")
+        let demoProgress = app.staticTexts.matching(
+            NSPredicate(format: "identifier == 'practiceProgress' AND label BEGINSWITH 'Demo'")
+        ).firstMatch
+        XCTAssertFalse(demoProgress.exists, "a cancelled Listen played")
+
+        // One tap plays measures 2–3 of the right hand on the piano, the cursor following them.
+        playFromMenu("Clear demo-out log")
+        tap(toggle)
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "Listen did not play at once")
+        let following = app.staticTexts.matching(
+            NSPredicate(format: "identifier == 'practiceProgress' AND label BEGINSWITH 'Demo · m. '")
+        ).firstMatch
+        XCTAssertTrue(following.waitForExistence(timeout: 5), "the cursor did not follow")
+        XCTAssertTrue(following.label.hasSuffix("m. 2") || following.label.hasSuffix("m. 3"), following.label)
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 30), "the section did not finish")
+        let section = [67, 69, 71, 72, 72, 71, 69, 67].map { "+\($0) -\($0)" }.joined(separator: " ")
+        let expected = "cc123 " + section + " cc64 cc123"
+        XCTAssertEqual(waitForLog(timeout: 5) { $0 == expected }, expected)
+        snapshot("listen-section")
+    }
+
+    /// On the piece detail, sets the section to measures `from`–`to` (counted up from 1 and down from the end).
+    private func chooseSection(from: Int, to: Int) {
+        let section = app.buttons["detailSection"]
+        app.reveal(section)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: section)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 60), .completed, "the score was not read")
+        tap(section)
+        let start = app.steppers.matching(NSPredicate(format: "label BEGINSWITH 'From measure'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        for _ in 1..<from { start.buttons.element(boundBy: 1).tap() }
+        let end = app.steppers.matching(NSPredicate(format: "label BEGINSWITH 'To measure'")).firstMatch
+        for _ in 0..<20 where !end.label.hasSuffix(" \(to)") {
+            end.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(start.label.hasSuffix(" \(from)") && end.label.hasSuffix(" \(to)"), "\(start.label) \(end.label)")
+        tap(app.buttons["sectionDone"])
+    }
+
     /// R7.1 (A20): the piano's output is checked before each demo; refused, the demo plays here with a
     /// notice. A fault mid-demo stops that demo, and later demos play here until the piano is reconnected.
     func testDemoPlaysHereWhenThePianoOutputFails() {
@@ -406,17 +473,26 @@ final class FakePianoUITests: XCTestCase {
             .firstMatch
     }
 
-    /// Switches the transport's Demo toggle on or off.
+    /// Switches the transport's Listen toggle on or off. Listen plays at once; switched on, its demo is stopped so
+    /// the test plays it from the start.
     private func setDemo(_ on: Bool, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.buttons["demoToggle"]
         let value = on ? "On" : "Off"
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "no Demo toggle", file: file, line: line)
-        if toggle.value as? String != value {
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "no Listen toggle", file: file, line: line)
+        let switching = toggle.value as? String != value
+        if switching {
             tap(toggle, file: file, line: line)
         }
         let switched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
         XCTAssertEqual(
-            XCTWaiter.wait(for: [switched], timeout: 5), .completed, "Demo is not \(value)", file: file, line: line)
+            XCTWaiter.wait(for: [switched], timeout: 5), .completed, "Listen is not \(value)", file: file, line: line)
+        if on, switching {
+            XCTAssertTrue(
+                app.buttons["Pause"].waitForExistence(timeout: 10), "Listen did not play", file: file, line: line)
+            tap(app.buttons["Stop"], file: file, line: line)
+            XCTAssertTrue(
+                app.buttons["Play"].waitForExistence(timeout: 10), "the demo did not stop", file: file, line: line)
+        }
     }
 
     /// Ends the session from the transport's ⋯.
