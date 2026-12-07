@@ -1,0 +1,30 @@
+package pianocoach.drill
+
+/** MEI for one drill prompt: one clef, one whole note or chord, no time signature or bar line, for Verovio. */
+object DrillNotation {
+    /** The xml:id of the prompt's [index]th note, lowest first, so the screen can tint it. */
+    fun noteId(index: Int) = "drill-n$index"
+
+    fun mei(prompt: DrillPrompt): String {
+        val clef = if (prompt.clef == Clef.TREBLE) """clef.shape="G" clef.line="2"""" else """clef.shape="F" clef.line="4""""
+        val notes =
+            prompt.notes.sortedBy { it.midi }.mapIndexed { i, n ->
+                val accid =
+                    if (n.alter > 0) {
+                        """ accid="s""""
+                    } else if (n.alter < 0) {
+                        """ accid="f""""
+                    } else {
+                        ""
+                    }
+                """<note xml:id="${noteId(i)}" pname="${n.step.lowercaseChar()}" oct="${n.octave}"$accid${if (prompt.isChord) "" else """ dur="1""""}/>"""
+            }
+        val body = if (prompt.isChord) """<chord xml:id="drill-chord" dur="1">${notes.joinToString("")}</chord>""" else notes.single()
+        return """<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0"><music><body><mdiv><score>
+<scoreDef><staffGrp><staffDef n="1" lines="5" $clef/></staffGrp></scoreDef>
+<section><measure n="1" right="invis"><staff n="1"><layer n="1">$body</layer></staff></measure></section>
+</score></mdiv></body></music></mei>
+"""
+    }
+}
