@@ -342,7 +342,11 @@ final class FakePianoUITests: XCTestCase {
         XCTAssertFalse(score.exists, "the score loaded before the taps were answered")
         XCTAssertTrue(score.waitForExistence(timeout: 60), "the score did not load")
         sleep(2)
-        XCTAssertFalse(app.buttons["Pause"].exists, "a cancelled Listen played")
+        XCTAssertEqual(toggle.value as? String, "Off", "a cancelled Listen came back")
+        let demoProgress = app.staticTexts.matching(
+            NSPredicate(format: "identifier == 'practiceProgress' AND label BEGINSWITH 'Demo'")
+        ).firstMatch
+        XCTAssertFalse(demoProgress.exists, "a cancelled Listen played")
 
         // One tap plays measures 2–3 of the right hand on the piano, the cursor following them.
         playFromMenu("Clear demo-out log")
