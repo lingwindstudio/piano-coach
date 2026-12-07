@@ -806,6 +806,25 @@ try {
     Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
     Check ($inputLog -match 'DEBUG \[\d+\] Input method off for computer-keyboard notes') 'the input method is switched off while the computer keyboard plays notes on the practice page'
     Check ($inputLog -notmatch 'DEBUG \[\d+\] Key [A-Z] ') 'letter keys that are not played (typed text) are never written to the log'
+    # W37: text typed through the input method into the search box plays nothing; back on the score, restarting from the
+    # settings and playing straight after Done (no wait for the closing animation) is matched.
+    $typedBefore = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    (Find 'LibrarySearch').SetFocus()
+    Start-Sleep -Milliseconds 300
+    foreach ($k in 'NIHAO'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 80 }
+    Start-Sleep -Milliseconds 500
+    $typedAfter = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ($typedAfter -eq $typedBefore) "letters typed into the search box play no notes ($typedBefore → $typedAfter)"
+    Set-Text 'LibrarySearch' ''
+    Go-Page 'PracticeSettings'
+    (Find-Once 'RestartButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 300
+    (Find-Once 'SettingsDone').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    foreach ($k in 'ASDA'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 120 }
+    $again = Wait-Until { $t = Text 'ProgressText'; if ($t -like '*measure 2, beat 1*') { $t } } 15 'the restarted piece to move on to measure 2'
+    Check ([bool]$again) "notes played right after closing the settings are matched (W37): $again"
     Set-Text 'LibrarySearch' ''
     Select-Item 'HandsBox' 'Both'
     Select-Item 'ScoreBox' $scale
