@@ -1,5 +1,7 @@
 package io.github.lingshf.pianocoach.playback
 
+import android.content.res.AssetManager
+
 /** Oboe synth in libpianocoach_audio.so. Safe to call from any thread. */
 object NativeSynth : Synth {
     private val loadError: String? =
@@ -36,6 +38,31 @@ object NativeSynth : Synth {
 
     /** The velocity that marks a pedal command; its pitch is 1 for down, 0 for up. */
     private const val PEDAL = -2
+
+    /** Decodes the bundled piano samples and makes them the live sound (see [PianoSamples]); null on success, else why not. */
+    internal fun loadSamples(assets: AssetManager): String? =
+        loadError ?: nativeLoadSamples(assets)
+
+    /**
+     * Offline render for tests: [events] are (frame, pitch, velocity) triples in frame order, velocities as for the live
+     * synth (0 off, -1 all off, -2 pedal). [samples] picks the piano samples (null if they are not loaded) or the
+     * additive tone.
+     */
+    internal fun render(
+        rate: Int,
+        events: IntArray,
+        frames: Int,
+        samples: Boolean,
+    ): FloatArray? = if (loaded) nativeRender(rate, events, frames, samples) else null
+
+    @JvmStatic private external fun nativeLoadSamples(assets: AssetManager): String?
+
+    @JvmStatic private external fun nativeRender(
+        rate: Int,
+        events: IntArray,
+        frames: Int,
+        samples: Boolean,
+    ): FloatArray?
 
     @JvmStatic private external fun nativeStart(): Boolean
 

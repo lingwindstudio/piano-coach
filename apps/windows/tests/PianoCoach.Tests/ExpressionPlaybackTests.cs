@@ -84,6 +84,35 @@ public class ExpressionPlaybackTests
     }
 
     [Fact]
+    public void ALevelWrittenInsideAHairpinEndsItAndHolds()
+    {
+        // p + crescendo at 0, f at 2, mf at 3, wedge stop at 4: the ramp reaches f, then mf holds past the stop.
+        const string Xml = """
+            <score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+            <part id="P1"><measure number="1"><attributes><divisions>2</divisions></attributes>
+            <direction><direction-type><dynamics><p/></dynamics></direction-type></direction>
+            <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>
+            <direction><direction-type><dynamics><f/></dynamics></direction-type></direction>
+            <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration></note>
+            <direction><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+            <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration></note>
+            </measure><measure number="2">
+            <direction><direction-type><wedge type="stop"/></direction-type></direction>
+            <note><pitch><step>F</step><octave>4</octave></pitch><duration>8</duration></note>
+            </measure></part></score-partwise>
+            """;
+        var score = PerformanceScore.TryParse(Xml)!;
+
+        Assert.Equal(54, score.Velocity(0));
+        Assert.Equal(75, score.Velocity(1));
+        Assert.Equal(96, score.Velocity(2));
+        Assert.Equal(80, score.Velocity(3.5));
+        Assert.Equal(80, score.Velocity(4.5));
+        Assert.Equal(80, score.Velocity(7));
+    }
+
+    [Fact]
     public async Task ThePlayerSendsVelocityAndPedalAndLeavesTheLiftToAllNotesOff()
     {
         var output = new Recording();

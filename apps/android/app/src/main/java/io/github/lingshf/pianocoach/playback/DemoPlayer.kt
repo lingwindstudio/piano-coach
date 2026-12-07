@@ -210,9 +210,10 @@ object DemoSchedule {
  * The score's pedal and dynamics in performance quarters (AN36), for Demo and Listen; never graded (R8).
  * [pedals] are the pedal changes in time order, each as its list of states (a change is up, then down).
  * Dynamics are global to the piano: the last level mark sets the level ([LEVELS], as on Apple);
- * sf-type marks only strike the notes they are on (at ff; fp at f, then p); a hairpin ramps to the
- * next level written up to 2 quarters after its end, else one step ([STEP]), and holds it until the
- * next level mark; an accent adds [ACCENT], a marcato [MARCATO]. Unmarked music plays at [UNMARKED].
+ * sf-type marks only strike the notes they are on (at ff; fp at f, then p); a hairpin ramps from the
+ * level sounding at its start (a previous hairpin's, unless a level is written since) to the next
+ * level written up to 2 quarters after its end, else one step ([STEP]), and holds it until the next
+ * level mark or hairpin; an accent adds [ACCENT], a marcato [MARCATO]. Unmarked music plays at [UNMARKED].
  */
 internal class Expression private constructor(
     val pedals: List<Pair<Double, List<Boolean>>>,
@@ -228,15 +229,7 @@ internal class Expression private constructor(
         id: String,
     ): Int {
         strikes.lastOrNull { kotlin.math.abs(it.first - q) < EPS }?.let { return it.second }
-        // The last hairpin rules until a level is written after its start; past its end it holds its end.
-        val ramp = ramps.lastOrNull { q >= it.from - EPS }
-        val written = levels.lastOrNull { it.first <= q + EPS }
-        val base =
-            when {
-                ramp == null || (written != null && written.first > ramp.from + EPS) -> written?.second ?: UNMARKED
-                q >= ramp.to -> ramp.end
-                else -> (ramp.start + (ramp.end - ramp.start) * (q - ramp.from) / (ramp.to - ramp.from)).roundToInt()
-            }
+        val base = level(q, levels, ramps).roundToInt()
         val artics = articulations[id].orEmpty()
         val accent =
             when {
@@ -257,6 +250,24 @@ internal class Expression private constructor(
         private val ACCENTED = setOf("sf", "sfz", "sffz", "fz", "ffz", "rf", "rfz", "sfp", "sfpp", "fp", "fzp")
         private val AFTER = mapOf("sfp" to "p", "fp" to "p", "fzp" to "p", "sfpp" to "pp")
         private val MEASURE_BEAT = Regex("^(\\d+)m\\+([\\d.]+)$")
+
+        /**
+         * The dynamic level at [q]: the last hairpin rules until a level is written after its start; past
+         * its end it holds its end. Otherwise the last written level, or [UNMARKED].
+         */
+        private fun level(
+            q: Double,
+            levels: List<Pair<Double, Int>>,
+            ramps: List<Ramp>,
+        ): Double {
+            val ramp = ramps.lastOrNull { q >= it.from - EPS }
+            val written = levels.lastOrNull { it.first <= q + EPS }
+            return when {
+                ramp == null || (written != null && written.first > ramp.from + EPS) -> (written?.second ?: UNMARKED).toDouble()
+                q >= ramp.to -> ramp.end.toDouble()
+                else -> ramp.start + (ramp.end - ramp.start) * (q - ramp.from) / (ramp.to - ramp.from)
+            }
+        }
 
         /** How much of its written length a note with [artics] sounds, or null for all of it. */
         fun lengthFactor(artics: Set<String>): Double? =
@@ -332,7 +343,8 @@ internal class Expression private constructor(
                 val up = p.mark.kind == MarkKind.CRESCENDO
                 if (!up && p.mark.kind != MarkKind.DIMINUENDO) continue
                 val end = p.end?.takeIf { it > p.q } ?: continue
-                val from = levels.lastOrNull { it.first <= p.q + EPS }?.second ?: UNMARKED
+                // Starts where the music is: a previous hairpin's level unless a level is written since (#257 R1).
+                val from = level(p.q, levels, ramps).roundToInt()
                 val target = levels.firstOrNull { it.first > p.q + EPS && it.first <= end + 2 }
                 val to = target?.second ?: (from + if (up) STEP else -STEP).coerceIn(1, 127)
                 ramps += Ramp(p.q, end, from, to)

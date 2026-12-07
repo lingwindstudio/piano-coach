@@ -108,6 +108,40 @@ class DemoExpressionTest {
         assertEquals(listOf(80, 72, 64, 64, 64, 64, 64, 64), steps.filter { it.on.isNotEmpty() }.map { it.velocities.single() })
     }
 
+    private fun hairpins(vararg marks: MeiMark) =
+        schedule(mei(listOf(MeiMark(MarkKind.DYNAMIC, "m1", tstamp = 1.0, text = "mf")) + marks))
+            .filter { it.on.isNotEmpty() }
+            .map { it.velocities.single() }
+
+    @Test
+    fun aFollowingHairpinStartsFromTheLevelThePreviousOneLeft() {
+        // #257 R1: adjacent, crescendo over quarters 0 to 2 (80 to 96), diminuendo over 4 to 6 (96 to 80).
+        assertEquals(
+            listOf(80, 88, 96, 96, 96, 88, 80, 80),
+            hairpins(
+                MeiMark(MarkKind.CRESCENDO, "m1", tstamp = 1.0, tstamp2 = "0m+3"),
+                MeiMark(MarkKind.DIMINUENDO, "m2", tstamp = 1.0, tstamp2 = "0m+3"),
+            ),
+        )
+        // Separated, with held music between: the diminuendo over 5 to 7 still starts at 96.
+        assertEquals(
+            listOf(80, 88, 96, 96, 96, 96, 88, 80),
+            hairpins(
+                MeiMark(MarkKind.CRESCENDO, "m1", tstamp = 1.0, tstamp2 = "0m+3"),
+                MeiMark(MarkKind.DIMINUENDO, "m2", tstamp = 2.0, tstamp2 = "0m+4"),
+            ),
+        )
+        // A level written since resets it: crescendo over 0 to 1, p at 4, then the diminuendo goes 49 to 33.
+        assertEquals(
+            listOf(80, 96, 96, 96, 49, 41, 33, 33),
+            hairpins(
+                MeiMark(MarkKind.CRESCENDO, "m1", tstamp = 1.0, tstamp2 = "0m+2"),
+                MeiMark(MarkKind.DYNAMIC, "m2", tstamp = 1.0, text = "p"),
+                MeiMark(MarkKind.DIMINUENDO, "m2", tstamp = 1.0, tstamp2 = "0m+3"),
+            ),
+        )
+    }
+
     @Test
     fun staccatoShortensTheNote() {
         val steps = schedule(mei(emptyList(), mapOf("a2" to setOf("stacc"), "a3" to setOf("stacciss"))))

@@ -1,13 +1,13 @@
 /// A note to start or stop, or the sustain pedal, on a `NoteOutput`.
-
-/// The demo's position in a `PlaybackSchedule` and the notes it has sounded. Platform-free so the
-/// pause/resume and seek behaviour is tested with a fake output; `DemoPlayer` only applies the actions.
 public enum NoteAction: Sendable, Hashable {
     case on(pitch: UInt8, velocity: UInt8)
     case off(pitch: UInt8)
     /// Sustain (CC64) down or up.
     case pedal(down: Bool)
 }
+
+/// The demo's position in a `PlaybackSchedule` and the notes it has sounded. Platform-free so the
+/// pause/resume and seek behaviour is tested with a fake output; `DemoPlayer` only applies the actions.
 public struct DemoCursor: Sendable {
     public let schedule: PlaybackSchedule
     /// Where play starts and ends: the whole piece, or a section's span.
