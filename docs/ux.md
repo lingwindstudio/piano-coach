@@ -90,6 +90,42 @@ The catalog and its rules are D12 in [domain.md](domain.md); the data is `fixtur
   builds.
 - **Attribution.** Each piece's `attribution` line shows on its detail screen and on the About screen.
 
+## Note reading drill
+
+Backlog P3. A one-minute set of single notes and chords to read and play; it never touches a piece's history or stars.
+
+- **Entry.** A **Note reading** card on Home shows the last set ("92 % · 1.4 s · Bass") and **Start a set**. It is not a
+  top-level destination.
+- **Screen.** Like the practice screen, full screen: top bar with back, "Note reading", the level name and the piano
+  status dot; one staff in the middle, a single clef with one whole note or chord and no time signature, engraved by
+  Verovio and large; underneath, a quiet line "12 · 92 %" and a thin bar for the time left; the keyboard toggle.
+- **Levels.** Each level adds to the notes of the levels before it:
+  1. *Treble*: naturals C4–G5, treble clef.
+  2. *Bass*: naturals F2–C4, bass clef (C4 is shown on either clef).
+  3. *Ledger lines*: naturals A5–C6 (treble) and C2–E2 (bass).
+  4. *Accidentals*: any of those notes a semitone up with a sharp or down with a flat, when that is a black key.
+  5. *Chords*: two- or three-note chords on one clef from the naturals of levels 1–3, spanning at most an octave.
+  Key signatures come later.
+- **Prompts.** Half of the prompts, on average, come from the current level's new notes, the rest from the whole range.
+  A prompt is never the same as the one before. A missed prompt comes back once within the next three.
+- **Adapting.** Five prompts in a row right at the first try raise the level (up to 5). Two misses among the last four
+  prompts lower it (down to 1). Either change starts the count again. A set starts at the level the profile's last set
+  ended on, else level 1.
+- **Answering.** A note is right when its exact pitch (octave included) is played. The first key pressed answers a single
+  note. A chord is right when all its notes are down together. A key that is not in the prompt is a miss: the
+  prompt's notes tint the error colour for a moment, a small label names what was played ("You played E4"), and the
+  prompt stays until it is played right. Each prompt counts at most one miss. A right answer tints the notes in the
+  accent colour briefly and the next prompt follows. Response time runs from the prompt appearing to the right answer.
+- **The set.** The minute starts with the first prompt. A prompt still open when it ends does not count. Leaving early
+  keeps nothing. The summary shows prompts answered, accuracy (right at the first try / answered), median response
+  time, the level reached and up to three notes missed most ("F2 · 2"), with **Again** and **Back**. There are no stars.
+- **Saved per profile.** Each finished set: when, answered, right at the first try, median response time, the level at
+  the start and the end, and the misses per note. History lists the sets under **Note reading**, newest first. Deleting
+  a profile deletes its sets.
+- **Acceptance.** Unit tests for the level contents, prompt choice, adapting, answering and the summary; an E2E with the
+  fake piano that plays right and wrong answers, sees the level rise, finishes a set and finds it on Home and in
+  History for that profile only.
+
 ## Visual style
 
 - One palette and type scale for every platform, in light and dark themes, following the Principle.
