@@ -10,7 +10,10 @@ public enum NoteAction: Sendable, Hashable {
 }
 public struct DemoCursor: Sendable {
     public let schedule: PlaybackSchedule
-    public private(set) var positionMs: Double = 0
+    /// Where play starts and ends: the whole piece, or a section's span.
+    public let startMs: Double
+    public let endMs: Double
+    public private(set) var positionMs: Double
     public private(set) var sounding: Set<UInt8> = []
     /// Whether the output was told the pedal is down.
     public private(set) var pedalDown = false
@@ -41,29 +44,40 @@ public struct DemoCursor: Sendable {
     /// The pedal as the cues played so far leave it, restored on `resume`.
     private var scorePedalDown = false
 
-    public init(schedule: PlaybackSchedule) {
+    /// `span` limits play to part of the piece (a section): notes starting outside it do not sound.
+    public init(schedule: PlaybackSchedule, span: Range<Double>? = nil) {
         self.schedule = schedule
-        let notes = schedule.notes.flatMap { note in
+        startMs = span?.lowerBound ?? 0
+        endMs = span?.upperBound ?? schedule.durationMs
+        positionMs = startMs
+        let notes = schedule.notes.filter { span?.contains($0.startMs) ?? true }.flatMap { note in
             [
                 Cue(timeMs: note.startMs, change: .on(note.pitch, velocity: note.velocity)),
                 Cue(timeMs: note.endMs, change: .off(note.pitch)),
             ]
         }
-        let pedals = schedule.pedals.map { Cue(timeMs: $0.timeMs, change: .pedal(down: $0.down)) }
-        cues = (notes + pedals).enumerated()
+        let pedals = schedule.pedals.filter { pedal in span.map { pedal.timeMs < $0.upperBound } ?? true }.map {
+            Cue(timeMs: $0.timeMs, change: .pedal(down: $0.down))
+        }
+        let cues = (notes + pedals).enumerated()
             .sorted {
                 ($0.element.timeMs, $0.element.change.rank, $0.offset) < (
                     $1.element.timeMs, $1.element.change.rank, $1.offset
                 )
             }
             .map(\.element)
+        self.cues = cues
+        nextCue = cues.firstIndex { $0.timeMs >= startMs } ?? cues.count
+        scorePedalDown = cues[..<nextCue].reduce(false) { down, cue in
+            if case .pedal(let pressed) = cue.change { pressed } else { down }
+        }
     }
 
-    public var isAtEnd: Bool { positionMs >= schedule.durationMs }
+    public var isAtEnd: Bool { positionMs >= endMs }
 
-    /// Moves forward to `ms`, returning the note changes due on the way.
+    /// Moves forward to `ms`, no further than the end, returning the note changes due on the way.
     public mutating func advance(to ms: Double) -> [NoteAction] {
-        positionMs = max(positionMs, ms)
+        positionMs = min(max(positionMs, ms), endMs)
         var actions: [NoteAction] = []
         while nextCue < cues.count, cues[nextCue].timeMs <= positionMs {
             switch cues[nextCue].change {
@@ -102,7 +116,8 @@ public struct DemoCursor: Sendable {
             if case .on = $0.change { $0.timeMs == positionMs } else { false }
         }
         let held = schedule.notes.filter {
-            $0.endMs > positionMs && ($0.startMs < positionMs || (onsetPlayed && $0.startMs == positionMs))
+            $0.startMs >= startMs && $0.endMs > positionMs
+                && ($0.startMs < positionMs || (onsetPlayed && $0.startMs == positionMs))
         }
         var actions: [NoteAction] = scorePedalDown && !pedalDown ? setPedal(true) : []
         for note in held where !sounding.contains(note.pitch) {

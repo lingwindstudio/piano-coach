@@ -33,9 +33,11 @@ final class DemoPlayer {
 
     var durationMs: Double { cursor?.schedule.durationMs ?? 0 }
 
-    func load(_ schedule: PlaybackSchedule) {
+    /// Loads the piece, or only `span` of it (a section).
+    func load(_ schedule: PlaybackSchedule, span: Range<Double>? = nil) {
         stop()
-        cursor = DemoCursor(schedule: schedule)
+        cursor = DemoCursor(schedule: schedule, span: span)
+        positionMs = cursor?.startMs ?? 0
     }
 
     func play(through newOutput: NoteOutput) {
@@ -47,7 +49,8 @@ final class DemoPlayer {
         }
         output = newOutput
         if cursor?.isAtEnd == true {
-            apply(cursor?.seek(to: 0) ?? [])
+            apply(cursor?.seek(to: cursor?.startMs ?? 0) ?? [])
+            positionMs = cursor?.positionMs ?? 0
         }
         state = .playing
         rebase()
@@ -74,12 +77,12 @@ final class DemoPlayer {
     func stop() {
         ticker?.cancel()
         ticker = nil
-        apply(cursor?.seek(to: 0) ?? [])
+        apply(cursor?.seek(to: cursor?.startMs ?? 0) ?? [])
         if state != .stopped {
             output?.endDemo()
         }
         state = .stopped
-        positionMs = 0
+        positionMs = cursor?.startMs ?? 0
         highlighted = []
         currentMeasureID = nil
     }

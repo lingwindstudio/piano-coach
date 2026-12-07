@@ -1,13 +1,17 @@
 import UIKit
 import XCTest
 
-/// The demo on the longest pieces stays responsive (the Windows app hung on Clair de lune): Demo pressed while
-/// the score loads, right after it loads, and again after Stop and Play.
+/// The demo on the longest pieces stays responsive (the Windows app hung on Clair de lune): Listen pressed while
+/// the score loads (held back by `-uiTestScoreLoadDelay`, so the taps really land during the load), right after
+/// it loads, and again after Stop and Play.
 @MainActor
 final class LongScoreDemoUITests: XCTestCase {
     private var app: XCUIApplication!
 
     /// Search text and the start of the Library row of each piece, the largest scores first.
+    /// Seconds the first layout is held back: room for the taps below, each answered within 5 s.
+    private static let loadDelay = 20
+
     private let pieces = [
         ("Clair de lune", "Clair de lune"),
         ("Presto agitato", "Moonlight Sonata"),
@@ -23,7 +27,9 @@ final class LongScoreDemoUITests: XCTestCase {
         for (search, title) in pieces {
             app = XCUIApplication()
             // No piano: the demo plays on this device.
-            app.launchArguments = ["-fakePiano", "NO", "-uiTestFreshData", "YES"]
+            app.launchArguments = [
+                "-fakePiano", "NO", "-uiTestFreshData", "YES", "-uiTestScoreLoadDelay", "\(Self.loadDelay)",
+            ]
             app.launch()
             open(search: search, title: title)
             demo(title)
@@ -47,25 +53,30 @@ final class LongScoreDemoUITests: XCTestCase {
         let toggle = app.buttons["demoToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "\(title): the practice screen did not open")
 
-        // During the load: Demo pressed three times, each answered at once.
-        let loading = !app.scrollViews["scoreScroll"].exists
+        // During the load: Listen pressed three times, each answered at once; the last one is queued.
+        let score = app.scrollViews["scoreScroll"]
+        XCTAssertFalse(score.exists, "\(title): the score loaded before the taps")
         for _ in 0..<3 {
-            flip(toggle, "\(title): Demo did not answer while loading")
+            flip(toggle, "\(title): Listen did not answer while loading")
         }
-        // Play pressed while the score may still be loading is ignored or starts the demo; either way the screen
-        // answers below.
-        let play = app.buttons["Play"]
-        if play.exists { play.tap() }
-        XCTAssertTrue(
-            app.scrollViews["scoreScroll"].waitForExistence(timeout: 120), "\(title): the score did not load")
-        XCTAssertEqual(app.state, .runningForeground, title)
+        XCTAssertFalse(score.exists, "\(title): the score loaded before the taps were answered")
+        XCTAssertEqual(toggle.value as? String, "On", title)
+        add(attachment("\(title) Listen queued during the load"))
 
-        // Right after the load: Demo off, then on (stopped), then Play.
-        if toggle.value as? String == "On" {
-            flip(toggle, "\(title): Demo did not turn off after loading")
+        // Once loaded, the queued Listen plays, and the screen keeps answering.
+        XCTAssertTrue(score.waitForExistence(timeout: 120), "\(title): the score did not load")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "\(title): the queued Listen did not play")
+        XCTAssertEqual(app.state, .runningForeground, title)
+        keyboardAnswers(title)
+
+        // Right after the load: Listen off, then on again plays at once.
+        flip(toggle, "\(title): Listen did not turn off")
+        respond(within: 10, "\(title): Listen did not play") {
+            toggle.tap()
+        } until: {
+            app.buttons["Pause"].exists
         }
-        flip(toggle, "\(title): Demo did not turn on after loading")
-        self.play(title)
+        keyboardAnswers(title)
 
         // Stop and play again.
         respond(within: 5, "\(title): Stop did not stop the demo") {
@@ -80,10 +91,10 @@ final class LongScoreDemoUITests: XCTestCase {
             app.buttons["Play"].exists
         }
         XCTAssertEqual(app.state, .runningForeground, title)
-        add(attachment("\(title) \(loading ? "Demo pressed during the load" : "loaded before Demo")"))
+        add(attachment("\(title) after Stop"))
     }
 
-    /// Taps the Demo toggle and waits for its value to change.
+    /// Taps the Listen toggle and waits for its value to change.
     private func flip(_ toggle: XCUIElement, _ message: String) {
         let before = toggle.value as? String
         respond(within: 5, message) {
