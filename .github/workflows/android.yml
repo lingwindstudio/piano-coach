@@ -66,6 +66,12 @@ jobs:
           "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format" \
             --dry-run --Werror app/src/main/cpp/synth.cpp app/src/main/cpp/verovio_jni.cpp
 
+      - name: Python format and lint (our tools, the shared fixture-tools rules)
+        run: |
+          python3 -m venv /tmp/ruff && /tmp/ruff/bin/pip install -q "ruff==0.17.*"
+          /tmp/ruff/bin/ruff format --check --config ../../fixtures/tools/ruff.toml tools
+          /tmp/ruff/bin/ruff check --config ../../fixtures/tools/ruff.toml tools
+
       - name: Core tests (shared fixtures, JVM)
         run: ./gradlew :core:score:test :core:input:test :core:practice:test --console=plain
 
