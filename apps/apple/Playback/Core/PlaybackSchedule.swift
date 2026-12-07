@@ -145,6 +145,13 @@ public struct PlaybackSchedule: Sendable {
         return measures[first].timeMs..<max(endMs, measures[first].timeMs)
     }
 
+    /// What Listen plays for an optional section: the whole piece when none is chosen, the section's span,
+    /// or nothing when a chosen section is never played in that order (never the whole piece instead).
+    public func listenRange(of section: Section?, measureNumbers: [String: Int]) -> ListenRange {
+        guard let section else { return .wholePiece }
+        return span(of: section, measureNumbers: measureNumbers).map(ListenRange.section) ?? .unplayable
+    }
+
     /// Notes already started and still held at `timeMs`, to re-sound them when playback resumes.
     public func notesSounding(at timeMs: Double) -> [ScheduledNote] {
         notes.filter { $0.startMs < timeMs && $0.endMs > timeMs }
@@ -230,5 +237,21 @@ struct Dynamics {
     func velocity(at timeMs: Double, staff: Int) -> UInt8? {
         guard let k = moments.lastIndex(where: { $0.timeMs <= timeMs + Self.toleranceMs }) else { return nil }
         return moments[k].byStaff[staff] ?? moments[k].first
+    }
+}
+
+/// What Listen plays: see `PlaybackSchedule.listenRange(of:measureNumbers:)`.
+public enum ListenRange: Equatable, Sendable {
+    case wholePiece
+    case section(Range<Double>)
+    case unplayable
+
+    /// The span to give `DemoCursor`; `nil` (the whole piece) only when no section was chosen.
+    public var span: Range<Double>? {
+        switch self {
+        case .wholePiece: nil
+        case .section(let span): span
+        case .unplayable: 0..<0
+        }
     }
 }

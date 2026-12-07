@@ -100,6 +100,8 @@ struct ScoreScreen: View {
     @State private var listenQueued = false
     /// The hands and span the demo has loaded, so an unchanged choice does not stop it.
     @State private var demoLoaded: DemoChoice?
+    /// Shown when Listen is tapped for a section that is never played in that order.
+    @State private var unplayableNotice: String?
     /// The reported session's hotspot measures (MEI ids), tinted beside its report until practice starts (R10.6).
     @State private var hotspotTint: Set<String> = []
 
@@ -1203,16 +1205,19 @@ struct ScoreScreen: View {
         guard let score else { return }
         let schedule = PlaybackSchedule(
             timemap: score.timemap, mei: score.mei, pitches: score.pitches, hands: practice.hands)
-        let span = practice.section.flatMap { schedule.span(of: $0, measureNumbers: score.mei.measureNumberByID) }
-        let choice = DemoChoice(hands: practice.hands, span: span)
+        let range = schedule.listenRange(of: practice.section, measureNumbers: score.mei.measureNumberByID)
+        let choice = DemoChoice(hands: practice.hands, range: range)
         guard choice != demoLoaded else { return }
         demoLoaded = choice
-        demo.load(schedule, span: span)
+        demo.load(schedule, span: range.span)
+        if range != .unplayable, demoError != nil, demoError == unplayableNotice {
+            showDemoNotice(nil)
+        }
     }
 
     private struct DemoChoice: Equatable {
         var hands: HandSelection
-        var span: Range<Double>?
+        var range: ListenRange
     }
 
     /// Nothing plays or counts in the background: the audio background mode is only there so CoreMIDI
@@ -1228,6 +1233,16 @@ struct ScoreScreen: View {
 
     /// A connected piano plays the demo itself (no sound here); with no piano it plays on this device.
     private func playDemo() {
+        // A chosen section that is never played in that order plays nothing, rather than the whole piece.
+        if demoLoaded?.range == .unplayable, let section = practice.section {
+            demo.stop()
+            unplayableNotice = String(
+                localized:
+                    "Measures \(section.from)–\(section.to) are never played in that order. Choose another section to listen to."
+            )
+            showDemoNotice(unplayableNotice)
+            return
+        }
         following = true
         demoPausedByPiano = false
         // The piano's output is checked first; if it can't be used the demo plays here, saying why (R7.1).

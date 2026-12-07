@@ -60,4 +60,36 @@ struct PlaybackSectionTests {
         #expect(played == ["+64", "+67", "-64", "-67", "pedal-"], "\(played)")
         #expect(cursor.isAtEnd && cursor.positionMs == 1500)
     }
+
+    /// M0 #266 R1: with repeats the ends move independently, so a chosen section may never be played in that
+    /// order. It then plays nothing; only no section at all plays the whole piece.
+    @Test func anUnplayableSectionPlaysNothingRatherThanTheWholePiece() throws {
+        let meiXML = PlaybackExpressionTests.mei.replacingOccurrences(
+            of: "</measure></section>",
+            with: """
+                </measure><measure xml:id="m2" n="2"><staff n="1"><layer n="1">
+                <rest dur="1"/></layer></staff></measure></section>
+                """)
+        let map = PlaybackExpressionTests.timemap.replacingOccurrences(
+            of: #"{"qstamp":8,"tstamp":6000}]"#,
+            with: #"{"qstamp":8,"tstamp":6000,"measureOn":"m2"},{"qstamp":12,"tstamp":10000}]"#)
+        let mei = try MEIIndex(mei: Data(meiXML.utf8))
+        let schedule = PlaybackSchedule(
+            timemap: try TimemapEntry.decode(Data(map.utf8)), mei: mei, pitches: PlaybackExpressionTests.pitches)
+        #expect(schedule.measures.map { mei.measureNumberByID[$0.measureID] } == [1, 1, 2])
+        func attacks(_ range: ListenRange) -> Int {
+            var cursor = DemoCursor(schedule: schedule, span: range.span)
+            return cursor.advance(to: .infinity).filter { if case .on = $0 { true } else { false } }.count
+        }
+
+        let unplayable = schedule.listenRange(of: Section(from: 2, to: 1), measureNumbers: mei.measureNumberByID)
+        #expect(unplayable == .unplayable)
+        #expect(attacks(unplayable) == 0)
+        let whole = schedule.listenRange(of: nil, measureNumbers: mei.measureNumberByID)
+        #expect(whole == .wholePiece)
+        #expect(attacks(whole) == 6)
+        #expect(
+            schedule.listenRange(of: Section(from: 1, to: 2), measureNumbers: mei.measureNumberByID)
+                == .section(0..<10000))
+    }
 }
