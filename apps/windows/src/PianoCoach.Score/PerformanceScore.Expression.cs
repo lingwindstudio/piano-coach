@@ -196,6 +196,7 @@ public sealed partial class PerformanceScore
     /// <summary>
     /// Turns the directions (in performance order) into pedal changes and a velocity curve. A hairpin ramps from the
     /// level at its start to the next marked level within a measure of its end, or one step (±16) if none is marked.
+    /// A level written inside the hairpin ends it there and holds.
     /// </summary>
     private static (IReadOnlyList<PedalChange>, List<(double, double, bool)>, Dictionary<double, int>) Interpret(List<(Frac At, Expression Mark)> marks)
     {
@@ -227,21 +228,40 @@ public sealed partial class PerformanceScore
         var levels = new List<(double Q, double Velocity, bool Ramp)> { (0, DefaultVelocity, false) };
         var accents = new Dictionary<double, int>();
         double current = DefaultVelocity;
+
+        // A hairpin's end level is only added once the hairpin is reached; a level written before then cuts it short.
+        (double End, double Target)? pending = null;
+        void Reach(double q)
+        {
+            if (pending is { } p && q >= p.End - 1e-9)
+            {
+                levels.Add((p.End, p.Target, false));
+                current = p.Target;
+                pending = null;
+            }
+        }
+
+        void SetLevel(double q, double velocity)
+        {
+            pending = null;
+            current = velocity;
+            levels.Add((q, current, false));
+        }
+
         for (var i = 0; i < ordered.Count; i++)
         {
             var (q, mark, _) = ordered[i];
+            Reach(q);
             switch (mark.Kind)
             {
                 case ExpressionKind.Level:
-                    current = mark.Velocity;
-                    levels.Add((q, current, false));
+                    SetLevel(q, mark.Velocity);
                     break;
                 case ExpressionKind.Accent:
                     accents[Math.Round(q, 6)] = mark.Velocity;
                     if (mark.After > 0)
                     {
-                        current = mark.After;
-                        levels.Add((q, current, false));
+                        SetLevel(q, mark.After);
                     }
 
                     break;
@@ -256,8 +276,7 @@ public sealed partial class PerformanceScore
                     if (end > q)
                     {
                         levels.Add((q, current, true));
-                        levels.Add((end, target, false));
-                        current = target;
+                        pending = (end, target);
                     }
 
                     break;
@@ -265,6 +284,8 @@ public sealed partial class PerformanceScore
                     break;
             }
         }
+
+        Reach(double.MaxValue);
 
         return (pedals, [.. levels.Select((l, i) => (l, i)).OrderBy(x => x.l.Q).ThenBy(x => x.i).Select(x => x.l)], accents);
     }
