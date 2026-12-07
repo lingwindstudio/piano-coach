@@ -110,12 +110,12 @@ public sealed class ScoreLoader : IDisposable
     });
 
     /// <summary>Lays a loaded score out again at another page width (see <see cref="ScoreDocument.Render"/>).</summary>
-    public Task<IReadOnlyList<SvgForDirect2D.Page>> RenderAsync(string musicXml, int pageWidth) => Task.Run(() =>
+    public Task<IReadOnlyList<SvgForDirect2D.Page>> RenderAsync(string musicXml, int pageWidth, IReadOnlyList<string>? measureIds = null) => Task.Run(() =>
     {
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return ScoreDocument.Render(_toolkit, musicXml, pageWidth);
+            return ScoreDocument.Render(_toolkit, musicXml, pageWidth, measureIds: measureIds);
         }
     });
 

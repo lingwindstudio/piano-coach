@@ -181,7 +181,7 @@ public sealed partial class MainWindow
         }
 
         _scoreXml = xml;
-        Score.Rerender(width => loader.RenderAsync(xml, width));
+        Score.Rerender(width => loader.RenderAsync(xml, width, score.Timeline.MeasureIds));
         _previewOf = null;
         RefreshPreview();
     }

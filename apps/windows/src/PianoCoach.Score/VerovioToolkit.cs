@@ -35,13 +35,29 @@ public sealed partial class VerovioToolkit : IDisposable
     public string Version => Str(Native.GetVersion(Handle));
 
     /// <summary>Same options as fixtures/tools/export_verovio.py (xmlIdSeed 1) plus layout options.</summary>
+    /// <remarks>
+    /// Verovio's id counter is per thread, and a thread's first element reseeds it at random, which would undo the
+    /// xmlIdSeed set here on a thread that has not made one yet (the loader runs on pool threads): such a thread first
+    /// loads a one-note score, so its ids follow the seed. Every caller loads a score after setting the options.
+    /// </remarks>
     public void SetOptions(System.Text.Json.Nodes.JsonObject options)
     {
+        if (!t_madeElements)
+        {
+            Native.LoadData(Handle, WarmUpScore);
+            t_madeElements = true;
+        }
+
         if (!Native.SetOptions(Handle, options.ToJsonString()))
         {
             throw new ArgumentException("Verovio rejected the options.");
         }
     }
+
+    [ThreadStatic]
+    private static bool t_madeElements;
+
+    private const string WarmUpScore = """<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0"><music><body><mdiv><score><scoreDef><staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2"/></staffGrp></scoreDef><section><measure n="1"><staff n="1"><layer n="1"><note pname="c" oct="4" dur="4"/></layer></staff></measure></section></score></mdiv></body></music></mei>""";
 
     public void LoadData(string data)
     {

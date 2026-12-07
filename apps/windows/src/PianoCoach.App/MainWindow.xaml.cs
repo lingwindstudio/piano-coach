@@ -640,7 +640,7 @@ public sealed partial class MainWindow : Window
         var loader = _loader!;
         _score = score;
         UseFingeringOf(score);
-        Score.SetPages(_score.Pages, width => loader.RenderAsync(score.MusicXml, width));
+        Score.SetPages(_score.Pages, width => loader.RenderAsync(score.MusicXml, width, score.Timeline.MeasureIds));
         RefreshPreview();
         var attribution = (_selection.CurrentKey as ScoreEntry)?.Attribution;
         ScoreAttribution.Text = attribution ?? "";
