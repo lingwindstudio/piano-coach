@@ -326,7 +326,9 @@ final class FakePianoUITests: XCTestCase {
         connectOnDetail()
         tapOnDetail(app.buttons["Right"])
         chooseSection(from: 2, to: 3)
-        app.startFromDetail()
+        // Into practice without waiting for the score, which loads behind it.
+        app.reveal(app.buttons["detailStart"])
+        tap(app.buttons["detailStart"])
 
         // While the score loads: Listen is queued, and tapped again, cancelled; nothing plays once it is loaded.
         let toggle = app.buttons["demoToggle"]
