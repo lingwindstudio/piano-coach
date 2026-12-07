@@ -34,7 +34,9 @@ target_link_options(pianocoach_score PRIVATE ${PAGE_FLAGS})
 
 # --- Oboe synth for demo playback and the on-screen keyboard ---------------------------------
 find_package(oboe REQUIRED CONFIG)
-add_library(pianocoach_audio SHARED synth.cpp)
-target_link_libraries(pianocoach_audio PRIVATE oboe::oboe log)
+add_library(pianocoach_audio SHARED synth.cpp vorbis.cpp)
+# Third-party decoder: built as shipped, its warnings are not ours.
+set_source_files_properties(vorbis.cpp PROPERTIES COMPILE_OPTIONS "-w")
+target_link_libraries(pianocoach_audio PRIVATE oboe::oboe android log)
 target_compile_options(pianocoach_audio PRIVATE -Wall -Wextra -Werror)
 target_link_options(pianocoach_audio PRIVATE ${PAGE_FLAGS})

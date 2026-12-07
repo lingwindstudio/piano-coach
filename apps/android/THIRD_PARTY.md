@@ -9,6 +9,8 @@
 | [AndroidSVG](https://github.com/BigBadaboom/androidsvg) | 1.4 | Apache-2.0 | AAR |
 | AndroidX, Jetpack Compose, Kotlin, kotlinx | see `gradle/libs.versions.toml` | Apache-2.0 | Maven dependencies |
 | libc++ (`libc++_shared.so`, Android NDK) | NDK 27.2.12479018 | Apache-2.0 with LLVM exception | shared library |
+| [Salamander Grand Piano V3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm (piano sound) | commit `3382bf9` | CC BY 3.0 | 120 trimmed Ogg Vorbis samples in `assets/piano/`; attribution and the list of changes in [`licenses/SalamanderGrandPiano-NOTICE.txt`](licenses/SalamanderGrandPiano-NOTICE.txt) |
+| [stb_vorbis](https://github.com/nothings/stb) | v1.25, commit `6b5799b` | MIT or public domain (Unlicense) | compiled into `libpianocoach_audio.so` to decode the piano samples |
 | Bundled long scores `prelude-in-c`, `pachelbel-canon` (original arrangements of public-domain works) | — | CC0 1.0; see [`scores/SOURCES.md`](scores/SOURCES.md) | asset |
 
 ## Bundled music from PDMX

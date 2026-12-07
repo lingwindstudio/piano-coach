@@ -12,12 +12,14 @@ import io.github.lingshf.pianocoach.input.FakePiano
 import io.github.lingshf.pianocoach.input.MidiInput
 import io.github.lingshf.pianocoach.input.MidiSource
 import io.github.lingshf.pianocoach.playback.NativeSynth
+import io.github.lingshf.pianocoach.playback.PianoSamples
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.score.FileFingeringStore
 import io.github.lingshf.pianocoach.score.ScoreEngine
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import pianocoach.practice.Section
 import pianocoach.score.HandSelection
 import java.io.File
@@ -41,6 +43,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
     val practice: PracticeController get() = core.practice
     val ui: StateFlow<AppUiState> get() = core.ui
+
+    init {
+        // The sampled piano (AN37) replaces the simple tone once decoded; a failure keeps the tone.
+        viewModelScope.launch(Dispatchers.IO) { PianoSamples.load(app.assets) }
+    }
 
     fun selectScore(info: ScoreInfo) = core.selectScore(info)
 
