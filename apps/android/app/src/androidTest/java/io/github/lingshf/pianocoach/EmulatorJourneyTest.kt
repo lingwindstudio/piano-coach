@@ -27,6 +27,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lingshf.pianocoach.input.ConnectionState
 import io.github.lingshf.pianocoach.input.FakePiano
 import io.github.lingshf.pianocoach.input.OutMessage
+import io.github.lingshf.pianocoach.score.FingeringView
+import io.github.lingshf.pianocoach.score.ScoreEngine
 import io.github.lingshf.pianocoach.ui.AppViewModel
 import io.github.lingshf.pianocoach.ui.PageRenderer
 import io.github.lingshf.pianocoach.ui.PracticeMode
@@ -89,12 +91,18 @@ class EmulatorJourneyTest {
         panelClock: Boolean = false,
         condition: () -> Boolean,
     ) {
-        val end = SystemClock.uptimeMillis() + timeoutMs
+        val start = SystemClock.uptimeMillis()
+        val end = start + timeoutMs
+        val clockStart = compose.mainClock.currentTime
         while (!condition()) {
             if (SystemClock.uptimeMillis() > end) throw AssertionError("Timed out after $timeoutMs ms waiting for: $what")
             // The fake piano panel plays in the composition's scope, whose delays follow the compose
-            // test clock rather than wall time; advance it while a panel performance runs.
-            if (panelClock) compose.mainClock.advanceTimeBy(50)
+            // test clock rather than wall time; while a panel performance runs that clock keeps up with
+            // wall time (AN38: a fixed step per poll played slower than real time, slower still on a busy emulator).
+            if (panelClock) {
+                val behind = clockStart + (SystemClock.uptimeMillis() - start) - compose.mainClock.currentTime
+                if (behind > 0) compose.mainClock.advanceTimeBy(behind)
+            }
             compose.waitForIdle()
             SystemClock.sleep(50)
         }
@@ -1126,6 +1134,24 @@ class EmulatorJourneyTest {
      * Nocturne), principal notes after graces and cadenza runs (Apple #67's cases). Each note's pitch
      * and each page's layout are checked against what they replaced in AN35.
      */
+    @Test
+    fun verovioPitchesStillReadAfterARenderReloadsAnotherFingering() {
+        // AN38: whether render reloads depends on when the profile's fingering arrives; force the reload.
+        waitFor("bundled scores listed") {
+            vm.ui.value.scores
+                .isNotEmpty()
+        }
+        val info =
+            vm.ui.value.scores
+                .first { it.asset == "twinkle.musicxml" }
+        val engine = ScoreEngine(InstrumentationRegistry.getInstrumentation().targetContext)
+        runBlocking {
+            val score = engine.load(info, FingeringView(FingeringDisplay.KEY_NOTES))
+            engine.render(score, 800, 1000, 40, FingeringView(FingeringDisplay.ALL))
+            assertEquals(score.pitches, engine.verovioPitches(score.pitches.keys))
+        }
+    }
+
     @Test
     fun everyLibraryNoteLinksToItsEngravedNote() {
         waitFor("bundled scores listed") {

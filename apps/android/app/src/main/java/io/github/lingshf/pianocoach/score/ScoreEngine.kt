@@ -617,6 +617,9 @@ class ScoreEngine(
     internal suspend fun verovioPitches(ids: Collection<String>): Map<String, Int> =
         withContext(thread) {
             val tk = toolkit()
+            // Verovio 6.4.1 gives a note no MIDI values until the timemap is built (AN38): after load it is,
+            // but a reload for another fingering in render leaves the new document without one.
+            tk.renderToTimemap(TIMEMAP_OPTIONS)
             ids.associateWith { id ->
                 Json
                     .parseToJsonElement(tk.getMidiValuesForElement(id))
