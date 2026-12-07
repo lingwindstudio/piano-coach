@@ -28,10 +28,10 @@ constexpr int kVoices = 48;
 constexpr int kRing = 256;
 constexpr float kTwoPi = 6.28318530718f;
 constexpr int kPedal = -2;
-constexpr int kRoots = 30;          // A0, C1, D#1 ... C8: every 3rd key
-constexpr int kLayers = 4;          // Salamander v4, v8, v12, v16
+constexpr int kRoots = 30; // A0, C1, D#1 ... C8: every 3rd key
+constexpr int kLayers = 4; // Salamander v4, v8, v12, v16
 constexpr int kLayerTop[kLayers] = {48, 72, 100, 127};
-constexpr int kFirstUndamped = 89;  // F6 and up have no dampers on a grand
+constexpr int kFirstUndamped = 89; // F6 and up have no dampers on a grand
 
 struct Command {
     int pitch;
