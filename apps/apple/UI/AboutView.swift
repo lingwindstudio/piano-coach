@@ -49,7 +49,17 @@ struct AboutView: View {
             SwiftUI.Section {
                 Text(
                     """
-                    Demo sound: "Upright Piano KW" (small, 2019-07-03) from the FreePats project \
+                    Piano sound: "Salamander Grand Piano V3" by Alexander Holm \
+                    (https://github.com/sfzinstruments/SalamanderGrandPiano), licensed under Creative Commons \
+                    Attribution 3.0 (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Trimmed for this \
+                    app: 4 velocity layers, 30 notes, mono, resampled, shortened. Neither the author nor the \
+                    licensor endorses Piano Coach.
+                    """)
+                resourceText("Salamander Grand Piano changes", name: "NOTICE.txt", subdirectory: "GrandPiano")
+                resourceText("CC BY 3.0", name: "LICENSE-CC-BY-3.0.txt", subdirectory: "GrandPiano")
+                Text(
+                    """
+                    Fallback sound: "Upright Piano KW" (small, 2019-07-03) from the FreePats project \
                     (https://freepats.zenvoid.org), recorded by Gonzalo and Roberto from a Kawai upright piano. \
                     Dedicated to the public domain under Creative Commons CC0 1.0.
                     """)
