@@ -34,6 +34,12 @@ class LicensesTest {
         }
         assertTrue(docs.read("verovio-COPYING.LESSER-LGPL-3.0.txt").contains("GNU LESSER GENERAL PUBLIC LICENSE"))
         assertTrue(docs.read(LicenseDocs.SUMMARY).contains("libverovio.so"))
+        // AN37: the piano samples' CC BY 3.0 text and the attribution with the list of changes.
+        assertTrue(docs.read("SalamanderGrandPiano-CC-BY-3.0.txt").contains("Attribution 3.0 Unported"))
+        val piano = docs.read("SalamanderGrandPiano-NOTICE.txt")
+        for (part in listOf("Alexander Holm", "CC BY 3.0", "Changes made", "velocity layers", "pitch-shifts")) {
+            assertTrue("$part in the piano notice", piano.contains(part))
+        }
         assertTrue(runCatching { docs.read("../scores/twinkle.musicxml") }.isFailure)
     }
 
@@ -45,6 +51,7 @@ class LicensesTest {
         compose.onNodeWithTag("aboutName").assertTextEquals("Piano Coach")
         compose.onNodeWithTag("aboutVersion").assertTextEquals("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         compose.onNodeWithTag("aboutCopyright").assertTextEquals("© 2026 lingshf. All rights reserved.")
+        compose.onNodeWithText("Salamander Grand Piano V3", substring = true).assertIsDisplayed()
         val lgpl = "license:verovio-COPYING.LESSER-LGPL-3.0.txt"
         compose.waitUntil(5_000) {
             compose

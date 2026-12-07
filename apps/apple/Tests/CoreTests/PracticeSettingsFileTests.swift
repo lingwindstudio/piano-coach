@@ -214,6 +214,59 @@ struct PracticeSettingsLedgerTests {
         #expect(changes == 2)
     }
 
+    struct DeleteFailed: Error {}
+
+    @Test func aFailedDeletionKeepsTheProfilesSettingsAndWritesThemAgain() async {
+        let disk = Disk(["twinkle": saved])
+        let ledger = PracticeSettingsLedger(
+            read: { _ in try await disk.read() }, write: { _, pieces in await disk.write(pieces) })
+        await ledger.load("mia")
+        // An edit whose write was still pending when the deletion began.
+        ledger.set(edit, profileId: "mia", scoreId: "ode")
+
+        await #expect(throws: DeleteFailed.self) {
+            try await ledger.deleting(profileId: "mia") { throw DeleteFailed() }
+        }
+        #expect(
+            ledger.settings(profileId: "mia", scoreId: "twinkle") == saved, "a failed deletion dropped the settings")
+        await ledger.settle()
+        #expect(await disk.pieces == ["twinkle": saved, "ode": edit], "the pending edit was not written")
+        ledger.set(edit, profileId: "mia", scoreId: "twinkle")
+        await ledger.settle()
+        #expect(await disk.pieces == ["twinkle": edit, "ode": edit], "the profile was no longer written")
+    }
+
+    @Test func aDeletedProfileIsNeverWrittenAgain() async throws {
+        let disk = Disk(["twinkle": saved])
+        let ledger = PracticeSettingsLedger(
+            read: { _ in try await disk.read() }, write: { _, pieces in await disk.write(pieces) })
+        await ledger.load("mia")
+        // A write still pending when the deletion begins is not made.
+        ledger.set(edit, profileId: "mia", scoreId: "ode")
+        let writesBefore = try await ledger.deleting(profileId: "mia") { await disk.writes.count }
+        #expect(writesBefore == 0)
+        #expect(ledger.settings(profileId: "mia", scoreId: "twinkle") == PracticeSettings())
+        ledger.set(saved, profileId: "mia", scoreId: "ode")
+        await ledger.load("mia")
+        await ledger.settle()
+        #expect(await disk.writes.isEmpty, "a deleted profile was written")
+        #expect(await disk.reads == 1)
+    }
+
+    @Test func aSlowerEarlierChoiceOfProfileDoesNotReplaceALaterOne() async {
+        let selection = LatestSelection()
+        let gate = Gate()
+        var committed: [String] = []
+        let slow = Task {
+            if await selection.choose({ await gate.wait() }) { committed.append("ben") }
+        }
+        await Task.yield()
+        if await selection.choose({}) { committed.append("cara") }
+        await gate.release()
+        await slow.value
+        #expect(committed == ["cara"], "the earlier, slower choice replaced the later one")
+    }
+
     @Test func modeAndGoalAreSharedByEveryPieceAndNotSavedWithOne() async {
         let disk = Disk(["twinkle": PracticeSettings(hands: .left, mode: .tempo, goal: 7)])
         let ledger = PracticeSettingsLedger(

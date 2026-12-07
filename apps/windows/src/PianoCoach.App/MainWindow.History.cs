@@ -7,11 +7,21 @@ namespace PianoCoach.App;
 /// <summary>Practice history (R4.4): finished sessions are kept per profile (history-{id}.json, W16) on this PC only, never uploaded.</summary>
 public sealed partial class MainWindow
 {
-    /// <summary>%LOCALAPPDATA%\PianoCoach (the app is unpackaged, so this is its private local folder); in test mode PIANOCOACH_HISTORY_DIR can point it at a scratch folder.</summary>
+    /// <summary>
+    /// The app's data folder (history, settings, logs, imported scores, OMR work folders): PIANOCOACH_DATA_DIR if set
+    /// (real or test mode, for an isolated install), else %LOCALAPPDATA%\PianoCoach. The only place the app resolves a
+    /// per-user folder; everything it writes is under this one (<c>DataIsolationTests</c>).
+    /// </summary>
+    internal static string DataDir { get; } =
+        Environment.GetEnvironmentVariable("PIANOCOACH_DATA_DIR") is { Length: > 0 } data
+            ? Path.GetFullPath(data)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PianoCoach");
+
+    /// <summary><see cref="DataDir"/>; in test mode PIANOCOACH_HISTORY_DIR can point it at a scratch folder.</summary>
     internal static string HistoryDir { get; } =
         MidiInputService.FakePianoEnabled && Environment.GetEnvironmentVariable("PIANOCOACH_HISTORY_DIR") is { Length: > 0 } dir
             ? dir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PianoCoach");
+            : DataDir;
 
     private bool _historyLoaded;
     private bool _closed;

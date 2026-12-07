@@ -29,7 +29,7 @@ public sealed record PerformanceEvent(
 /// Expected events read straight from a <c>score-partwise</c> MusicXML file in performance order (spec/matching-rules.md
 /// R8.1–R8.7): repeats, endings, D.C./D.S./Coda expanded, grace notes and ornaments marked, the score's tempo map.
 /// </summary>
-public sealed class PerformanceScore
+public sealed partial class PerformanceScore
 {
     public const double DefaultBpm = 120;
     public const int MaxMeasuresPlayed = 100000;
@@ -57,6 +57,7 @@ public sealed class PerformanceScore
         var seen = new Dictionary<int, int>();
         var measures = new List<MeasurePlay>();
         var changes = new List<(Frac At, double Bpm)>();
+        var expressions = new List<(Frac At, Expression Mark)>();
         var q = Frac.Zero;
         foreach (var i in order)
         {
@@ -70,8 +71,15 @@ public sealed class PerformanceScore
                 _notes.Add((q + n.Offset, measures.Count - 1, n));
             }
 
+            foreach (var e in m.Expressions)
+            {
+                expressions.Add((q + e.Offset, e));
+            }
+
             q += m.Length;
         }
+
+        (Pedals, _levels, _accents) = Interpret(expressions);
 
         Measures = measures;
         Tempo = changes.Count > 0 ? changes[0].Bpm : DefaultBpm;
@@ -226,7 +234,7 @@ public sealed class PerformanceScore
 
     // ---- Reading (R8.1, R8.2) ----
 
-    private sealed record Note(Frac Offset, int Staff, int Midi, bool Grace, bool TieStop, bool Ornament, bool Arpeggio, string Voice, double X, bool Hidden);
+    private sealed record Note(Frac Offset, int Staff, int Midi, bool Grace, bool TieStop, bool Ornament, bool Arpeggio, string Voice, double X, bool Hidden, double Length = 1, int Boost = 0);
 
     private static double Attr(XElement e, string name) =>
         double.TryParse((string?)e.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
@@ -247,6 +255,7 @@ public sealed class PerformanceScore
         public bool Fine { get; set; }
         public List<(Frac Offset, double Bpm)> Tempos { get; } = [];
         public List<Note> Notes { get; } = [];
+        public List<Expression> Expressions { get; } = [];
     }
 
     private static XElement? Child(XElement e, string name) => e.Elements().FirstOrDefault(c => c.Name.LocalName == name);
@@ -324,6 +333,12 @@ public sealed class PerformanceScore
                             ReadSound(s, ms, cursor);
                         }
 
+                        if (piano)
+                        {
+                            var at = cursor + (Duration(c, "offset") / divisions);
+                            ms.Expressions.AddRange(ReadDirection(c, at < Frac.Zero ? Frac.Zero : at));
+                        }
+
                         break;
                     case "sound":
                         ReadSound(c, ms, cursor);
@@ -364,7 +379,7 @@ public sealed class PerformanceScore
         }
     }
 
-    private static Frac Duration(XElement e) => Text(e, "duration") is { } d && Frac.TryParse(d, out var f) ? f : Frac.Zero;
+    private static Frac Duration(XElement e, string name = "duration") => Text(e, name) is { } d && Frac.TryParse(d, out var f) ? f : Frac.Zero;
 
     private static Note? ReadNote(XElement c, Frac onset, bool grace)
     {
@@ -378,6 +393,7 @@ public sealed class PerformanceScore
         var alter = double.TryParse(Text(pitch, "alter"), NumberStyles.Float, CultureInfo.InvariantCulture, out var a) ? (int)Math.Round(a) : 0;
         var octave = int.TryParse(Text(pitch, "octave"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var o) ? o : 4;
         var staff = int.TryParse(Text(c, "staff"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 1;
+        var (length, boost) = Articulation(c);
         return new Note(
             onset,
             staff,
@@ -388,7 +404,9 @@ public sealed class PerformanceScore
             Descendants(c, "arpeggiate").Any(),
             Text(c, "voice")?.Trim() ?? "1",
             Attr(c, "default-x") + Attr(c, "relative-x"),
-            (string?)c.Attribute("print-object") == "no" || Text(c, "notehead")?.Trim() == "none");
+            (string?)c.Attribute("print-object") == "no" || Text(c, "notehead")?.Trim() == "none",
+            length,
+            boost);
     }
 
     private static void ReadSound(XElement s, WrittenMeasure ms, Frac cursor)

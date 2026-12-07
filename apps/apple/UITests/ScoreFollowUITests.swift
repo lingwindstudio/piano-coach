@@ -40,7 +40,10 @@ final class ScoreFollowUITests: XCTestCase {
 
         // The demo turns the page: it moves onto the next engraved page while following, and the
         // current measure there is in view.
+        // Listen plays at once: stop it, to start again at half speed.
         tap(app.buttons["demoToggle"])
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Listen did not play")
+        tap(app.buttons["Stop"])
         // At half speed, so the demo still has measures left after the page turn when the manual scroll
         // below gets there: a tall iPad page turns late, and at full speed run 46319066189 finished first.
         // The speed is in the transport's ⋯, set before Play.

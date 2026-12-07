@@ -331,6 +331,8 @@ class AppCore(
 
                 override fun noteOff(pitch: Int) = synchronized(demoLock) { if (demoLiveRun == run) demoOut.noteOff(pitch) }
 
+                override fun sustain(down: Boolean) = synchronized(demoLock) { if (demoLiveRun == run) demoOut.sustain(down) }
+
                 override fun allNotesOff() = synchronized(demoLock) { if (demoLiveRun == run) demoOut.allNotesOff() }
             },
         )
@@ -704,7 +706,7 @@ class AppCore(
                 if (deferStart) startDeferred = true else restartPractice()
                 if (pendingListen == sel) {
                     pendingListen = null
-                    if (_ui.value.screen == Screen.PRACTICE && !_ui.value.demoPlaying) toggleDemo()
+                    if (_ui.value.screen == Screen.PRACTICE && !_ui.value.demoPlaying) playOrStopDemo()
                 }
                 viewport?.let(::render)
             }
@@ -1086,12 +1088,28 @@ class AppCore(
      */
     fun listen() {
         navigate(Screen.PRACTICE)
-        if (_ui.value.demoPlaying) return
+        if (!_ui.value.demoPlaying) startListen()
+    }
+
+    /** Plays now, or once a piece still loading has loaded. */
+    private fun startListen() {
         if (loaded == null) {
             if (_ui.value.loading) pendingListen = selection
             return
         }
-        toggleDemo()
+        playOrStopDemo()
+    }
+
+    /**
+     * The practice transport's Listen / Stop listening (and the D shortcut): stops a playing or
+     * queued Listen, else Listens like the piece page, waiting for a piece still loading.
+     */
+    fun toggleDemo() {
+        when {
+            _ui.value.demoPlaying -> playOrStopDemo()
+            pendingListen != null -> pendingListen = null
+            else -> startListen()
+        }
     }
 
     /**
@@ -1710,7 +1728,7 @@ class AppCore(
         _ui.update { it.copy(demoTempo = factor.coerceIn(PerformanceScore.MIN_DEMO_SPEED, 2.0)) }
     }
 
-    fun toggleDemo() {
+    private fun playOrStopDemo() {
         tapToken++
         _ui.update { it.copy(fingerPick = null) }
         if (_ui.value.demoPlaying) {
@@ -1882,8 +1900,14 @@ class AppCore(
 
     private fun playsOnDevice(reason: String) = "The demo plays on this device: $reason. Reconnect the piano to play it there."
 
-    /** The app left the screen: a demo stops and releases its notes (AN14). */
-    fun onBackground() = stopDemo()
+    /**
+     * The app left the screen: a demo stops and releases its notes (AN14), and a Listen queued for
+     * a loading piece never starts by itself.
+     */
+    fun onBackground() {
+        pendingListen = null
+        stopDemo()
+    }
 
     private fun endDemo() {
         demoToken++

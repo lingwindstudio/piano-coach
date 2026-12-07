@@ -168,14 +168,15 @@ Demo playback is not graded and has no fixtures; this section fixes where it sou
    effort (2), stops that demo with a notice, and does not continue it by itself; the next demo plays on the device's
    own audio until the piano is reconnected. The demo is never silent.
 2. **Releasing notes.** Whenever the demo stops (end, Stop, pause, switching or disconnecting the device, app exit),
-   every note the app is still holding on the piano gets a note-off, then All Notes Off (CC 123, value 0) is sent on
-   each channel used. The same happens when the device is disconnected or the app exits without a demo running.
-3. **Lost piano.** If the piano is lost during a demo, the app first sends note-offs and All Notes Off best effort,
+   every note the app is still holding on the piano gets a note-off, then on each channel used Sustain Off (CC 64,
+   value 0) is sent, then All Notes Off (CC 123, value 0), so a held pedal is lifted before all notes are released.
+   The same happens when the device is disconnected or the app exits without a demo running.
+3. **Lost piano.** If the piano is lost during a demo, the app first sends note-offs, Sustain Off and All Notes Off best effort,
    then either stops the demo or continues it on the device's own audio; each platform chooses one and documents it.
    The loss is reported under D5.
 4. **Tests.** Platforms test this with their fake piano's recorder of received MIDI: a demo with the fake piano
-   connected sends only to it and ends with All Notes Off; disconnecting mid-demo releases held notes and sends All
-   Notes Off.
+   connected sends only to it and ends with Sustain Off then All Notes Off; disconnecting mid-demo releases held
+   notes and sends Sustain Off then All Notes Off.
 
 ## R8. Complex scores (D9)
 

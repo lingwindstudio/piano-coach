@@ -100,8 +100,9 @@ struct FakePianoScriptTests {
             schedule: PlaybackSchedule(timemap: timemap, mei: mei, pitches: pitches, hands: .right))
         let log = cursor.advance(to: .infinity).map {
             switch $0 {
-            case .on(let pitch): "+\(pitch)"
+            case .on(let pitch, _): "+\(pitch)"
             case .off(let pitch): "-\(pitch)"
+            case .pedal: "cc64"
             }
         }
         #expect(log.joined(separator: " ") == FakePianoScriptTests.scaleDemoLog)

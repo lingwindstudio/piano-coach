@@ -1,5 +1,6 @@
 package pianocoach.score
 
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
 import java.io.StringWriter
@@ -34,6 +35,14 @@ object RendererXml {
             } catch (_: Exception) {
                 return musicXml
             }
+        return prepare(doc, musicXml)
+    }
+
+    /** [prepare] on [doc], the parsed [musicXml]; it changes [doc] in place. */
+    internal fun prepare(
+        doc: Document,
+        musicXml: String,
+    ): String {
         val root = doc.documentElement
         if (root.name != "score-partwise") return musicXml
         var changed = false

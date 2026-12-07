@@ -11,6 +11,8 @@ protocol NoteOutput: AnyObject {
     func prepare() -> Bool
     func noteOn(pitch: UInt8, velocity: UInt8)
     func noteOff(pitch: UInt8)
+    /// Sustain pedal (CC64) down or up, from the score's pedal marks.
+    func sustain(_ down: Bool)
     func allNotesOff()
     /// Called after the demo released its own notes (pause, stop, end, switching output): a piano is
     /// also sent all notes off (CC123) in case a note-off was lost. The speaker has nothing more to do,
@@ -98,7 +100,12 @@ final class SamplerOutput: NoteOutput {
         sounding.remove(pitch)
     }
 
+    func sustain(_ down: Bool) {
+        sampler.sendController(64, withValue: down ? 127 : 0, onChannel: 0)
+    }
+
     func allNotesOff() {
+        sustain(false)
         for pitch in sounding {
             sampler.stopNote(pitch, onChannel: 0)
         }
@@ -142,6 +149,10 @@ final class MIDIDeviceOutput: NoteOutput {
         run?.noteOff(pitch)
     }
 
+    func sustain(_ down: Bool) {
+        run?.sustain(down)
+    }
+
     func allNotesOff() {
         run?.allNotesOff()
     }
@@ -153,7 +164,6 @@ final class MIDIDeviceOutput: NoteOutput {
 
 /// The sampler also sounds the count-in and metronome clicks (R14.6).
 extension SamplerOutput: ClickOutput {}
-
 /// A click output that can never sound, for UI tests of a click-audio failure (R14):
 /// `-uiTestFailClickAudio YES`.
 @MainActor

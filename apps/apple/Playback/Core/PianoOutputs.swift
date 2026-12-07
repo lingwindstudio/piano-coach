@@ -4,11 +4,15 @@ public enum PianoMessage: Equatable, Sendable {
     case noteOff(UInt8)
     /// CC123.
     case allNotesOff
+    /// CC64 127 (down) or 0 (up).
+    case sustain(Bool)
 
     var kind: OutputHealth.Kind {
         switch self {
         case .noteOn: .note
         case .noteOff: .noteOff
+        case .sustain(true): .pedalDown
+        case .sustain(false): .pedalUp
         case .allNotesOff: .allNotesOff
         }
     }
@@ -61,6 +65,8 @@ public final class PianoOutputs {
         if let error = transport(.allNotesOff, piano) {
             return .device(notice: .notUsable(piano: piano.name, cause: error))
         }
+        // A pedal an earlier demo could not lift is lifted before this one starts.
+        if health.pedalHeld(on: piano) { send(.sustain(false), to: piano) }
         return .piano(piano)
     }
 
@@ -81,8 +87,9 @@ public final class PianoOutputs {
         return run
     }
 
-    /// Lets go of `piano`: every run on it is retired (its held notes released, then CC123), then a
-    /// final CC123 is sent. Returns why that final release failed; the failure also stays in `health`.
+    /// Lets go of `piano`: every run on it is retired (its held notes released, then CC64 0 and CC123),
+    /// then a final Sustain Off (CC64 0) and CC123 are sent (R7.2), even when no run was playing. Returns
+    /// why that final all notes off failed; failures also stay in `health`.
     @discardableResult
     public func cleanUp(_ piano: DemoEndpoint) -> String? {
         for entry in runs {
@@ -91,6 +98,7 @@ public final class PianoOutputs {
             }
         }
         runs.removeAll { $0.run == nil || $0.run?.isRetired == true }
+        send(.sustain(false), to: piano)
         return send(.allNotesOff, to: piano)
     }
 
@@ -132,9 +140,17 @@ public final class PianoRun {
         release(pitch)
     }
 
-    /// CC123; if it fails, each held note is released on its own instead.
+    /// Sustain pedal (CC64) down or up.
+    public func sustain(_ down: Bool) {
+        guard !isRetired else { return }
+        send(.sustain(down))
+    }
+
+    /// Lifts the pedal first (CC64 0, always: R7.2), since a held pedal keeps notes sounding through
+    /// CC123; then CC123, and if that fails each held note is released on its own instead.
     public func allNotesOff() {
         guard !isRetired else { return }
+        send(.sustain(false))
         if send(.allNotesOff) {
             held.removeAll()
         } else {
@@ -142,12 +158,13 @@ public final class PianoRun {
         }
     }
 
-    /// Releases every note not yet confirmed released, sends CC123, and refuses anything after. Letting
-    /// go of a piano (it may be gone) is not an output fault.
+    /// Releases every note not yet confirmed released, sends CC64 0 and CC123, and refuses anything
+    /// after. Letting go of a piano (it may be gone) is not an output fault.
     func retire() {
         guard !isRetired else { return }
         retiring = true
         for pitch in held { release(pitch) }
+        send(.sustain(false))
         if send(.allNotesOff) { held.removeAll() }
         retiring = false
         isRetired = true

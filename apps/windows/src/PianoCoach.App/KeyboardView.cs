@@ -47,6 +47,9 @@ public sealed partial class KeyboardView : UserControl
     /// <summary>A key was pressed on screen: a played note with velocity 64.</summary>
     public event Action<int>? NotePressed;
 
+    /// <summary>The key pressed on screen was let go (or the pointer left it).</summary>
+    public event Action<int>? NoteReleased;
+
     public void SetColors(IReadOnlyDictionary<int, Color> colors)
     {
         _colors.Clear();
@@ -140,6 +143,7 @@ public sealed partial class KeyboardView : UserControl
 
         _pointerPitch = null;
         SetDown(pitch, false);
+        NoteReleased?.Invoke(pitch);
     }
 
     private void OnDraw(CanvasControl sender, CanvasDrawEventArgs args)

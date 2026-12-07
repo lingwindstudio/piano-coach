@@ -5,6 +5,9 @@ import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,6 +28,7 @@ import pianocoach.score.LibraryPiece
 import pianocoach.score.PageLayout
 import pianocoach.score.PerformanceScore
 import pianocoach.score.PlayedMeasure
+import pianocoach.score.PreparedScore
 import pianocoach.score.PrivateLibrary
 import pianocoach.score.RendererXml
 import pianocoach.score.ScoreImport
@@ -234,16 +238,21 @@ object EngravedNotes {
 data class ScorePage(val svg: String, val layout: PageLayout = PageLayout.EMPTY) {
     companion object {
         /** Engraved pages with their layouts; a page that cannot be followed fails the engraving, saying which. */
-        fun of(svgs: List<String>): List<ScorePage> =
-            svgs.mapIndexed { i, svg ->
-                val layout =
-                    try {
-                        PageLayout.parse(svg)
-                    } catch (e: IllegalArgumentException) {
-                        throw IllegalStateException("Could not lay out page ${i + 1} of the score: ${e.message}", e)
-                    }
-                ScorePage(svg, layout)
-            }
+        fun of(svgs: List<String>): List<ScorePage> = svgs.mapIndexed { i, svg -> of(i + 1, svg) }
+
+        /** Page [number] (from 1) with its layout, as [of] gives it. */
+        fun of(
+            number: Int,
+            svg: String,
+        ): ScorePage {
+            val layout =
+                try {
+                    PageLayout.parse(svg)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalStateException("Could not lay out page $number of the score: ${e.message}", e)
+                }
+            return ScorePage(svg, layout)
+        }
     }
 }
 
@@ -573,26 +582,51 @@ class ScoreEngine(
     ): LoadedScore =
         withContext(thread) {
             rawCache = null
-            val xml = drawn(raw(info), fingering)
+            val raw = raw(info)
+            // One parse gives the drawn score, the performance and the engraver's copy (AN35).
             // R8: performance order, tempo map and piano part; a score it cannot expand is not loaded.
-            val performance =
+            val prepared =
                 try {
-                    PerformanceScore.parse(xml)
+                    PreparedScore.of(raw, fingering.marks, fingering.display)
                 } catch (e: ScoreRejectedException) {
-                    throw IllegalStateException("This score cannot be practised: ${e.message}", e)
+                    throw practiseError(e)
                 }
-            val tk = loadInto(info, xml)
-            val timemap = ExpectedEventBuilder.parseTimemap(tk.renderToTimemap(TIMEMAP_OPTIONS))
-            val mei = ExpectedEventBuilder.parseMei(tk.getMei(), performance?.pianoPartId)
+            drawnCache = Triple(raw, fingering, prepared.drawn)
+            val xml = prepared.drawn
+            // The performance is read while Verovio engraves (AN35); a rejected score still fails the load.
+            val (engraved, performance) =
+                readWhile({ prepared.performance }) {
+                    val tk = loadInto(info, xml, prepared.engraved)
+                    Triple(tk, ExpectedEventBuilder.parseTimemap(tk.renderToTimemap(TIMEMAP_OPTIONS)), tk.getMei())
+                }
+            val (tk, timemap, meiXml) = engraved
+            val mei = ExpectedEventBuilder.parseMei(meiXml, performance?.pianoPartId)
+            // Read from the MEI in one pass (AN35); Verovio's own lookup searches the whole score per note.
             val pitches =
                 timemap.asSequence().flatMap { it.on }.distinct().associateWith { id ->
-                    Json
+                    mei.pitchOf(id) ?: Json
                         .parseToJsonElement(tk.getMidiValuesForElement(id))
                         .jsonObject
                         .getValue("pitch")
                         .jsonPrimitive.int
                 }
             LoadedScore(info, timemap, mei, pitches, performance).also { current = it }
+        }
+
+    /** Verovio's own pitch for each of [ids] in the loaded score; tests check the MEI pitches against it. */
+    internal suspend fun verovioPitches(ids: Collection<String>): Map<String, Int> =
+        withContext(thread) {
+            val tk = toolkit()
+            // Verovio 6.4.1 gives a note no MIDI values until the timemap is built (AN38): after load it is,
+            // but a reload for another fingering in render leaves the new document without one.
+            tk.renderToTimemap(TIMEMAP_OPTIONS)
+            ids.associateWith { id ->
+                Json
+                    .parseToJsonElement(tk.getMidiValuesForElement(id))
+                    .jsonObject
+                    .getValue("pitch")
+                    .jsonPrimitive.int
+            }
         }
 
     /** The MusicXML of [info]. */
@@ -606,13 +640,14 @@ class ScoreEngine(
     private fun loadInto(
         info: ScoreInfo,
         xml: String = read(info),
+        engraved: String = RendererXml.prepare(xml),
     ): VerovioToolkit {
         val tk = toolkit()
         current = null
         heldXml = null
         tk.setOptions("""{"xmlIdSeed": 1}""")
         // The engraver gets consistent staff counts (R8 reads the original).
-        check(tk.loadData(RendererXml.prepare(xml))) { "Verovio could not load ${info.asset}" }
+        check(tk.loadData(engraved)) { "Verovio could not load ${info.asset}" }
         heldXml = xml
         return tk
     }
@@ -644,7 +679,14 @@ class ScoreEngine(
             tk.setOptions(options)
             tk.redoLayout("{}")
             val colors = if (fingering.show) Fingering.colors(xml) else emptyMap()
-            ScorePage.of((1..tk.pageCount).map { Fingering.colorSvg(tk.renderToSvg(it), colors) })
+            // Only Verovio's thread draws; each page is coloured and laid out on another while it draws the next (AN35).
+            supervisorScope {
+                (1..tk.pageCount)
+                    .map { n ->
+                        val svg = tk.renderToSvg(n)
+                        async(Dispatchers.Default) { ScorePage.of(n, Fingering.colorSvg(svg, colors)) }
+                    }.map { it.await() }
+            }
         }
 
     override suspend fun noteAt(
@@ -699,3 +741,27 @@ class ScoreEngine(
                 ?.trim()
     }
 }
+
+/** Why a score R8 rejects cannot be loaded. */
+internal fun practiseError(e: ScoreRejectedException) = IllegalStateException("This score cannot be practised: ${e.message}", e)
+
+/**
+ * Runs [work] while [read] runs on another thread (AN35). A [ScoreRejectedException] from [read] stays in
+ * that child, so it neither cancels [work] nor escapes unwrapped; it fails as [practiseError] after [work].
+ */
+internal suspend fun <W, P> readWhile(
+    read: () -> P,
+    work: suspend () -> W,
+): Pair<W, P> =
+    coroutineScope {
+        val reading =
+            async(Dispatchers.Default) {
+                try {
+                    Result.success(read())
+                } catch (e: ScoreRejectedException) {
+                    Result.failure(e)
+                }
+            }
+        val done = work()
+        done to reading.await().getOrElse { throw practiseError(it as ScoreRejectedException) }
+    }

@@ -27,11 +27,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lingshf.pianocoach.input.ConnectionState
 import io.github.lingshf.pianocoach.input.FakePiano
 import io.github.lingshf.pianocoach.input.OutMessage
+import io.github.lingshf.pianocoach.score.FingeringView
+import io.github.lingshf.pianocoach.score.ScoreEngine
 import io.github.lingshf.pianocoach.ui.AppViewModel
 import io.github.lingshf.pianocoach.ui.PageRenderer
 import io.github.lingshf.pianocoach.ui.PracticeMode
 import io.github.lingshf.pianocoach.ui.ScoreFollow
 import io.github.lingshf.pianocoach.ui.Screen
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -88,12 +91,18 @@ class EmulatorJourneyTest {
         panelClock: Boolean = false,
         condition: () -> Boolean,
     ) {
-        val end = SystemClock.uptimeMillis() + timeoutMs
+        val start = SystemClock.uptimeMillis()
+        val end = start + timeoutMs
+        val clockStart = compose.mainClock.currentTime
         while (!condition()) {
             if (SystemClock.uptimeMillis() > end) throw AssertionError("Timed out after $timeoutMs ms waiting for: $what")
             // The fake piano panel plays in the composition's scope, whose delays follow the compose
-            // test clock rather than wall time; advance it while a panel performance runs.
-            if (panelClock) compose.mainClock.advanceTimeBy(50)
+            // test clock rather than wall time; while a panel performance runs that clock keeps up with
+            // wall time (AN38: a fixed step per poll played slower than real time, slower still on a busy emulator).
+            if (panelClock) {
+                val behind = clockStart + (SystemClock.uptimeMillis() - start) - compose.mainClock.currentTime
+                if (behind > 0) compose.mainClock.advanceTimeBy(behind)
+            }
             compose.waitForIdle()
             SystemClock.sleep(50)
         }
@@ -1030,10 +1039,119 @@ class EmulatorJourneyTest {
     }
 
     /**
+     * Listen on long pieces never crashes (Windows crashed on Clair de lune): the transport's Listen
+     * tapped while the piece loads, Listen the instant it has loaded (then rapid stop/start), and the
+     * piece page's Listen as soon as it is enabled. Each keeps playing without an error for 2 s.
+     * The tap while loading calls the transport button's own callback (`core::toggleDemo`) on the UI
+     * thread in the same step as the loading check, so the load cannot finish in between; a real click
+     * on that button then stops it, covering the button's wiring.
+     */
+    @Test
+    fun listenOnLongPiecesDuringAndRightAfterLoading() {
+        waitFor("bundled scores listed") {
+            vm.ui.value.scores
+                .isNotEmpty()
+        }
+        val scores = vm.ui.value.scores
+        val twinkle = scores.first { it.asset.contains("twinkle") }
+
+        fun loaded(info: io.github.lingshf.pianocoach.score.ScoreInfo?) =
+            vm.ui.value.let {
+                it.selected == info &&
+                    !it.loading &&
+                    vm.core.loadedScore?.info == info
+            }
+
+        fun reset() {
+            onUi { vm.core.practise(twinkle) }
+            waitFor("Twinkle loaded", 60_000) { loaded(twinkle) }
+        }
+
+        fun playing(
+            label: String,
+            stopWithTransportClick: Boolean = false,
+        ) {
+            waitFor("$label playing") { vm.ui.value.let { it.demoPlaying || it.error != null || it.audioError != null } }
+            assertEquals("$label error", null, vm.ui.value.error)
+            assertEquals("$label audio", null, vm.ui.value.audioError)
+            SystemClock.sleep(2_000)
+            compose.waitForIdle()
+            assertEquals("$label error after 2 s", null, vm.ui.value.error)
+            assertEquals("$label audio after 2 s", null, vm.ui.value.audioError)
+            assertTrue("$label still playing", vm.ui.value.demoPlaying)
+            if (stopWithTransportClick) {
+                compose.onNodeWithTag("demo").performClick()
+            } else {
+                onUi { vm.core.toggleDemo() }
+            }
+            waitFor("$label stopped") { !vm.ui.value.demoPlaying }
+        }
+        for (id in listOf("debussy-clair-de-lune", "beethoven-moonlight-3")) {
+            val piece = scores.first { it.piece?.id == id }
+            reset()
+            onUi { vm.core.practise(piece) }
+            var loadingAtTap = false
+            onUi {
+                loadingAtTap = vm.ui.value.loading
+                if (loadingAtTap) vm.core.toggleDemo()
+            }
+            assertTrue("$id is still loading when Listen is tapped", loadingAtTap)
+            waitFor("$id loaded", 300_000) { loaded(piece) || vm.ui.value.error != null }
+            playing("$id (tapped while loading)", stopWithTransportClick = true)
+
+            reset()
+            onUi { vm.core.practise(piece) }
+            val end = SystemClock.uptimeMillis() + 300_000
+            while (!loaded(piece) && vm.ui.value.error == null) {
+                if (SystemClock.uptimeMillis() > end) throw AssertionError("$id did not load")
+                SystemClock.sleep(5)
+            }
+            onUi { vm.core.toggleDemo() }
+            waitFor("$id playing right after loading") { vm.ui.value.demoPlaying || vm.ui.value.error != null }
+            repeat(6) { onUi { vm.core.toggleDemo() } }
+            playing("$id (right after loading)")
+
+            reset()
+            onUi { vm.core.openPiece(piece) }
+            waitFor("$id piece page Listen", 300_000) {
+                loaded(piece) && compose.onAllNodesWithTag("detail-listen").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("detail-listen").performClick()
+            playing("$id (piece page)")
+
+            // AN36: the real engraving's pedal marks and dynamics reach the schedule (Clair de lune has no pedal marks).
+            val steps = vm.core.demoSteps()
+            val pedalled = steps.count { it.pedal.isNotEmpty() }
+            if (id == "beethoven-moonlight-3") assertTrue("$id pedal changes: $pedalled", pedalled >= 40) else assertEquals("$id pedal changes", 0, pedalled)
+            val velocities = steps.flatMap { it.velocities }.toSet()
+            assertTrue("$id velocities $velocities", velocities.size >= 3)
+        }
+    }
+
+    /**
      * Every note of every library piece links to its engraved note, for each hand choice: this covers
      * cross-staff notes (K545, Moonlight III, Clair de lune, Arabesque 1, Liebestraum 3, the C# minor
-     * Nocturne), principal notes after graces and cadenza runs (Apple #67's cases).
+     * Nocturne), principal notes after graces and cadenza runs (Apple #67's cases). Each note's pitch
+     * and each page's layout are checked against what they replaced in AN35.
      */
+    @Test
+    fun verovioPitchesStillReadAfterARenderReloadsAnotherFingering() {
+        // AN38: whether render reloads depends on when the profile's fingering arrives; force the reload.
+        waitFor("bundled scores listed") {
+            vm.ui.value.scores
+                .isNotEmpty()
+        }
+        val info =
+            vm.ui.value.scores
+                .first { it.asset == "twinkle.musicxml" }
+        val engine = ScoreEngine(InstrumentationRegistry.getInstrumentation().targetContext)
+        runBlocking {
+            val score = engine.load(info, FingeringView(FingeringDisplay.KEY_NOTES))
+            engine.render(score, 800, 1000, 40, FingeringView(FingeringDisplay.ALL))
+            assertEquals(score.pitches, engine.verovioPitches(score.pitches.keys))
+        }
+    }
+
     @Test
     fun everyLibraryNoteLinksToItsEngravedNote() {
         waitFor("bundled scores listed") {
@@ -1052,13 +1170,29 @@ class EmulatorJourneyTest {
                     vm.ui.value.scores
                         .firstOrNull { it.piece?.id == id },
                 ) { "$id is not bundled" }
+            val engraved = vm.ui.value.engraving
             onUi { vm.core.practise(info) }
-            waitFor("$id loaded", 180_000) {
+            waitFor("$id loaded and engraved", 180_000) {
                 val s = vm.ui.value
-                (s.selected == info && !s.loading && vm.core.loadedScore?.info == info) || s.error != null
+                (s.selected == info && !s.loading && vm.core.loadedScore?.info == info && s.engraving > engraved) || s.error != null
             }
             assertEquals(id, null, vm.ui.value.error)
             val score = checkNotNull(vm.core.loadedScore)
+            // AN35: every page's streamed layout equals the DOM walk it replaced.
+            assertTrue(
+                "$id engraved",
+                vm.ui.value.pages
+                    .isNotEmpty(),
+            )
+            vm.ui.value.pages.forEachIndexed { i, page ->
+                if (page.layout != DomPageLayout.parse(page.svg)) problems += "$id page ${i + 1}: layout differs from the DOM walk"
+            }
+            // AN35: the pitches read from the MEI are exactly Verovio's per-note lookup.
+            val verovio = runBlocking { vm.engine.verovioPitches(score.pitches.keys) }
+            val wrong = score.pitches.filter { (note, pitch) -> verovio[note] != pitch }
+            if (wrong.isNotEmpty()) {
+                problems += "$id: ${wrong.size}/${score.pitches.size} pitches differ, e.g. ${wrong.entries.first()} vs ${verovio[wrong.keys.first()]}"
+            }
             for (hands in pianocoach.score.HandSelection.entries) {
                 val events = score.events(hands)
                 assertTrue("$id $hands has events", events.isNotEmpty())

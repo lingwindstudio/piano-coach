@@ -28,6 +28,8 @@ final class ProfileModel {
     @ObservationIgnored let practiceSettings: PracticeSettingsStore
     /// The one writer of each profile's history file.
     @ObservationIgnored private var histories: [String: HistoryModel] = [:]
+    /// Only the latest choice of profile is committed once its settings are read.
+    @ObservationIgnored private let selection = LatestSelection()
 
     init(directory: URL = ProfileModel.defaultDirectory) {
         let store = ProfileStore(directory: directory, protect: HistoryModel.excludeFromBackup)
@@ -97,12 +99,14 @@ final class ProfileModel {
     }
 
     /// The profile becomes current once its practice settings have been read (or the read failed and will be
-    /// tried again), so no piece opens with the defaults and writes them over the saved settings.
+    /// tried again), so no piece opens with the defaults and writes them over the saved settings. A choice
+    /// made while an earlier one waits for its read wins: the earlier one then does nothing.
     private func choose(_ id: String) async {
         guard profiles.contains(where: { $0.id == id }) else { return }
+        let practiceSettings = practiceSettings
+        guard await selection.choose({ await practiceSettings.load(id) }) else { return }
         if current?.id != id {
-            await practiceSettings.load(id)
-            guard current?.id != id, let profile = profiles.first(where: { $0.id == id }) else { return }
+            guard let profile = profiles.first(where: { $0.id == id }) else { return }
             current = profile
             history = history(for: id)
         }
@@ -142,9 +146,12 @@ final class ProfileModel {
         if let writer = histories.removeValue(forKey: id) {
             await writer.retire()
         }
-        await practiceSettings.forget(profileId: id)
         let store = store
-        let deletion = try await Task.detached { try store.delete(id: id) }.value
+        // The settings file is not written while the profile is deleted; if deletion fails, the profile keeps its
+        // settings and they are written again.
+        let deletion = try await practiceSettings.deleting(profileId: id) {
+            try await Task.detached { try store.delete(id: id) }.value
+        }
         profiles = deletion.profiles
         if let reason = deletion.historyKept { throw ProfileError.historyNotRemoved(reason: reason) }
     }

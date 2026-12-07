@@ -18,8 +18,15 @@ public sealed record ExpectedEvent(
     IReadOnlyList<int>? Ornaments = null,
     bool Arpeggio = false);
 
-/// <summary>One sounding note for demo playback (tied notes merged into one).</summary>
-public sealed record PlaybackNote(double OnMs, double OffMs, int Pitch, int Staff, IReadOnlyList<string> NoteIds);
+/// <summary>One sounding note for demo playback (tied notes merged into one); <paramref name="Velocity"/> from the written dynamics.</summary>
+public sealed record PlaybackNote(double OnMs, double OffMs, int Pitch, int Staff, IReadOnlyList<string> NoteIds, int Velocity = PlaybackNote.UnmarkedVelocity)
+{
+    /// <summary>Velocity of a note whose dynamics are unknown (no MusicXML).</summary>
+    public const int UnmarkedVelocity = 90;
+}
+
+/// <summary>The sustain pedal goes down or comes up at <paramref name="AtMs"/> (score tempo).</summary>
+public sealed record PedalMark(double AtMs, bool Down);
 
 /// <summary>Verovio's view of a score: timemap + MEI + note pitches, from which R1 events are derived.</summary>
 /// <summary>A played measure starting at <paramref name="OnMs"/> (score tempo); <paramref name="MeasureId"/> is its drawn id.</summary>
@@ -479,7 +486,12 @@ public sealed class ScoreTimeline
         // Written notes by measure: onset and end (of the whole tie chain) in quarters from the measure start. A note a
         // tie carries in from another measure is kept apart with the measure of its tie start: it sounds on its own only
         // when that measure is not the one played just before (a jump or repeat skipped the start of the tie).
-        var tieStartOf = _tieStartToEnd.ToDictionary(t => t.Value, t => t.Key);
+        // Two ties can end on the same note (Clair de lune has them); the first tie start is kept.
+        var tieStartOf = new Dictionary<string, string>();
+        foreach (var (start, end) in _tieStartToEnd)
+        {
+            tieStartOf.TryAdd(end, start);
+        }
         var byMeasure = new Dictionary<int, List<(double Offset, double End, int Pitch, int Staff, List<string> Ids)>>();
         var carried = new Dictionary<int, List<(double Offset, double End, int Pitch, int Staff, List<string> Ids, int From)>>();
         foreach (var (id, (q, measure)) in onQ)
@@ -558,12 +570,24 @@ public sealed class ScoreTimeline
 
                 var on = m.Quarter + n.Offset;
                 var off = m.Quarter + Math.Min(n.End, covered);
-                notes.Add(new PlaybackNote(QuarterToMs(p.TempoMap, on), QuarterToMs(p.TempoMap, off), n.Pitch, n.Staff, n.Ids));
+                // Articulations shape the demo only: a staccato sounds shorter, an accent louder (never graded).
+                var (length, boost) = p.Articulation(m.Index, n.Offset, n.Staff, n.Pitch);
+                if (length < 1 && n.Ids.Count == 1)
+                {
+                    off = on + ((off - on) * length);
+                }
+
+                var velocity = Math.Clamp(p.Velocity(on) + boost, 1, 127);
+                notes.Add(new PlaybackNote(QuarterToMs(p.TempoMap, on), QuarterToMs(p.TempoMap, off), n.Pitch, n.Staff, n.Ids, velocity));
             }
         }
 
         return [.. notes.OrderBy(n => n.OnMs).ThenBy(n => n.Pitch)];
     }
+
+    /// <summary>The written sustain pedal in performance order (score tempo), for the demo only; none without MusicXML.</summary>
+    public IReadOnlyList<PedalMark> PerformancePedals() =>
+        Performance is { } p ? [.. p.Pedals.Select(c => new PedalMark(QuarterToMs(p.TempoMap, c.Quarter), c.Down))] : [];
 
     /// <summary>
     /// Start of each played measure for the demo to follow (R8.5, R8.11), rests included: performance order with the

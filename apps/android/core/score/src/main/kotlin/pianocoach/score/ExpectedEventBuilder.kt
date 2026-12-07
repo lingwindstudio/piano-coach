@@ -15,7 +15,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Builds the ordered expected events of a score from Verovio output (rule R1).
  *
  * Inputs are Verovio's timemap JSON (`includeRests: false`, `includeMeasures: true`),
- * the MEI export, and a pitch lookup (`getMIDIValuesForElement`), all produced with
+ * the MEI export, and a pitch lookup (the MEI's own, [MeiIndex.pitches]), all produced with
  * `xmlIdSeed: 1`. This class has no Verovio or Android dependency.
  */
 object ExpectedEventBuilder {
@@ -37,12 +37,51 @@ object ExpectedEventBuilder {
      * written order, so the k-th `<measure>` of the MusicXML (R8.2) is `measureOrder[k]`.
      * [together] gives each note in a chord, or under an arpeggio, all the notes written to start
      * with it; Verovio's timemap spreads an arpeggio's notes out (R8.4 keeps them one event).
+     * [pitches] holds each note's MIDI pitch as Verovio's `getMIDIValuesForElement` gives it
+     * ([meiPitch]), read in the same pass instead of one Verovio lookup per note (AN35).
      */
     data class MeiIndex(
         val notes: Map<String, MeiNote>,
         val measureNumbers: Map<String, Int> = emptyMap(),
         val measureOrder: List<String> = emptyList(),
         val together: Map<String, List<String>> = emptyMap(),
+        val pitches: Map<String, Int> = emptyMap(),
+        val marks: List<MeiMark> = emptyList(),
+        val meterUnits: Map<String, Int> = emptyMap(),
+        val articulations: Map<String, Set<String>> = emptyMap(),
+    ) {
+        /**
+         * The pitch of the timemap note [id]. Repeat expansion copies a note as `<id>-rend<N>`, once per
+         * level (Verovio's `ExpansionMap`), and the copy keeps the pitch; the nearest written id wins, so a
+         * written `foo-rend1` is never read as `foo`. Null when no written note matches.
+         */
+        fun pitchOf(id: String): Int? {
+            var key = id
+            while (true) {
+                pitches[key]?.let { return it }
+                key = EXPANDED_COPY.find(key)?.let { key.substring(0, it.range.first) } ?: return null
+            }
+        }
+    }
+
+    private val EXPANDED_COPY = Regex("-rend\\d+$")
+
+    /** What a performance mark asks of playback (AN36). */
+    enum class MarkKind { PEDAL_DOWN, PEDAL_UP, PEDAL_CHANGE, DYNAMIC, CRESCENDO, DIMINUENDO }
+
+    /**
+     * A pedal, dynamic or hairpin of the piano, written in [measureId] at MEI `tstamp` (in beats of the
+     * measure's meter, from 1) or on note [startId]; a hairpin ends at [tstamp2] (`Xm+B`) or [endId].
+     * A dynamic keeps its [text].
+     */
+    data class MeiMark(
+        val kind: MarkKind,
+        val measureId: String,
+        val tstamp: Double? = null,
+        val startId: String? = null,
+        val tstamp2: String? = null,
+        val endId: String? = null,
+        val text: String = "",
     )
 
     fun build(
@@ -163,12 +202,40 @@ object ExpectedEventBuilder {
                 0
             }
         val notes = HashMap<String, MeiNote>()
+        val pitches = HashMap<String, Int>()
         val tieEnds = HashSet<String>()
         val measures = HashMap<String, Int>()
         val order = ArrayList<String>()
         var measureIndex = 0
         val groups = HashMap<String, List<String>>()
         val arpeggios = ArrayList<List<String>>()
+        val marks = ArrayList<MeiMark>()
+        val meterUnits = HashMap<String, Int>()
+        val articulations = HashMap<String, MutableSet<String>>()
+        var unit = 4
+
+        fun Element.ref(name: String) = getAttribute(name).removePrefix("#").takeIf { it.isNotEmpty() }
+
+        fun Element.onPiano() = getAttribute("staff").split(' ').firstNotNullOfOrNull { it.toIntOrNull() }?.let { hand(it) != 0 } ?: true
+
+        fun mark(
+            e: Element,
+            kind: MarkKind,
+            measureId: String,
+            text: String = "",
+        ) {
+            if (e.onPiano()) {
+                marks +=
+                    MeiMark(kind, measureId, e.getAttribute("tstamp").toDoubleOrNull(), e.ref("startid"), e.ref("tstamp2"), e.ref("endid"), text)
+            }
+        }
+
+        fun articulate(
+            ids: List<String>,
+            value: String,
+        ) = value.split(' ').filter { it.isNotEmpty() }.forEach { a -> ids.forEach { articulations.getOrPut(it) { LinkedHashSet() } += a } }
+
+        fun notesIn(e: Element) = e.getElementsByTagNameNS("*", "note").let { l -> (0 until l.length).mapNotNull { (l.item(it) as Element).xmlId() } }
 
         fun walk(
             node: Node,
@@ -189,6 +256,31 @@ object ExpectedEventBuilder {
                         mN = node.getAttribute("n").toIntOrNull() ?: measureIndex
                         measures[mId] = mN
                         order += mId
+                        meterUnits[mId] = unit
+                    }
+                    "scoreDef", "staffDef" -> node.getAttribute("meter.unit").toIntOrNull()?.let { unit = it }
+                    "meterSig" -> node.getAttribute("unit").toIntOrNull()?.let { unit = it }
+                    "pedal" ->
+                        when (node.getAttribute("dir")) {
+                            "down" -> mark(node, MarkKind.PEDAL_DOWN, mId)
+                            "up" -> mark(node, MarkKind.PEDAL_UP, mId)
+                            "bounce" -> mark(node, MarkKind.PEDAL_CHANGE, mId)
+                        }
+                    "dynam" -> mark(node, MarkKind.DYNAMIC, mId, node.textContent.trim())
+                    "hairpin" ->
+                        when (node.getAttribute("form")) {
+                            "cres" -> mark(node, MarkKind.CRESCENDO, mId)
+                            "dim" -> mark(node, MarkKind.DIMINUENDO, mId)
+                        }
+                    "artic" -> {
+                        val parent = node.parentNode as? Element
+                        val ids =
+                            when (parent?.let { it.localName ?: it.tagName }) {
+                                "note" -> listOfNotNull(parent.xmlId())
+                                "chord" -> notesIn(parent)
+                                else -> emptyList()
+                            }
+                        articulate(ids, node.getAttribute("artic"))
                     }
                     "staff" -> s = node.getAttribute("n").toIntOrNull()?.let(::hand) ?: 0
                     "tie" ->
@@ -200,10 +292,8 @@ object ExpectedEventBuilder {
                     "chord" -> {
                         node.getAttribute("staff").toIntOrNull()?.let { s = hand(it) }
                         if (node.hasAttribute("grace")) g = true
-                        node.xmlId()?.let { id ->
-                            val l = node.getElementsByTagNameNS("*", "note")
-                            groups[id] = (0 until l.length).mapNotNull { (l.item(it) as Element).xmlId() }
-                        }
+                        node.xmlId()?.let { id -> groups[id] = notesIn(node) }
+                        articulate(notesIn(node), node.getAttribute("artic"))
                     }
                     "arpeg" ->
                         arpeggios +=
@@ -217,6 +307,8 @@ object ExpectedEventBuilder {
                             val tieAttr = node.getAttribute("tie")
                             val drawnOn = node.getAttribute("staff").toIntOrNull()?.let(::hand) ?: s
                             notes[id] = MeiNote(drawnOn, mId, mN, tieAttr == "t" || tieAttr == "m", g || node.hasAttribute("grace"))
+                            pitches[id] = meiPitch(node)
+                            articulate(listOf(id), node.getAttribute("artic"))
                         }
                 }
             }
@@ -234,8 +326,46 @@ object ExpectedEventBuilder {
             val members = plist.flatMap { groups[it] ?: listOf(it) }.distinct()
             members.forEach { together[it] = members }
         }
-        return MeiIndex(notes, measures, order, together)
+        return MeiIndex(notes, measures, order, together, pitches, marks, meterUnits, articulations)
     }
+
+    /**
+     * A note's MIDI pitch as Verovio 6.4 computes it (`Note::GetMIDIPitch`): `pnum`, else the pitch
+     * class of `pname.ges`/`pname` altered by its accidental (gestural before written; a child
+     * `accid` before the note's own attributes) in octave `oct.ges`/`oct`; 0 without a pitch.
+     */
+    internal fun meiPitch(note: Element): Int {
+        note.getAttribute("pnum").toIntOrNull()?.let { return it }
+        val pname = note.getAttribute("pname.ges").ifEmpty { note.getAttribute("pname") }
+        val step = PITCH_CLASS[pname] ?: return 0
+        val oct = note.getAttribute("oct.ges").ifEmpty { note.getAttribute("oct") }.toIntOrNull() ?: 0
+        val accid =
+            (0 until note.childNodes.length)
+                .map { note.childNodes.item(it) }
+                .firstOrNull { it is Element && (it.localName ?: it.tagName) == "accid" } as Element?
+        val ges = accid?.getAttribute("accid.ges")?.takeIf { it.isNotEmpty() } ?: note.getAttribute("accid.ges")
+        val written = accid?.getAttribute("accid")?.takeIf { it.isNotEmpty() } ?: note.getAttribute("accid")
+        val alter = GESTURAL[ges] ?: WRITTEN[written] ?: 0
+        return step + alter + (oct + 1) * 12
+    }
+
+    private val PITCH_CLASS = mapOf("c" to 0, "d" to 2, "e" to 4, "f" to 5, "g" to 7, "a" to 9, "b" to 11)
+    private val GESTURAL = mapOf("tf" to -3, "ff" to -2, "f" to -1, "n" to 0, "s" to 1, "ss" to 2, "ts" to 3)
+    private val WRITTEN =
+        mapOf(
+            "tf" to -3,
+            "ff" to -2,
+            "f" to -1,
+            "nf" to -1,
+            "n" to 0,
+            "ns" to 1,
+            "s" to 1,
+            "ss" to 2,
+            "x" to 2,
+            "xs" to 3,
+            "sx" to 3,
+            "ts" to 3,
+        )
 
     /**
      * The MEI staff numbers of the piano part (R8.1): those of [partId] when given and present, else

@@ -125,6 +125,11 @@ public enum MIDIEncoder {
         word(status: 0xB, channel: channel, group: group, data1: 123, data2: 0)
     }
 
+    /// Control change 64 (sustain pedal): 127 down, 0 up.
+    public static func sustain(down: Bool, channel: UInt8 = 0, group: UInt8 = 0) -> UInt32 {
+        word(status: 0xB, channel: channel, group: group, data1: 64, data2: down ? 127 : 0)
+    }
+
     private static func word(status: UInt8, channel: UInt8, group: UInt8, data1: UInt8, data2: UInt8) -> UInt32 {
         (0x2 << 28) | (UInt32(group & 0xF) << 24) | (UInt32(status) << 20) | (UInt32(channel & 0xF) << 16)
             | (UInt32(data1 & 0x7F) << 8) | UInt32(data2 & 0x7F)

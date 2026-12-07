@@ -94,6 +94,7 @@ public sealed partial class MainWindow
         PracticeChip.Visibility = PracticeDot.Visibility = PracticeMore.Visibility = Shown(screen == Screen.Practice);
         DevicePill.Visibility = ProfileButton.Visibility = Shown(screen != Screen.Practice);
         Grid.SetRow(Notice, screen == Screen.Practice ? 2 : 1);
+        UpdateIme();
         if (screen != Screen.Practice)
         {
             _pendingListen = null;

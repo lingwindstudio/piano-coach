@@ -39,10 +39,12 @@ private struct FakeOutput {
         for action in actions {
             log.append(action)
             switch action {
-            case .on(let pitch):
+            case .on(let pitch, _):
                 sounding.insert(pitch)
             case .off(let pitch):
                 sounding.remove(pitch)
+            case .pedal:
+                break
             }
         }
     }
@@ -310,7 +312,7 @@ struct PianoCleanupTests {
         #expect(
             wire.sent == [
                 .noteOn(48, velocity: 80), .noteOn(60, velocity: 80), .noteOff(48),
-                .noteOff(60), .allNotesOff, .allNotesOff,
+                .noteOff(60), .sustain(false), .allNotesOff, .sustain(false), .allNotesOff,
             ])
         #expect(run.isRetired)
         #expect(error == "Could not send")
@@ -353,7 +355,8 @@ struct PianoCleanupTests {
 
         #expect(
             wire.sent == [
-                .noteOn(60, velocity: 80), .noteOff(60), .noteOff(60), .allNotesOff, .allNotesOff,
+                .noteOn(60, velocity: 80), .noteOff(60), .noteOff(60), .sustain(false), .allNotesOff,
+                .sustain(false), .allNotesOff,
             ])
         #expect(run.failure == "Could not send")
     }
@@ -368,14 +371,15 @@ struct PianoCleanupTests {
         run.allNotesOff()
         #expect(
             wire.sent == [
-                .noteOn(60, velocity: 80), .noteOn(64, velocity: 80), .allNotesOff, .noteOff(60), .noteOff(64),
+                .noteOn(60, velocity: 80), .noteOn(64, velocity: 80), .sustain(false), .allNotesOff, .noteOff(60),
+                .noteOff(64),
             ])
 
         // 60 was released; 64 is still unconfirmed, so letting go tries it again before CC123.
         wire.sent = []
         wire.failing = { _ in false }
         outputs.cleanUp(piano)
-        #expect(wire.sent == [.noteOff(64), .allNotesOff, .allNotesOff])
+        #expect(wire.sent == [.noteOff(64), .sustain(false), .allNotesOff, .sustain(false), .allNotesOff])
         #expect(run.isRetired)
     }
 
@@ -386,6 +390,6 @@ struct PianoCleanupTests {
         outputs.cleanUp(DemoEndpoint(id: 9, name: "Other", device: nil))
         run.noteOn(60, velocity: 80)
         #expect(!run.isRetired)
-        #expect(wire.sent == [.allNotesOff, .noteOn(60, velocity: 80)])
+        #expect(wire.sent == [.sustain(false), .allNotesOff, .noteOn(60, velocity: 80)])
     }
 }

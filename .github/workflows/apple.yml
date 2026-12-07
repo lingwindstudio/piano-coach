@@ -213,7 +213,8 @@ jobs:
     # Push runs only, like the IPA and Mac builds.
     if: github.event_name != 'pull_request'
     runs-on: macos-15
-    timeout-minutes: 60
+    # The iPhone suite takes about 50 min; the iPad step (follow, zoom, long-score demo) needs the rest.
+    timeout-minutes: 80
     env:
       XCODEGEN_VERSION: "2.44.1"
     steps:
@@ -266,8 +267,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             test > test.log 2>&1 || { grep -E 'error:|with failure' test.log | head -n 50; tail -n 100 test.log; exit 1; }
           grep -E 'Executed|TEST SUCCEEDED' test.log | tail -n 5
-      # iPad is the priority layout: the follow and zoom tests run again on an iPad, reusing the build.
-      - name: UI tests (iPad, follow and zoom)
+      # iPad is the priority layout: the follow, zoom and long-score demo tests run again on an iPad, reusing the build.
+      - name: UI tests (iPad, follow, zoom and long-score demo)
         working-directory: apps/apple
         run: |
           set -o pipefail
@@ -277,6 +278,7 @@ jobs:
           xcodebuild -project PianoCoach.xcodeproj -scheme PianoCoach -configuration Debug \
             -destination "id=$UDID" -derivedDataPath DerivedData -resultBundlePath TestResults-iPad.xcresult \
             -only-testing:PianoCoachUITests/ScoreFollowUITests \
+            -only-testing:PianoCoachUITests/LongScoreDemoUITests \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             test-without-building > test-ipad.log 2>&1 || { grep -E 'error:|with failure' test-ipad.log | head -n 50; tail -n 100 test-ipad.log; exit 1; }
           grep -E 'Executed|TEST SUCCEEDED' test-ipad.log | tail -n 5

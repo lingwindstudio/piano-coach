@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly MidiInputService _input = new();
     private readonly DemoPlayer _demo;
+    private readonly NoteEcho _echo;
 
     // The piano the running demo plays on (null: this PC). Routing is automatic (D8): a connected piano, else the PC.
     private MidiDeviceEntry? _demoPiano;
@@ -86,6 +87,10 @@ public sealed partial class MainWindow : Window
         Score.FollowChanged += (_, _) => FollowButton.Visibility = Score.Following ? Visibility.Collapsed : Visibility.Visible;
         _demo.Failed += ex => Show(InfoBarSeverity.Error, "Demo stopped", ex.Message);
         _ = _demo.WarmUp();
+        // Input without a sound of its own (computer keyboard, on-screen keys) sounds here as it is played; a piano does not.
+        _echo = new NoteEcho(async () => MidiInputService.FakePianoEnabled ? new SilentDemoOutput() : await SynthOutput.OpenAsync());
+        _echo.Failed += ex => _log.Error("Note sound", ex);
+        _ = _echo.WarmUp();
         _tempoTimer = DispatcherQueue.CreateTimer();
         _tempoTimer.Interval = TimeSpan.FromMilliseconds(10);
         _tempoTimer.Tick += (_, _) => _log.Guard("Tempo tick", OnTempoTick, ReportFailure);
@@ -94,15 +99,31 @@ public sealed partial class MainWindow : Window
         _played = new InputInbox<QueuedInput>(() => Now);
         _input.NoteReceived += (connection, n) =>
         {
+            if (_input.ConnectedKeyboard is not null && _input.IsCurrent(connection))
+            {
+                if (n.IsPlayedNote)
+                {
+                    _echo.NoteOn(n.Pitch);
+                }
+                else
+                {
+                    _echo.NoteOff(n.Pitch);
+                }
+            }
+
             _played.Add(new QueuedInput(connection, n, n.Pitch));
+            _log.Debug($"Input {connection}: {n.Kind} {NoteName(n.Pitch)} velocity {n.Velocity}");
             OnUi("Input", () => Advance());
         };
         _input.ConnectionLost += d => OnUi("Device lost", () => OnDeviceLost(d));
         Keyboard.NotePressed += pitch =>
         {
+            _echo.NoteOn(pitch);
+            _log.Debug($"On-screen key: {NoteName(pitch)}");
             _played.Add(new QueuedInput(-1, null, pitch));
             Advance();
         };
+        Keyboard.NoteReleased += _echo.NoteOff;
         _input.FakeScript = FakeScript;
         DeviceBox.ItemsSource = new[] { MidiInputService.ComputerKeyboardDevice };
         DeviceBox.SelectionChanged += (_, _) => UpdateConnectButton();
@@ -110,12 +131,14 @@ public sealed partial class MainWindow : Window
         Root.PreviewKeyDown += OnQuickFixKey;
         Root.PreviewKeyDown += (_, e) => OnKey(e, down: true);
         Root.PreviewKeyUp += (_, e) => OnKey(e, down: false);
+        Root.GotFocus += (_, _) => UpdateIme();
         InitZoom();
         Activated += (_, a) =>
         {
             if (a.WindowActivationState == WindowActivationState.Deactivated)
             {
                 _input.ConnectedKeyboard?.ReleaseAll(); // its key-up events go to another window now
+                _echo.ReleaseAll();
             }
         };
         Closed += (_, e) =>
@@ -149,6 +172,7 @@ public sealed partial class MainWindow : Window
 
             LeaveQuickFixForAnotherScore();
             (_quickFixSound as IDisposable)?.Dispose();
+            _echo.Dispose();
             _closed = true;
             _tempoTimer.Stop();
             StopWaitCountIn();
@@ -380,11 +404,11 @@ public sealed partial class MainWindow : Window
     private void AddImported(ScoreEntry entry) =>
         ScoreBox.Items.Insert(Scores.TakeWhile(s => s.Imported || s.Piece.Level is null).Count(), entry);
 
-    /// <summary>%LOCALAPPDATA%\PianoCoach\Scores; in test mode (fake piano) PIANOCOACH_SCORES_DIR can point it at a scratch folder.</summary>
+    /// <summary><see cref="DataDir"/>\Scores; in test mode (fake piano) PIANOCOACH_SCORES_DIR can point it at a scratch folder.</summary>
     private static string ImportedScoresDir { get; } =
         MidiInputService.FakePianoEnabled && Environment.GetEnvironmentVariable("PIANOCOACH_SCORES_DIR") is { Length: > 0 } dir
             ? dir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PianoCoach", "Scores");
+            : Path.Combine(DataDir, "Scores");
 
     private async Task AddImportedScoresAsync()
     {
@@ -826,6 +850,9 @@ public sealed partial class MainWindow : Window
             {
                 Notice.IsOpen = false;
             }
+
+            _log.Info($"Practice started: {(_selection.CurrentKey as ScoreEntry)?.Title ?? "score"}, {(TempoMode ? "tempo" : HandsInTurnOn ? "hands in turn" : "wait")} mode, hands {SelectedHands}, "
+                + $"{(section is null ? "whole piece" : $"measures {section.From}–{section.To}")}, input {_connectedDevice?.ToString() ?? "on-screen keyboard"}");
         }
         catch (ArgumentException ex)
         {
@@ -984,7 +1011,8 @@ public sealed partial class MainWindow : Window
         if (note.IsPlayedNote)
         {
             _receivedNotes++;
-            MidiActivity.Text = $"Receiving: {_receivedNotes} note{(_receivedNotes == 1 ? "" : "s")}, last {NoteName(note.Pitch)} (velocity {note.Velocity})";
+            MidiActivity.Text = $"Receiving: {_receivedNotes} note{(_receivedNotes == 1 ? "" : "s")}, last {NoteName(note.Pitch)} (velocity {note.Velocity})"
+                + (_input.ConnectedKeyboard is not null ? $" · sounded on this PC: {_echo.Sounded}" : "");
             OnPlayed(note.Pitch, time);
         }
     }
@@ -1425,7 +1453,19 @@ public sealed partial class MainWindow : Window
                 $"{connected} is connected, but {problem}. The demo plays on this PC instead; reconnect the piano to try again.");
         }
         var speed = SpeedBox.SelectedIndex switch { 0 => 0.5, 1 => 0.75, _ => 1.0 };
-        var plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), span);
+        // An exception escaping this async handler would end the app (WinUI fails fast), so a score the demo cannot
+        // plan is reported and the app goes on.
+        DemoPlan plan;
+        try
+        {
+            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), _score.Timeline.PerformancePedals(), span);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Demo plan", ex);
+            ReportFailure("Demo", ex);
+            return;
+        }
         _demoStoppedBy = "end";
         _demoPlayed = 0;
         _demoLengthMs = (int)Math.Round(plan.DurationMs);
@@ -1456,6 +1496,11 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             Show(InfoBarSeverity.Error, "Demo unavailable", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Demo start", ex);
+            ReportFailure("Demo", ex);
         }
     }
 
@@ -1502,13 +1547,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Test mode: what the app sent to the fake piano, e.g. "42 MIDI note messages and 1 All Notes Off".</summary>
+    /// <summary>
+    /// Test mode: what the app sent to the fake piano, e.g. "42 MIDI note messages, then 1 Sustain Off and 1 All Notes Off"
+    /// ("then" only when the last two messages are Sustain Off followed by All Notes Off, the R7.2 order).
+    /// </summary>
     private static string DescribeOut(IEnumerable<byte[]> messages)
     {
         var list = messages.ToList();
         var notes = list.Count(m => m.Length == 3 && (m[0] & 0xE0) == 0x80);
+        var sustainOff = list.Count(m => m is [_, 64, 0] && (m[0] & 0xF0) == 0xB0);
         var allOff = list.Count(m => m.Length == 3 && (m[0] & 0xF0) == 0xB0 && m[1] == 123);
-        return $"{notes} MIDI note messages and {allOff} All Notes Off" + (list.Count > notes + allOff ? $" ({list.Count - notes - allOff} other)" : "");
+        var ordered = list is [.., [0xB0, 64, 0], [0xB0, 123, 0]] ? "then " : "";
+        var other = list.Count - notes - sustainOff - allOff;
+        return $"{notes} MIDI note messages, {ordered}{sustainOff} Sustain Off and {allOff} All Notes Off" + (other > 0 ? $" ({other} other)" : "");
     }
 
     /// <summary>The demo plays on the piano being closed, switched or lost: stop it (its notes were already released there).</summary>
@@ -1631,6 +1682,7 @@ public sealed partial class MainWindow : Window
         UpdateConnectButton();
         DeviceStatus.Text = $"Connecting to {device}…";
         StopDemoOnPiano("switching device");
+        _echo.ReleaseAll();
         var previousOut = _connectedOut;
         try
         {
@@ -1701,6 +1753,7 @@ public sealed partial class MainWindow : Window
         var before = fake?.Received.Count ?? 0;
         StopDemoOnPiano("disconnect");
         _input.Disconnect();
+        _echo.ReleaseAll();
         UpdateKeyMap();
         ReportUnconfirmedRelease(_connectedOut);
         _connectedOut = null;
@@ -1717,15 +1770,21 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnKey(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e, bool down)
     {
-        if (_input.ConnectedKeyboard is not { } keys || e.Key is < Windows.System.VirtualKey.A or > Windows.System.VirtualKey.Z || (down && (_quickFix is not null || _screen != Screen.Practice)))
+        UpdateIme();
+        if (_input.ConnectedKeyboard is not { } keys || KeyboardLetter(e) is not { } key)
         {
             return;
         }
 
-        var key = (char)e.Key;
         if (!down)
         {
             e.Handled = keys.KeyUp(key);
+            return;
+        }
+
+        if (_quickFix is not null || _screen != Screen.Practice)
+        {
+            KeysNotPlayed(_quickFix is not null ? "quick fix open" : $"{_screen} page shown");
             return;
         }
 
@@ -1735,6 +1794,7 @@ public sealed partial class MainWindow : Window
         if (focused is TextBox or PasswordBox or RichEditBox || PickerPanel.Visibility == Visibility.Visible
             || Held(Windows.System.VirtualKey.Control) || Held(Windows.System.VirtualKey.Menu))
         {
+            KeysNotPlayed(focused is TextBox or PasswordBox or RichEditBox ? "a text box has the focus" : "picker open or Ctrl/Alt held");
             return;
         }
 
@@ -1744,8 +1804,72 @@ public sealed partial class MainWindow : Window
             keys.KeyUp(key);
         }
 
+        _keysNotPlayed = null;
         e.Handled = keys.KeyDown(key);
     }
+
+    private string? _keysNotPlayed;
+
+    /// <summary>Logs why letter keys are not played, once per change of reason; never the keys themselves (they may be typed text).</summary>
+    private void KeysNotPlayed(string reason)
+    {
+        if (_keysNotPlayed != reason)
+        {
+            _keysNotPlayed = reason;
+            _log.Debug($"Computer keyboard letters not played: {reason}");
+        }
+    }
+
+    /// <summary>
+    /// The upper-case letter of a key event. An input method (e.g. Chinese Pinyin) reports letter keys it takes as
+    /// VK_PROCESSKEY (229); the physical key's scan code still names the letter.
+    /// </summary>
+    private static char? KeyboardLetter(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        var vk = (int)e.Key;
+        if (vk is < 'A' or > 'Z')
+        {
+            vk = e.Key == ProcessKey || vk == 0 ? (int)MapVirtualKeyW(e.KeyStatus.ScanCode, 1) : 0;
+        }
+
+        return vk is >= 'A' and <= 'Z' ? (char)vk : null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint code, uint mapType);
+
+    [System.Runtime.InteropServices.DllImport("imm32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool ImmAssociateContextEx(IntPtr window, IntPtr context, uint flags);
+
+    private const uint ImeChildren = 0x1, ImeDefault = 0x10;
+    private bool _imeOff;
+
+    /// <summary>
+    /// While the computer keyboard plays notes (connected, practice page, no quick fix, no text box focused) the
+    /// window's input method (e.g. Chinese Pinyin) is switched off, so letter keys reach the app as plain keys instead
+    /// of being composed; it is switched back on otherwise. Letters an input method still takes are read from their
+    /// scan code (<see cref="KeyboardLetter"/>).
+    /// </summary>
+    private void UpdateIme()
+    {
+        var off = _input.ConnectedKeyboard is not null && _screen == Screen.Practice && _quickFix is null
+            && Root.XamlRoot is { } root
+            && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is not (TextBox or PasswordBox or RichEditBox);
+        if (off == _imeOff)
+        {
+            return;
+        }
+
+        if (ImmAssociateContextEx(WinRT.Interop.WindowNative.GetWindowHandle(this), IntPtr.Zero, off ? ImeChildren : ImeChildren | ImeDefault))
+        {
+            _imeOff = off;
+            _log.Debug(off ? "Input method off for computer-keyboard notes" : "Input method back on");
+        }
+    }
+
+    /// <summary>VK_PROCESSKEY: a key an input method took (not in the WinRT VirtualKey enum).</summary>
+    private const Windows.System.VirtualKey ProcessKey = (Windows.System.VirtualKey)229;
 
     /// <summary>Shows which letters play which keys while the computer keyboard is connected (on the keys, and as text).</summary>
     private void UpdateKeyMap()
@@ -1755,10 +1879,12 @@ public sealed partial class MainWindow : Window
         var map = keys is null ? "" : $"Keys: {keys.Describe()}";
         KeyMapText.Text = map;
         KeyMapText.Visibility = keys is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateIme();
     }
 
     private void OnDeviceLost(MidiDeviceEntry device)
     {
+        _echo.ReleaseAll();
         UpdateKeyMap();
         var demoStopped = _demo.Active && _demoPiano is not null;
         StopDemoOnPiano("piano lost");

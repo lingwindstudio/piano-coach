@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PianoCoach.Input;
@@ -20,12 +21,27 @@ public sealed partial class MainWindow
     private bool _reportDismissed;
     private bool _settingsOpen;
     private bool _pausedForSettings;
+    private bool _settingsClosing;
     private bool _batchSettings;
     private bool _keyboardForPiano;
     private bool _pausedForLoss;
     private bool _pendingSetup;
 
-    private void InitPracticeScreen() => Root.PreviewKeyDown += OnShortcut;
+    private void InitPracticeScreen()
+    {
+        Root.PreviewKeyDown += OnShortcut;
+        // The key-up of a shortcut key must not also click the focused button (Space on a focused Demo button).
+        Root.PreviewKeyUp += (_, e) =>
+        {
+            if (_shortcutKey == e.Key)
+            {
+                _shortcutKey = null;
+                e.Handled = true;
+            }
+        };
+    }
+
+    private VirtualKey? _shortcutKey;
 
     private void SetImportEnabled(bool on) => ImportItem.IsEnabled = OmrImportItem.IsEnabled = SettingsImport.IsEnabled = SettingsOmrImport.IsEnabled = on;
 
@@ -171,6 +187,11 @@ public sealed partial class MainWindow
 
     private void OnSettingsOpened(object sender, object e)
     {
+        if (_settingsClosing)
+        {
+            return; // closed again before it had finished opening
+        }
+
         _settingsOpen = true;
         HoldForSettings();
     }
@@ -187,8 +208,18 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnSettingsClosed(object sender, object e)
+    /// <summary>
+    /// The practice resumes as soon as the settings start to close (Done, Esc or a click outside), not once the closing
+    /// transition has ended: notes played straight after Done are matched (W37).
+    /// </summary>
+    private void OnSettingsClosing(FlyoutBase sender, FlyoutBaseClosingEventArgs e)
     {
+        if (e.Cancel)
+        {
+            return;
+        }
+
+        _settingsClosing = true;
         _settingsOpen = false;
         if (!_pausedForSettings)
         {
@@ -327,16 +358,17 @@ public sealed partial class MainWindow
             return;
         }
 
+        // With the computer keyboard connected, letters (also those an input method reports as ProcessKey) are notes.
+        var letter = e.Key is >= VirtualKey.A and <= VirtualKey.Z or ProcessKey;
+        if (letter && _input.ConnectedKeyboard is not null)
+        {
+            return;
+        }
+
         // A held key repeats: it must not toggle the demo or the pause on and off, or restart again and again.
         if (e.KeyStatus.WasKeyDown && e.Key is VirtualKey.Space or VirtualKey.R or VirtualKey.D)
         {
             e.Handled = true;
-            return;
-        }
-
-        var letter = e.Key is >= VirtualKey.A and <= VirtualKey.Z;
-        if (letter && _input.ConnectedKeyboard is not null)
-        {
             return;
         }
 
@@ -351,6 +383,10 @@ public sealed partial class MainWindow
             VirtualKey.Escape => Run(PracticeBack, GoBack),
             _ => false,
         };
+        if (e.Handled)
+        {
+            _shortcutKey = e.Key;
+        }
 
         static bool Held(VirtualKey k) =>
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);

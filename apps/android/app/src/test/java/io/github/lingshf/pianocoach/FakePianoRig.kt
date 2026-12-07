@@ -88,6 +88,13 @@ class SilentSynth : Synth {
 
     override fun noteOff(pitch: Int) {}
 
+    /** Pedal changes, in order (true for down). */
+    val pedal = mutableListOf<Boolean>()
+
+    override fun sustain(down: Boolean) {
+        pedal += down
+    }
+
     override fun allNotesOff() {
         allOffs++
     }

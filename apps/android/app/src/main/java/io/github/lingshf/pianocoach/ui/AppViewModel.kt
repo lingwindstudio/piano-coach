@@ -12,34 +12,57 @@ import io.github.lingshf.pianocoach.input.FakePiano
 import io.github.lingshf.pianocoach.input.MidiInput
 import io.github.lingshf.pianocoach.input.MidiSource
 import io.github.lingshf.pianocoach.playback.NativeSynth
+import io.github.lingshf.pianocoach.playback.PianoSamples
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.score.FileFingeringStore
 import io.github.lingshf.pianocoach.score.ScoreEngine
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import pianocoach.practice.Section
 import pianocoach.score.HandSelection
 import java.io.File
+import java.util.concurrent.Executors
 
 /** Binds [AppCore] to the Android adapters: Verovio, the Oboe synth and the MIDI input and output. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The simulated piano, only in debuggable builds; release builds keep just the real devices. */
     val fakePiano = if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) FakePiano() else null
     val midi = MidiInput(app, listOfNotNull(fakePiano))
+    internal val engine = ScoreEngine(app)
+
+    /**
+     * The demo keeps time on its own audio-priority thread (AN38): on the shared default dispatcher,
+     * page renders and draws could take every worker and hold a note back by most of a second.
+     */
+    private val demoThread =
+        Executors
+            .newSingleThreadExecutor { r ->
+                Thread({
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+                    r.run()
+                }, "demo")
+            }.asCoroutineDispatcher()
     val core =
         AppCore(
             viewModelScope,
-            ScoreEngine(app),
+            engine,
             NativeSynth,
             midi.keys,
             historyStore = FileHistoryStore(File(app.filesDir, "history.json")),
             pianoOut = midi.pianoOut,
-            demoContext = Dispatchers.Default,
+            demoContext = demoThread,
             fingeringStore = FileFingeringStore(app.filesDir),
         )
     val practice: PracticeController get() = core.practice
     val ui: StateFlow<AppUiState> get() = core.ui
+
+    init {
+        // The sampled piano (AN37) replaces the simple tone once decoded; a failure keeps the tone.
+        viewModelScope.launch(Dispatchers.IO) { PianoSamples.load(app.assets) }
+    }
 
     fun selectScore(info: ScoreInfo) = core.selectScore(info)
 
@@ -128,5 +151,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         core.close()
         midi.close()
+        demoThread.close()
     }
 }

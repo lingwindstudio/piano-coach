@@ -383,6 +383,7 @@ public class FakePianoTests
         Assert.Single(rig.Results);
     }
 
+    private static readonly byte[] SustainOff = [0xB0, 64, 0];
     private static readonly byte[] AllOff = [0xB0, 123, 0];
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -411,7 +412,7 @@ public class FakePianoTests
         await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Empty(pc);
-        Assert.Equal([[0x90, 60, 90], [0x90, 64, 90], [0x80, 60, 0], [0x80, 64, 0], AllOff], piano.Received);
+        Assert.Equal([[0x90, 60, 90], [0x90, 64, 90], [0x80, 60, 0], [0x80, 64, 0], SustainOff, AllOff], piano.Received);
     }
 
     [Fact]
@@ -444,9 +445,9 @@ public class FakePianoTests
         await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         var received = piano.Received;
-        Assert.Equal(AllOff, received[^1]);
+        Assert.Equal([SustainOff, AllOff], received.TakeLast(2));
         Assert.Equal([60, 64], received.Where(m => m[0] == 0x80).Select(m => (int)m[1]).Order());
-        Assert.Equal(5, received.Count);
+        Assert.Equal(6, received.Count);
     }
 
     [Fact]
@@ -463,12 +464,12 @@ public class FakePianoTests
         Assert.True(await player.StartAsync(plan, new PianoDemoOutput(link.Out)));
         await WaitForAsync(() => piano.Received.Count == 1);
         rig.Input.Disconnect();
-        Assert.Equal([[0x90, 60, 90], [0x80, 60, 0], AllOff], piano.Received);
+        Assert.Equal([[0x90, 60, 90], [0x80, 60, 0], SustainOff, AllOff], piano.Received);
 
         await Task.Delay(400); // the demo's later notes go to a closed output
         player.Stop();
         await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Equal(3, piano.Received.Count);
+        Assert.Equal(4, piano.Received.Count);
     }
 
     [Fact]
@@ -483,7 +484,7 @@ public class FakePianoTests
         link.Out.Send([0x90, 62, 90]);
 
         Assert.Equal(["piano"], rig.Lost);
-        Assert.Equal([[0x90, 60, 90], [0x80, 60, 0], AllOff], piano.Received);
+        Assert.Equal([[0x90, 60, 90], [0x80, 60, 0], SustainOff, AllOff], piano.Received);
     }
 
     [Fact]
@@ -500,7 +501,7 @@ public class FakePianoTests
         output.ReleaseAll();
         output.ReleaseAll();
 
-        Assert.Equal([[0x80, 60, 0], AllOff, AllOff], piano.Received.Skip(5));
+        Assert.Equal([[0x80, 60, 0], SustainOff, AllOff, SustainOff, AllOff], piano.Received.Skip(5));
     }
 
     [Fact]

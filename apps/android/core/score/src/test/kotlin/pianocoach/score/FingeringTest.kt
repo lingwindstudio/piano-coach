@@ -247,4 +247,38 @@ class FingeringTest {
         )
         assertEquals(svg, Fingering.colorSvg(svg, mapOf("pcn1" to "red\" onload=\"x")))
     }
+
+    @Test
+    fun paintingMatchesTheGroupPatternItReplaced() {
+        // AN35: the scan by class gives what the earlier pattern over every <g> gave.
+        val group = Regex("""<g\b[^>]*\bclass="fing"[^>]*>""")
+        val startId = Regex("""\bdata-startid="#?([^"]+)"""")
+        val colors = mapOf("n1" to "#123456", "n2" to "#ABCDEF", "n3" to "nope")
+
+        fun before(svg: String) =
+            group.replace(svg) { m ->
+                val color =
+                    startId
+                        .find(m.value)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.let(colors::get)
+                if (color == null || !Regex("#[0-9A-Fa-f]{6}").matches(color)) m.value else m.value.dropLast(1) + " fill=\"$color\" color=\"$color\">"
+            }
+        val pages =
+            listOf(
+                """<svg><g class="fing" data-startid="#n1"/><g data-startid="n2" id="x" class="fing"><text>2</text></g></svg>""",
+                """<g\nclass="fing"\tdata-startid="#n2">""",
+                """<gx class="fing" data-startid="#n1"><g class="fingx" data-startid="#n1"><g data-class="fing" data-startid="#n1">""",
+                """<text>class="fing" data-startid="#n1"></text><g class="fing" data-startid="#n3"><g class="fing">""",
+                """<g class="fing" data-startid="#n1">class="fing"<g id="a" class="fing" data-startid="#n9">class="fing"""",
+                """no groups at all""",
+            ) +
+                File(fixtures, "verovio")
+                    .listFiles { f ->
+                        f.name.endsWith(".svg")
+                    }!!
+                    .map { it.readText().replace("class=\"note\"", "class=\"fing\" data-startid=\"#n1\"") }
+        for (svg in pages) assertEquals(svg.take(60), before(svg), Fingering.colorSvg(svg, colors))
+    }
 }

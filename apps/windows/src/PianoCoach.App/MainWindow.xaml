@@ -61,7 +61,7 @@
                 <TextBlock x:Name="PracticeChipText" />
             </StackPanel>
             <Button.Flyout>
-                <Flyout x:Name="SettingsFlyout" Placement="BottomEdgeAlignedRight" Opening="OnSettingsOpening" Opened="OnSettingsOpened" Closed="OnSettingsClosed">
+                <Flyout x:Name="SettingsFlyout" Placement="BottomEdgeAlignedRight" Opening="OnSettingsOpening" Opened="OnSettingsOpened" Closing="OnSettingsClosing">
                     <!-- The same panel is the settings card of the piece detail page (MainWindow.Detail.cs moves it). -->
                     <StackPanel x:Name="SettingsPanel" Width="360" Spacing="12">
                         <ComboBox x:Name="ScoreBox" AutomationProperties.AutomationId="ScoreBox" Header="Score" HorizontalAlignment="Stretch" SelectionChanged="OnScoreChanged" />

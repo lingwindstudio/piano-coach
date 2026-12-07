@@ -41,6 +41,69 @@ class ExpectedEventBuilderFixtureTest {
     }
 
     @Test
+    fun meiPitchesAreVerovioPitchesForEveryFixtureNote() {
+        val names = scoreNames()
+        assertTrue(names.isNotEmpty())
+        for (name in names) {
+            val want = ExpectedEventBuilder.parsePitchMap(File(fixtures, "verovio/$name.pitches.json").readText())
+            val got = ExpectedEventBuilder.parseMei(File(fixtures, "verovio/$name.mei").readText()).pitches
+            assertEquals(name, want, got.filterKeys { it in want })
+        }
+    }
+
+    @Test
+    fun meiPitchFollowsVerovioPrecedence() {
+        val mei =
+            ExpectedEventBuilder.parseMei(
+                """
+                <mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score><section>
+                <measure xml:id="m1" n="1"><staff n="1"><layer n="1">
+                <note xml:id="pnum" pname="c" oct="4" pnum="61"/>
+                <note xml:id="ges" pname="c" oct="4" pname.ges="d" oct.ges="5"/>
+                <note xml:id="child" pname="f" oct="4"><accid accid="s" accid.ges="n"/></note>
+                <note xml:id="written" pname="b" oct="3"><accid accid="f"/></note>
+                <note xml:id="attr" pname="e" oct="2" accid="x"/>
+                <note xml:id="flat" pname="a" oct="4" accid.ges="ff"/>
+                </layer></staff></measure></section></score></mdiv></body></music></mei>
+                """.trimIndent(),
+            )
+        assertEquals(
+            mapOf("pnum" to 61, "ges" to 74, "child" to 65, "written" to 58, "attr" to 42, "flat" to 67),
+            mei.pitches,
+        )
+    }
+
+    @Test
+    fun aRepeatCopyTakesTheNearestWrittenNotesPitch() {
+        // M0's #246 case: written foo (C4) and foo-rend1 (D4); Verovio's copy of foo-rend1 is foo-rend1-rend2.
+        val mei = ExpectedEventBuilder.MeiIndex(emptyMap(), pitches = mapOf("foo" to 60, "foo-rend1" to 62))
+        assertEquals(62, mei.pitchOf("foo-rend1-rend2"))
+        assertEquals(62, mei.pitchOf("foo-rend1"))
+        assertEquals(60, mei.pitchOf("foo-rend2"))
+        assertEquals(60, mei.pitchOf("foo-rend2-rend3"))
+        assertEquals(null, mei.pitchOf("bar-rend1"))
+        assertEquals(null, mei.pitchOf("foo-rendx"))
+    }
+
+    @Test
+    fun twoTiesEndingOnOneNoteMarkItOnce() {
+        // Clair de lune's MEI ends two ties on goma0gm; the Windows playback map threw on that duplicate.
+        val mei =
+            ExpectedEventBuilder.parseMei(
+                """
+                <mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score><section>
+                <measure xml:id="m1" n="1"><staff n="1">
+                <layer n="1"><note xml:id="a" pname="a" oct="4"/><note xml:id="goma0gm" pname="a" oct="4"/></layer>
+                <layer n="2"><note xml:id="b" pname="a" oct="4"/></layer></staff>
+                <tie startid="#a" endid="#goma0gm"/><tie startid="#b" endid="#goma0gm"/>
+                </measure></section></score></mdiv></body></music></mei>
+                """.trimIndent(),
+            )
+        assertEquals(setOf("goma0gm"), mei.notes.filterValues { it.tieEnd }.keys)
+        assertEquals(69, mei.pitches["goma0gm"])
+    }
+
+    @Test
     fun keepsNoteIdsForHighlighting() {
         val name = scoreNames().first()
         val pitches = ExpectedEventBuilder.parsePitchMap(File(fixtures, "verovio/$name.pitches.json").readText())

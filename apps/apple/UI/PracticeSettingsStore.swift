@@ -38,9 +38,10 @@ final class PracticeSettingsStore {
         await ledger.load(profileId)
     }
 
-    /// A deleted profile: its settings are dropped and its file is no longer written, once pending writes finish.
-    func forget(profileId: String) async {
-        await ledger.forget(profileId: profileId)
+    /// Deletes a profile with `delete`; its settings are kept and written again if `delete` throws
+    /// (`PracticeSettingsLedger.deleting`).
+    func deleting<T: Sendable>(profileId: String, _ delete: @MainActor () async throws -> T) async throws -> T {
+        try await ledger.deleting(profileId: profileId, delete)
     }
 
     private static func message(_ problem: PracticeSettingsLedger.Problem) -> String {

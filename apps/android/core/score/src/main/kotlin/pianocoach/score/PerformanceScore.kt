@@ -88,7 +88,11 @@ class PerformanceScore internal constructor(
                     trySet("http://xml.org/sax/features/external-parameter-entities", false)
                     isExpandEntityReferences = false
                 }
-            val root = factory.newDocumentBuilder().parse(ByteArrayInputStream(musicXml.toByteArray(Charsets.UTF_8))).documentElement
+            return parse(factory.newDocumentBuilder().parse(ByteArrayInputStream(musicXml.toByteArray(Charsets.UTF_8))).documentElement)
+        }
+
+        /** [parse] on an already parsed document's [root]; it is only read. */
+        internal fun parse(root: Element): PerformanceScore? {
             if (root.local != "score-partwise") return null
             val piano = choosePiano(root)
             val measures = ArrayList<Measure>()

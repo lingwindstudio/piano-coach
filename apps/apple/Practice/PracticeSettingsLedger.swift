@@ -121,13 +121,40 @@ public final class PracticeSettingsLedger {
         return task
     }
 
-    /// A deleted profile: its settings are dropped and its file is no longer written, once pending writes finish.
-    public func forget(profileId: String) async {
+    /// Deletes a profile with `delete`: its file is not written from now on, while `delete` runs (a write
+    /// already under way finishes first). If `delete` throws, the profile keeps its settings and is read and written again as before; if it
+    /// succeeds, its settings are dropped and its file is never written again.
+    public func deleting<T: Sendable>(profileId: String, _ delete: @MainActor () async throws -> T) async throws -> T {
+        let wasRetired = forgotten.contains(profileId)
+        forgotten.insert(profileId)
+        await lastWrite?.value
+        let result: T
+        do {
+            result = try await delete()
+        } catch {
+            if !wasRetired { reinstate(profileId) }
+            throw error
+        }
+        forget(profileId: profileId)
+        return result
+    }
+
+    /// A deleted profile: its settings are dropped and its file is no longer written.
+    private func forget(profileId: String) {
         forgotten.insert(profileId)
         unsaved.remove(profileId)
         settings = settings.filter { $0.key.profileId != profileId }
         onChange?()
-        await lastWrite?.value
+    }
+
+    /// A profile whose deletion failed: written again, with any write skipped while it was being deleted.
+    private func reinstate(_ profileId: String) {
+        forgotten.remove(profileId)
+        if loaded.contains(profileId) {
+            save(profileId)
+        } else if unsaved.contains(profileId) {
+            startRead(profileId)
+        }
     }
 
     /// Waits for the reads and writes started so far.

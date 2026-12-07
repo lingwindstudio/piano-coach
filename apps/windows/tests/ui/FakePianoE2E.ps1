@@ -47,6 +47,14 @@ public static class PcWin {
     System.Threading.Thread.Sleep(holdMs);
     keybd_event((byte)key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
   }
+  [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint mapType);
+  // A letter key as an input method (Chinese Pinyin) hands it on: VK_PROCESSKEY with the physical key's scan code.
+  public static void TapIme(char key, int holdMs) {
+    var scan = (byte)MapVirtualKeyW(key, 0 /* MAPVK_VK_TO_VSC */);
+    keybd_event(0xE5, scan, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(holdMs);
+    keybd_event((byte)key, scan, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+  }
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
   // A real left click at a screen point (physical pixels), like a user with a mouse.
@@ -572,7 +580,7 @@ try {
     Check (-not $doubled -and $why -match 'Stopped by: end') "the demo played to its end: $why"
     $expected = 2 * ([regex]::Matches($defaultScore, '<pitch>').Count - [regex]::Matches($defaultScore, '<tie type="stop"').Count)
     Check ($out -eq $expected) "demo-out: the fake piano received $out messages (a note-on and note-off for each of the score's $($expected / 2) notes)"
-    Check ($why -match 'MIDI note messages and 1 All Notes Off\.') "the demo ended with exactly one All Notes Off (CC123) to the piano: $why"
+    Check ($why -match 'MIDI note messages, then 1 Sustain Off and 1 All Notes Off\.') "the demo ended with exactly one Sustain Off (CC64 0) then one All Notes Off (CC123) to the piano (R7.2): $why"
     Shot '3-demo-out'
 
     # 3a. P2 Listen (D8/R7) plays only the selected hands of the chosen section, from its start, and the score follows it:
@@ -614,7 +622,7 @@ try {
     Start-Sleep -Milliseconds 800
     Click 'DisconnectButton'
     $closing = Wait-Until { $t = Text 'MidiActivity'; if ($t -like 'Disconnected: on closing*') { $t } } 15 'the disconnect'
-    Check ($closing -match 'received \d+ MIDI note messages and [1-9]\d* All Notes Off') "disconnecting mid-demo sends All Notes Off to the piano: $closing"
+    Check ($closing -match 'received \d+ MIDI note messages, then [1-9]\d* Sustain Off and [1-9]\d* All Notes Off') "disconnecting mid-demo releases held notes, then sends Sustain Off and All Notes Off to the piano (R7.2): $closing"
     Wait-Until { (Text 'DemoButton') -notmatch 'Stop|Cancel' } 15 'the demo to stop' | Out-Null
     Check $true 'the demo stopped with the disconnect'
 
@@ -745,6 +753,8 @@ try {
     $report = Text 'ReportText'
     Check ($report -match 'goal reached' -and $report -notmatch 'wrong note') "a short piece is completed with the computer keyboard only, no wrong notes`n$report"
     Check ((Text 'MidiActivity') -match 'velocity 80\)') "keyboard notes have the fixed velocity: $(Text 'MidiActivity')"
+    $sounded = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ($sounded -ge 16) "the computer keyboard has no sound of its own, so its notes sound on this PC ($sounded)"
     Shot '5b-computer-keyboard' -Settle 500
     # P10 practise in chunks (R12): the 4-measure scale is m. 1–2, then m. 3–4, then m. 1–4; with goal 1 each step needs one clean pass.
     (Wait-Until { Find 'ChunksCheck' } 15 'the chunks option').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
@@ -801,6 +811,57 @@ try {
     Select-Item 'HandsBox' 'Both'
     (Find 'GoalBox').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(3)
 
+    # The b592 QWERTY bug: a library piece is practised with real key presses, the way an input method (Chinese Pinyin)
+    # hands letters on (ProcessKey + scan code), with the Demo button focused. D is a note then, not the demo shortcut,
+    # and no key clicks the focused button; each note sounds on this PC and is matched.
+    $scale = (Find 'ScoreBox').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()[0].Current.Name
+    Set-Text 'LibrarySearch' 'tigers'
+    $row = Wait-Until { $r = @(Library-Rows); if ($r.Count -eq 1) { $r[0] } } 10 "'tigers' to leave one piece"
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Click 'LibraryOpen'
+    Wait-Until { Find-Once 'DetailStart' } 30 'the Two Tigers detail page' | Out-Null
+    Click 'DetailStart'
+    Wait-Until { (Text 'ProgressText') -like 'Pass 1 in progress*measure 1, beat 1*' } 60 'Two Tigers to load' | Out-Null
+    Select-Item 'HandsBox' 'Right'
+    Wait-Until { (Text 'ProgressText') -like '*measure 1, beat 1: C4' } 15 'a right-hand Two Tigers session' | Out-Null
+    $soundedBefore = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Go-Page 'Practice'
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    (Wait-Until { Find 'DemoButton' } 15 'the Demo button').SetFocus()
+    Start-Sleep -Milliseconds 300
+    foreach ($k in 'ASDA'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 150 }
+    $tigers = Wait-Until { $t = Text 'ProgressText'; if ($t -like '*measure 2, beat 1*') { $t } } 15 'Two Tigers to move on to measure 2'
+    $activity = Text 'MidiActivity'
+    $soundedAfter = if ($activity -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Demo') "C D E C typed through an input method are matched, the demo stays off: $tigers"
+    Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
+    $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
+    Check ($inputLog -match 'DEBUG \[\d+\] Input method off for computer-keyboard notes') 'the input method is switched off while the computer keyboard plays notes on the practice page'
+    Check ($inputLog -notmatch 'DEBUG \[\d+\] Key [A-Z] ') 'letter keys that are not played (typed text) are never written to the log'
+    # W37: text typed through the input method into the search box plays nothing; back on the score, restarting from the
+    # settings and playing straight after Done (no wait for the closing animation) is matched.
+    $typedBefore = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    (Find 'LibrarySearch').SetFocus()
+    Start-Sleep -Milliseconds 300
+    foreach ($k in 'NIHAO'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 80 }
+    Start-Sleep -Milliseconds 500
+    $typedAfter = if ((Text 'MidiActivity') -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
+    Check ($typedAfter -eq $typedBefore) "letters typed into the search box play no notes ($typedBefore → $typedAfter)"
+    Set-Text 'LibrarySearch' ''
+    Go-Page 'PracticeSettings'
+    (Find-Once 'RestartButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 300
+    (Find-Once 'SettingsDone').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void][PcWin]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle)
+    foreach ($k in 'ASDA'.ToCharArray()) { [PcWin]::TapIme($k, 60); Start-Sleep -Milliseconds 120 }
+    $again = Wait-Until { $t = Text 'ProgressText'; if ($t -like '*measure 2, beat 1*') { $t } } 15 'the restarted piece to move on to measure 2'
+    Check ([bool]$again) "notes played right after closing the settings are matched (W37): $again"
+    Set-Text 'LibrarySearch' ''
+    Select-Item 'HandsBox' 'Both'
+    Select-Item 'ScoreBox' $scale
+    Wait-Until { (Text 'ProgressText') -like 'Pass 1*' } 30 "'$scale' to load again" | Out-Null
     # 6. Import through the real file picker: a non-MusicXML file shows an error, a compressed .mxl is added, then deleted.
     $tag = [guid]::NewGuid().ToString('N').Substring(0, 8)
     Click 'DisconnectButton'
@@ -1124,6 +1185,27 @@ try {
     Check ($controls.Count -eq 6 -and $open.Count -eq 0 -and -not ($early -and $early.Current.Name)) "no practice setting can change while a piece loads ($($controls.Count) found, enabled: $($open -join ', '))"
     Wait-Until { Text 'ScoreAttribution' } 60 'the slow piece to load' | Out-Null
     Check ((Find 'MetronomeCheck').Current.IsEnabled) 'the settings can change again once it has loaded'
+    # The b583 crash: planning Clair de lune's demo threw (two ties end on one note) and WinUI closed the app. Its demo
+    # plays right after loading, stops, plays again and stops, and the app keeps answering.
+    Set-Text 'LibrarySearch' 'clair'
+    $row = Wait-Until { $r = @(Library-Rows); if ($r.Count -eq 1) { $r[0] } } 10 "'clair' to leave one piece"
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Click 'LibraryOpen'
+    Wait-Until { Find-Once 'DetailStart' } 60 'the Clair de lune detail page' | Out-Null
+    Click 'DetailStart'
+    $credit = Wait-Until { $t = Text 'ScoreAttribution'; if ($t -like 'Debussy, Suite bergamasque III, Clair de lune*') { $t } } 120 'Clair de lune to load'
+    Check ([bool]$credit) "Clair de lune opens for practice: $credit"
+    foreach ($round in 1, 2) {
+        Click 'DemoButton'
+        $playing = Wait-Until { if ((Text 'DemoButton') -match 'Stop demo') { $true } } 30 "Clair de lune's demo to play ($round)"
+        Start-Sleep -Seconds 2
+        $proc.Refresh(); $alive = -not $proc.HasExited -and $proc.Responding
+        Check ($playing -eq $true -and $alive -and (Text 'LastResultText') -like 'Demo playing*') "Clair de lune's demo plays and the app answers ($round)"
+        Click 'DemoButton'
+        $stopped = Wait-Until { if ((Text 'DemoButton') -eq 'Demo') { $true } } 15 "Clair de lune's demo to stop ($round)"
+        Check ($stopped -eq $true) "Clair de lune's demo stops ($round)"
+    }
+    Set-Text 'LibrarySearch' ''
     Select-Item 'ScoreBox' $current
     Wait-Until { -not (Text 'ScoreAttribution') } 60 'the attribution to go with the piece' | Out-Null
     Wait-Until { (Text 'ProgressText') -like 'Pass 1*' } 30 "'$current' to load again" | Out-Null

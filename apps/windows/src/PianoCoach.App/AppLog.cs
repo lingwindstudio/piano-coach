@@ -19,17 +19,20 @@ internal sealed class AppLog
         _now = now ?? (() => DateTimeOffset.Now);
     }
 
-    /// <summary>The app's log; the app points it at %LOCALAPPDATA%\PianoCoach\logs (or a test folder) on start.</summary>
-    public static AppLog Current { get; set; } = new(DefaultDirectory);
-
-    public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PianoCoach", "logs");
+    /// <summary>
+    /// The app's log. It writes nothing until the app points it at the logs folder in its data folder on start
+    /// (PIANOCOACH_DATA_DIR or %LOCALAPPDATA%\PianoCoach), so no line can land outside that folder.
+    /// </summary>
+    public static AppLog Current { get; set; } = new("");
 
     public string Directory { get; }
 
     public string CurrentFile => Path.Combine(Directory, $"app-{_now():yyyyMMdd}.log");
 
     public void Info(string message) => Write("INFO ", message);
+
+    /// <summary>Detail for diagnosing input (each note and dropped key); written like <see cref="Info"/>.</summary>
+    public void Debug(string message) => Write("DEBUG", message);
 
     public void Error(string where, Exception error) => Write("ERROR", $"{where}: {error}");
 
@@ -65,6 +68,11 @@ internal sealed class AppLog
     {
         try
         {
+            if (Directory.Length == 0)
+            {
+                return;
+            }
+
             lock (_gate)
             {
                 System.IO.Directory.CreateDirectory(Directory);

@@ -4,8 +4,9 @@ import PlaybackCore
 import Practice
 
 /// Plays a score through a `NoteOutput` with the highlight following along. Speed scales the
-/// written tempo; demo playback never counts as practice. Note timing lives in `DemoCursor`. Pausing,
-/// stopping or finishing releases the notes it played and calls `endDemo` (CC123).
+/// written tempo; demo playback never counts as practice. Note, velocity and pedal timing live in
+/// `DemoCursor`. Pausing, stopping or finishing releases the notes it played, lifts the pedal and calls
+/// `endDemo` (CC123).
 @MainActor
 @Observable
 final class DemoPlayer {
@@ -32,9 +33,11 @@ final class DemoPlayer {
 
     var durationMs: Double { cursor?.schedule.durationMs ?? 0 }
 
-    func load(_ schedule: PlaybackSchedule) {
+    /// Loads the piece, or only `span` of it (a section).
+    func load(_ schedule: PlaybackSchedule, span: Range<Double>? = nil) {
         stop()
-        cursor = DemoCursor(schedule: schedule)
+        cursor = DemoCursor(schedule: schedule, span: span)
+        positionMs = cursor?.startMs ?? 0
     }
 
     func play(through newOutput: NoteOutput) {
@@ -46,7 +49,9 @@ final class DemoPlayer {
         }
         output = newOutput
         if cursor?.isAtEnd == true {
-            apply(cursor?.seek(to: 0) ?? [])
+            let startMs = cursor?.startMs ?? 0
+            apply(cursor?.seek(to: startMs) ?? [])
+            positionMs = cursor?.positionMs ?? 0
         }
         state = .playing
         rebase()
@@ -73,12 +78,13 @@ final class DemoPlayer {
     func stop() {
         ticker?.cancel()
         ticker = nil
-        apply(cursor?.seek(to: 0) ?? [])
+        let startMs = cursor?.startMs ?? 0
+        apply(cursor?.seek(to: startMs) ?? [])
         if state != .stopped {
             output?.endDemo()
         }
         state = .stopped
-        positionMs = 0
+        positionMs = cursor?.startMs ?? 0
         highlighted = []
         currentMeasureID = nil
     }
@@ -113,10 +119,12 @@ final class DemoPlayer {
         }
         for action in actions {
             switch action {
-            case .on(let pitch):
-                output.noteOn(pitch: pitch, velocity: 80)
+            case .on(let pitch, let velocity):
+                output.noteOn(pitch: pitch, velocity: velocity)
             case .off(let pitch):
                 output.noteOff(pitch: pitch)
+            case .pedal(let down):
+                output.sustain(down)
             }
         }
     }

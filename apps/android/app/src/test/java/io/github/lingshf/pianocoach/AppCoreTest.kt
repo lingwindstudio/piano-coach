@@ -186,6 +186,12 @@ class AppCoreTest {
             sounding -= pitch
         }
 
+        val pedal = mutableListOf<Boolean>()
+
+        override fun sustain(down: Boolean) {
+            pedal += down
+        }
+
         override fun allNotesOff() {
             sounding.clear()
         }
@@ -494,6 +500,39 @@ class AppCoreTest {
             assertTrue(h.synth.on.isNotEmpty())
             assertTrue("only the right hand's notes of the section sound", h.synth.on.all { it in pitches })
             h.core.toggleDemo()
+        }
+
+    @Test
+    fun theTransportsListenWaitsForALoadingPieceAndATapAgainCancelsIt() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = harness(twinkle)
+            h.core.navigate(Screen.PRACTICE)
+            h.core.toggleDemo()
+            h.backend.finishLoad(twinkle)
+            runCurrent()
+            assertTrue("the transport's Listen plays once the piece has loaded", h.core.ui.value.demoPlaying)
+            h.core.toggleDemo()
+            assertFalse("and a second tap stops it", h.core.ui.value.demoPlaying)
+
+            h.core.selectScore(twinkle.info)
+            h.core.toggleDemo()
+            h.core.toggleDemo()
+            h.backend.finishLoad(twinkle)
+            runCurrent()
+            assertFalse("a second tap while loading cancels the queued Listen", h.core.ui.value.demoPlaying)
+        }
+
+    @Test
+    fun goingToTheBackgroundCancelsAListenQueuedWhileLoading() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = harness(twinkle)
+            h.core.openPiece(twinkle.info)
+            h.core.listen()
+            h.core.onBackground()
+            h.backend.finishLoad(twinkle)
+            runCurrent()
+            assertEquals(Screen.PRACTICE, h.core.ui.value.screen)
+            assertFalse("Listen never starts by itself after the background", h.core.ui.value.demoPlaying)
         }
 
     @Test
