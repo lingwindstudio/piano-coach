@@ -9,3 +9,4 @@ local.properties
 .verovio/
 
 /dist/
+__pycache__/
