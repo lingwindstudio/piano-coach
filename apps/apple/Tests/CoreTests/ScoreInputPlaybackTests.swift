@@ -238,6 +238,33 @@ struct PlaybackTests {
         }
     }
 
+    /// Clair de lune has two ties ending on one note (`goma0gm`, the Windows demo crash): each tied note sounds
+    /// once until that note ends, the shared end never sounds itself, and practice reads the score too.
+    @Test func twoTiesEndingOnOneNoteInClairDeLune() throws {
+        let score = "debussy-clair-de-lune"
+        let (timemap, mei, pitches) = try Fixtures.verovio(score)
+        let starts = mei.tieTargets.filter { $0.value == "goma0gm" }.map(\.key)
+        #expect(starts.count == 2)
+        let endOff = try #require(timemap.first { ($0.off ?? []).contains("goma0gm") }?.tstamp)
+        let performance = try #require(
+            try PerformanceScore.parse(
+                String(decoding: try Fixtures.data("library/scores/\(score).musicxml"), as: UTF8.self)))
+        for hands in HandSelection.allCases {
+            let schedule = PlaybackSchedule(timemap: timemap, mei: mei, pitches: pitches, hands: hands)
+            #expect(Set(schedule.notes.map(\.noteID)).count == schedule.notes.count, "\(hands)")
+            #expect(!schedule.notes.contains { $0.noteID == "goma0gm" }, "\(hands)")
+            for start in starts where mei.staffOfNote[start].map(hands.staves.contains) == true {
+                let note = try #require(schedule.notes.first { $0.noteID == start }, "\(hands)")
+                #expect(note.endMs == endOff, "\(hands)")
+            }
+            let events = ExpectedEventBuilder.build(timemap: timemap, mei: mei, pitches: pitches, hands: hands)
+            #expect(schedule.notes.count == events.reduce(0) { $0 + $1.noteIDs.count }, "\(hands)")
+            let resolved = PerformanceNoteIDs.resolve(
+                performance.events(hands), score: performance, timemap: timemap, mei: mei, pitches: pitches)
+            #expect(!resolved.isEmpty, "\(hands)")
+        }
+    }
+
     @Test func handSelectionFiltersNotes() throws {
         let (timemap, mei, pitches) = try Fixtures.verovio("minuet-in-g")
         let right = PlaybackSchedule(timemap: timemap, mei: mei, pitches: pitches, hands: .right)
