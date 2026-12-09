@@ -116,10 +116,14 @@ public sealed class TakeTests : IDisposable
         var (recorder, takes) = Recorder();
         recorder.NoteOn(0, 60, 60);
         recorder.EndPass(500, "a");
-        recorder.StartPass(5000); // the next tempo pass is due after a count-in
+        recorder.StartPass(5000, 3); // the next tempo pass is due after a count-in, its cursor on event 3
         Assert.Empty(takes);
         recorder.NoteOff(1500, 60);
         Assert.Equal([On(0, 60, 60), Off(1500, 60)], Assert.Single(takes).Events);
+        recorder.NoteOn(5100, 62, 60);
+        recorder.NoteOff(5200, 62);
+        recorder.EndPass(5300, "b");
+        Assert.Equal([new(0, TakeEventKind.Cursor, 3), On(100, 62, 60), Off(200, 62)], takes[1].Events);
     }
 
     [Fact]

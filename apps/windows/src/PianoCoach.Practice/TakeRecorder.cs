@@ -66,9 +66,17 @@ public sealed class TakeRecorder<T>(Action<T, IReadOnlyList<TakeEvent>> onTake)
 
     /// <summary>
     /// A pass starts with its take timed from <paramref name="originMs"/>, which may still be ahead; a pass already open is
-    /// dropped. An ended take still held is left to the next call with the clock, as the origin is not the time now.
+    /// dropped. An ended take still held is left to the next call with the clock, as the origin is not the time now; so is
+    /// the pass's first cursor <paramref name="cursor"/>, recorded at the origin (never pass a future time to <see cref="Cursor"/>).
     /// </summary>
-    public void StartPass(long originMs) => Begin(originMs);
+    public void StartPass(long originMs, int? cursor = null)
+    {
+        var take = Begin(originMs);
+        if (cursor is { } index)
+        {
+            take.Add(originMs, TakeEventKind.Cursor, index);
+        }
+    }
 
     /// <summary>A key went down (<paramref name="velocity"/> &gt; 0).</summary>
     public void NoteOn(long timeMs, int pitch, int velocity)
