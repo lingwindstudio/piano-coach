@@ -13,7 +13,7 @@ namespace PianoCoach.App;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private enum Screen { Home, Library, Records, Settings, Detail, Practice }
+    private enum Screen { Home, Library, Records, Settings, Detail, Practice, Drill }
 
     private Screen _screen = Screen.Home;
     private bool _practiceOpened;
@@ -82,17 +82,25 @@ public sealed partial class MainWindow
             _detailReturn = _screen;
         }
 
+        if (screen != Screen.Drill)
+        {
+            LeaveDrill();
+        }
+
         _screen = screen;
+        DrillPage.Visibility = Shown(screen == Screen.Drill);
         HomePage.Visibility = Shown(screen == Screen.Home);
         LibraryPage.Visibility = Shown(screen == Screen.Library);
         RecordsPage.Visibility = Shown(screen == Screen.Records);
         SettingsPage.Visibility = Shown(screen == Screen.Settings);
         PracticePage.Visibility = Shown(screen == Screen.Practice);
         DetailPage.Visibility = Shown(screen == Screen.Detail);
-        Nav.IsPaneVisible = screen != Screen.Practice;
-        PracticeBack.Visibility = Shown(screen is Screen.Practice or Screen.Detail);
-        PracticeChip.Visibility = PracticeDot.Visibility = PracticeMore.Visibility = Shown(screen == Screen.Practice);
-        DevicePill.Visibility = ProfileButton.Visibility = Shown(screen != Screen.Practice);
+        Nav.IsPaneVisible = screen is not (Screen.Practice or Screen.Drill);
+        PracticeBack.Visibility = Shown(screen is Screen.Practice or Screen.Detail or Screen.Drill);
+        PracticeChip.Visibility = PracticeMore.Visibility = Shown(screen == Screen.Practice);
+        PracticeDot.Visibility = Shown(screen is Screen.Practice or Screen.Drill);
+        DrillLevelText.Visibility = Shown(screen == Screen.Drill);
+        DevicePill.Visibility = ProfileButton.Visibility = Shown(screen is not (Screen.Practice or Screen.Drill));
         Grid.SetRow(Notice, screen == Screen.Practice ? 2 : 1);
         UpdateIme();
         if (screen != Screen.Practice)
@@ -103,13 +111,14 @@ public sealed partial class MainWindow
             ViewFlyout.Hide();
         }
 
-        ResumePracticeButton.Visibility = Shown(screen != Screen.Practice && _practiceOpened);
+        ResumePracticeButton.Visibility = Shown(screen is not (Screen.Practice or Screen.Drill) && _practiceOpened);
         PageTitle.Text = screen switch
         {
             Screen.Library => "曲库",
             Screen.Records => "记录",
             Screen.Settings => "设置",
             Screen.Practice or Screen.Detail => PracticeTitle(),
+            Screen.Drill => "Note reading",
             _ => "首页",
         };
         if (screen != Screen.Practice)
@@ -170,7 +179,7 @@ public sealed partial class MainWindow
     private void OnPracticeBack(object sender, RoutedEventArgs e) => GoBack();
 
     /// <summary>Practice and its report go back to the piece's detail page (docs/ux.md flow); the detail page to where it was opened from.</summary>
-    private void GoBack() => ShowScreen(_screen == Screen.Practice ? Screen.Detail : _detailReturn);
+    private void GoBack() => ShowScreen(_screen switch { Screen.Practice => Screen.Detail, Screen.Drill => Screen.Home, _ => _detailReturn });
 
     /// <summary>The piano status in the top bar: a green dot and the device, or "not connected".</summary>
     private void UpdateDevicePill()
@@ -283,6 +292,7 @@ public sealed partial class MainWindow
             : $"共 {s.Sessions} 次 · {(int)total.TotalHours}:{total.Minutes:00} 小时 · 本周 {s.DaysThisWeek} 天 · 连续 {s.Streak} 天 · ★ {s.Stars}";
         RecordsSongs.Text = string.Join("\n", s.Scores.Select(x => $"{x.Title}    {Stars.Text(x.BestStars)}    {x.Sessions} 次 · 最近 {x.LastPlayed.ToLocalTime():yyyy-MM-dd}"));
         RecordsSongs.Visibility = Shown(s.Scores.Count > 0);
+        RefreshDrillSets();
         RefreshRecordsHotspots();
     }
 }

@@ -47,6 +47,11 @@ public sealed partial class MainWindow
             store.Dispose();
         }
 
+        foreach (var store in _drillStores.Values)
+        {
+            store.Dispose();
+        }
+
         _profiles.Dispose();
     }
 
@@ -125,10 +130,17 @@ public sealed partial class MainWindow
             NewSession();
         }
 
+        if (switched)
+        {
+            _drillSets = [];
+            _drillSetsLoaded = false;
+        }
+
         RefreshToday();
         if (switched)
         {
             _ = LoadHistoryAsync();
+            _ = LoadDrillSetsAsync(p);
         }
     }
 
@@ -375,6 +387,11 @@ public sealed partial class MainWindow
             if (_stores.Remove(p.Id, out var store))
             {
                 store.Dispose();
+            }
+
+            if (_drillStores.Remove(p.Id, out var drills))
+            {
+                drills.Dispose();
             }
         };
 

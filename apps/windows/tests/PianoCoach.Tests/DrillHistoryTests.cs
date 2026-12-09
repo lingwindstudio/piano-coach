@@ -1,0 +1,109 @@
+using PianoCoach.Practice;
+
+namespace PianoCoach.Tests;
+
+/// <summary>Note reading sets saved per profile (docs/ux.md "Note reading drill").</summary>
+public sealed class DrillHistoryTests : IDisposable
+{
+    private static readonly DateTimeOffset T0 = new(2026, 12, 9, 18, 0, 0, TimeSpan.Zero);
+    private readonly string _dir = Directory.CreateTempSubdirectory("pianocoach-drill-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private static DrillRecord Set(string id, int minutes, int endLevel = 2, Dictionary<string, int>? misses = null) =>
+        new(id, T0.AddMinutes(minutes), 12, 11, 1400, 1, endLevel, misses ?? new() { ["F2"] = 1 });
+
+    [Fact]
+    public async Task SetsAreSavedNewestFirstAndANewSetStartsWhereTheNewestEnded()
+    {
+        var path = Path.Combine(_dir, "drill-a.json");
+        using (var store = new DrillStore(path))
+        {
+            Assert.Equal(1, DrillHistory.StartLevel((await store.LoadAsync()).Sets));
+            await store.AddAsync(Set("first", 1, endLevel: 3, misses: new() { ["F2"] = 2, ["C4 E4 G4"] = 1 }));
+            await store.AddAsync(Set("second", 2, endLevel: 2));
+        }
+
+        using var reopened = new DrillStore(path);
+        var sets = (await reopened.LoadAsync()).Sets;
+        Assert.Equal(["second", "first"], sets.Select(s => s.Id));
+        Assert.Equal(2, DrillHistory.StartLevel(sets));
+        Assert.Equal(["F2 · 2", "C4 E4 G4 · 1"], sets[1].MostMissed().Select(m => $"{m.Key} · {m.Value}"));
+        Assert.Equal(11.0 / 12, sets[0].Accuracy);
+        Assert.DoesNotContain("accuracy", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Equal("92 % · 1.4 s · Bass", DrillHistory.Brief(sets[0]));
+        Assert.Equal("No answers · Treble", DrillHistory.Brief(new("none", T0, 0, 0, null, 1, 1, new Dictionary<string, int>())));
+    }
+
+    [Fact]
+    public async Task AnUnreadableFileIsSetAsideNotOverwrittenAndAnInvalidSetIsRefused()
+    {
+        var path = Path.Combine(_dir, "drill-a.json");
+        File.WriteAllText(path, """{"version":1,"sets":[{"id":"x","finishedAt":"2026-12-09T18:00:00+00:00","answered":1,"rightFirstTry":2,"medianMs":5,"startLevel":1,"endLevel":1,"misses":{}}]}""");
+        using var store = new DrillStore(path);
+
+        var state = await store.LoadAsync();
+
+        Assert.Empty(state.Sets);
+        Assert.Equal("drill-a.json.unreadable", state.SetAsideAs);
+        Assert.Throws<ArgumentException>(() => { _ = store.AddAsync(Set("bad", 1) with { EndLevel = DrillLevels.Max + 1 }); });
+    }
+
+    [Fact]
+    public async Task DeletingAProfileDeletesItsSetsOnlyAndLaterSavesAreRefused()
+    {
+        using var profiles = new ProfileStore(_dir);
+        await profiles.LoadAsync();
+        var mia = (await profiles.CreateAsync("Mia", "🐱")).Profiles[^1];
+        var leo = (await profiles.CreateAsync("Leo", "🐼")).Profiles[^1];
+        using var miaSets = new DrillStore(profiles.DrillPath(mia));
+        using var leoSets = new DrillStore(profiles.DrillPath(leo));
+        await miaSets.AddAsync(Set("m1", 1));
+        await leoSets.AddAsync(Set("l1", 1));
+
+        await profiles.DeleteAsync(mia.Id);
+
+        Assert.False(File.Exists(profiles.DrillPath(mia)));
+        await Assert.ThrowsAsync<IOException>(() => miaSets.AddAsync(Set("late", 2)));
+        Assert.False(File.Exists(profiles.DrillPath(mia)));
+        Assert.Equal(["l1"], (await leoSets.LoadAsync()).Sets.Select(s => s.Id));
+        await leoSets.AddAsync(Set("l2", 2));
+    }
+
+    [Fact]
+    public async Task ADeleteThatFailsKeepsTheSetsAndTheyCanStillBeSaved()
+    {
+        using var profiles = new ProfileStore(_dir);
+        await profiles.LoadAsync();
+        var mia = (await profiles.CreateAsync("Mia", "🐱")).Profiles[^1];
+        using var sets = new DrillStore(profiles.DrillPath(mia));
+        await sets.AddAsync(Set("kept", 1));
+        using (new FileStream(profiles.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read)) // the list cannot be written
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => profiles.DeleteAsync(mia.Id));
+        }
+
+        Assert.Contains((await profiles.LoadAsync()).Profiles, p => p.Id == mia.Id);
+        await sets.AddAsync(Set("after", 2));
+        Assert.Equal(["after", "kept"], (await sets.LoadAsync()).Sets.Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task ADeleteCutShortAfterTheSetsWereRetiredIsUndoneOnTheNextLoad()
+    {
+        Profile mia;
+        string path;
+        using (var profiles = new ProfileStore(_dir))
+        {
+            await profiles.LoadAsync();
+            mia = (await profiles.CreateAsync("Mia", "🐱")).Profiles[^1];
+            path = profiles.DrillPath(mia);
+        }
+
+        File.WriteAllBytes(path + ".retired", []); // the app stopped before the list was written
+        using var reopened = new ProfileStore(_dir);
+        Assert.Contains((await reopened.LoadAsync()).Profiles, p => p.Id == mia.Id);
+        using var sets = new DrillStore(path);
+        await sets.AddAsync(Set("after", 1));
+    }
+}

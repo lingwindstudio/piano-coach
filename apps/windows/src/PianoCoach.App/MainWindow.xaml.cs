@@ -124,7 +124,19 @@ public sealed partial class MainWindow : Window
             Advance();
         };
         Keyboard.NoteReleased += _echo.NoteOff;
+        DrillKeyboard.NotePressed += pitch =>
+        {
+            _echo.NoteOn(pitch);
+            _played.Add(new QueuedInput(-1, null, pitch));
+            Advance();
+        };
+        DrillKeyboard.NoteReleased += pitch =>
+        {
+            _echo.NoteOff(pitch);
+            OnDrillReleased(pitch);
+        };
         _input.FakeScript = FakeScript;
+        InitDrill();
         DeviceBox.ItemsSource = new[] { MidiInputService.ComputerKeyboardDevice };
         DeviceBox.SelectionChanged += (_, _) => UpdateConnectButton();
         UpdateConnectButton();
@@ -1008,6 +1020,12 @@ public sealed partial class MainWindow : Window
             return; // R2.3: queued from a connection that was closed, switched or lost
         }
         Keyboard.SetDown(note.Pitch, note.IsPlayedNote);
+        DrillKeyboard.SetDown(note.Pitch, note.IsPlayedNote);
+        if (!note.IsPlayedNote)
+        {
+            OnDrillReleased(note.Pitch);
+        }
+
         if (note.IsPlayedNote)
         {
             _receivedNotes++;
@@ -1020,6 +1038,12 @@ public sealed partial class MainWindow : Window
     /// <summary>One played note from the piano or the on-screen keyboard at <paramref name="time"/>: the same path for both (D1).</summary>
     private void OnPlayed(int pitch, long time)
     {
+        if (_screen == Screen.Drill)
+        {
+            OnDrillPlayed(pitch, time);
+            return;
+        }
+
         if (_demo.Active || _selection.Loading)
         {
             return;
@@ -1782,7 +1806,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_quickFix is not null || _screen != Screen.Practice)
+        if (_quickFix is not null || _screen is not (Screen.Practice or Screen.Drill))
         {
             KeysNotPlayed(_quickFix is not null ? "quick fix open" : $"{_screen} page shown");
             return;
@@ -1853,7 +1877,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void UpdateIme()
     {
-        var off = _input.ConnectedKeyboard is not null && _screen == Screen.Practice && _quickFix is null
+        var off = _input.ConnectedKeyboard is not null && _screen is (Screen.Practice or Screen.Drill) && _quickFix is null
             && Root.XamlRoot is { } root
             && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is not (TextBox or PasswordBox or RichEditBox);
         if (off == _imeOff)
@@ -1876,6 +1900,7 @@ public sealed partial class MainWindow : Window
     {
         var keys = _input.ConnectedKeyboard;
         Keyboard.SetLabels(keys?.Labels ?? new Dictionary<int, char>());
+        DrillKeyboard.SetLabels(keys?.Labels ?? new Dictionary<int, char>());
         var map = keys is null ? "" : $"Keys: {keys.Describe()}";
         KeyMapText.Text = map;
         KeyMapText.Visibility = keys is null ? Visibility.Collapsed : Visibility.Visible;

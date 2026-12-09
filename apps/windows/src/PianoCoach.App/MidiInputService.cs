@@ -143,6 +143,7 @@ public sealed class MidiInputService : IDisposable
         new(MidiDeviceKind.Fake, FakeDropsId, "Fake piano, drops after playing"),
         new(MidiDeviceKind.Fake, FakeRefusesId, "Fake piano, refuses MIDI from this PC"),
         new(MidiDeviceKind.Fake, FakeHangsId, "Fake piano, never answers"),
+        new(MidiDeviceKind.Fake, FakeDrillId, "Fake piano, reads notes"),
     ];
 
     /// <summary>The computer keyboard as a piano (W17); always offered, next to the MIDI devices.</summary>
@@ -155,9 +156,13 @@ public sealed class MidiInputService : IDisposable
     private const string FakeDropsId = "fake-drops";
     private const string FakeRefusesId = "fake-refuses";
     private const string FakeHangsId = "fake-hangs";
+    private const string FakeDrillId = "fake-drill";
 
     /// <summary>The script a fake piano plays when connected; the argument tells whether it should drop the connection at the end.</summary>
     public Func<bool, FakePianoScript>? FakeScript { get; set; }
+
+    /// <summary>The script of the fake piano that answers the note reading drill.</summary>
+    public Func<FakePianoScript>? FakeDrillScript { get; set; }
 
     /// <summary>MIDI out to the connected piano (the demo plays there), or null if none is connected or it has no MIDI in.</summary>
     public PianoOut? ConnectedOut => _core.ConnectedLink?.Out;
@@ -184,7 +189,8 @@ public sealed class MidiInputService : IDisposable
             link.OutProblem = BleMidiOutCheck.Problem(false, true, BleMidiOutCheck.InsufficientAuthentication, paired: false);
             return Task.CompletedTask;
         }
-        link.Fake = new FakePianoLink(new FakePiano(FakeScript?.Invoke(link.Device.Id == FakeDropsId) ?? new FakePianoScript([])), link.Attempt);
+        var script = link.Device.Id == FakeDrillId ? FakeDrillScript?.Invoke() : FakeScript?.Invoke(link.Device.Id == FakeDropsId);
+        link.Fake = new FakePianoLink(new FakePiano(script ?? new FakePianoScript([])), link.Attempt);
         return Task.CompletedTask;
     }
 
