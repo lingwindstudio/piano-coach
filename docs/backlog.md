@@ -238,13 +238,8 @@ fingering actually used, arm tension or an acoustic piano without MIDI.
 | P2 | Listen first: Listen plays the selected hands and section with the score cursor following | Uses D8/R7 output; cursor from the timemap; one tap from detail and practice; platforms AN34, W34 | D8, R7 | P1 | S | doing |
 | P1 | Count-in and metronome: one-bar count-in and optional click (accented first beat of each measure) in both modes | R14 rule and fixtures done; platforms A30, W31, AN32 | R6, R14 | P1 | S | done |
 | P2 | Listen first: Listen plays the selected hands and section with the score cursor following | Uses D8/R7 output; cursor from the timemap; one tap from detail and practice; platforms AN34, A34, W34 (#239); W34 open | D8, R7 | P1 | S | doing |
-<<<<<<< HEAD
 | P3 | Note reading drills: a note or chord engraved by Verovio, played on the piano; adaptive range (treble, bass, ledger lines, accidentals, key signatures) | Answer by MIDI; time and accuracy per note; 1-minute sets; weakest notes come back more often | — | P1 | M | doing (Android AN40, Apple A36; spec in [ux.md](ux.md) "Note reading drill") |
-| P4 | Keyboard geography: find named notes, octaves and black-key groups without looking at the score | Prompt by name ("D4", "all F#"); answer by MIDI; timed sets | — | P3 | S | todo |
-=======
-| P3 | Note reading drills: a note or chord engraved by Verovio, played on the piano; adaptive range (treble, bass, ledger lines, accidentals, key signatures) | Answer by MIDI; time and accuracy per note; 1-minute sets; weakest notes come back more often | — | P1 | M | doing (Android AN40; spec in [ux.md](ux.md) "Note reading drill") |
 | P4 | Keyboard geography: find named notes, octaves and black-key groups without looking at the score | Prompt by name ("D4", "all F#"); answer by MIDI; timed sets | — | P3 | S | doing (Android AN41; spec in [ux.md](ux.md) "Keyboard geography drill") |
->>>>>>> origin/main
 | P5 | Hands progression: right, left, then both for the same section | R13 rule and fixtures done; platforms A29, W30, AN30 (the other hand is not played) | D2, R4, R13 | P1 | M | done |
 | P6 | Rhythm practice: tap one key in tempo mode; only onset timing graded | R6 timing windows only; report shows early/late per beat | R6 | P2 | S | todo |
 | P7 | Ear basics – play back: the app plays a 2–5 note phrase; the player plays it back | Graded by pitch sequence; replay, reveal on score; range grows with success | R3 | P2 | M | todo |
