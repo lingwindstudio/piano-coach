@@ -54,8 +54,18 @@ class NoteDrill(
     /** First-try outcomes since the level last changed. */
     private val outcomes = mutableListOf<Boolean>()
 
-    /** Missed prompts to bring back, with the prompt number they are due at. */
-    private val comeBack = mutableListOf<Pair<Int, DrillPrompt>>()
+    /**
+     * Missed prompts to bring back, one per prompt id: each may show from prompt number `from` and
+     * must by `by`, at most three prompts after the miss. Served earliest deadline first, and at most
+     * one is added per prompt, so every one meets its deadline.
+     */
+    private val comeBack = mutableMapOf<String, Recall>()
+
+    private class Recall(
+        val prompt: DrillPrompt,
+        val from: Int,
+        val by: Int,
+    )
 
     private val times = mutableListOf<Long>()
     private val misses = mutableMapOf<String, Int>()
@@ -81,14 +91,10 @@ class NoteDrill(
             return null
         }
         shown++
-        val due = comeBack.filter { it.first <= shown && it.second.id != previous }.minByOrNull { it.first }
-        val p =
-            if (due != null) {
-                comeBack.remove(due)
-                due.second
-            } else {
-                choose()
-            }
+        val due = comeBack.values.filter { it.from <= shown && it.prompt.id != previous }.minByOrNull { it.by }
+        val p = due?.prompt ?: choose()
+        // Shown again, however it was chosen: that is its come back.
+        comeBack.remove(p.id)
         prompt = p
         previous = p.id
         shownAtMs = nowMs
@@ -149,7 +155,7 @@ class NoteDrill(
         } else {
             misses.merge(p.label, 1, Int::plus)
             missedLabels.merge(p.label, 1, Int::plus)
-            comeBack += (shown + 2 + random.nextInt(2)) to p
+            comeBack[p.id] = Recall(p, from = shown + 2 + random.nextInt(2), by = shown + 3)
         }
         outcomes += first
         val change =

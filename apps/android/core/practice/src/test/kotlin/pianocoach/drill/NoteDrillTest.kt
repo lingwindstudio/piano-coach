@@ -114,6 +114,45 @@ class NoteDrillTest {
         }
     }
 
+    /** M0 #275 R1: misses that overlap, or a prompt missed again, still come back within the next three. */
+    @Test
+    fun everyMissComesBackWithinTheNextThreeWhenMissesOverlap() {
+        for (seed in 0 until 200) {
+            val drill = NoteDrill(random = Random(seed), setMs = Long.MAX_VALUE)
+            val pattern = Random(seed + 1_000)
+            val shown = mutableListOf<String>()
+            val missedAt = mutableListOf<Int>()
+            repeat(300) { i ->
+                val p = drill.next(i * 500L)!!
+                shown += p.label
+                if (pattern.nextInt(3) != 0) {
+                    drill.onPlayed(21, i * 500L + 100)
+                    drill.onReleased(21)
+                    missedAt += i
+                }
+                p.pitches.forEach { drill.onPlayed(it, i * 500L + 200) }
+                p.pitches.forEach(drill::onReleased)
+            }
+            for (i in missedAt.filter { it < 296 }) {
+                assertTrue("seed $seed: ${shown[i]} at $i back in ${shown.subList(i + 1, i + 4)}", shown[i] in shown.subList(i + 1, i + 4))
+            }
+        }
+        // The case M0 found: C4 at prompt 58 came back fourth.
+        val drill = NoteDrill(random = Random(0))
+        val prompts = mutableListOf<String>()
+        repeat(63) { i ->
+            val p = drill.next(i * 500L)!!
+            prompts += p.label
+            if (i % 4 != 0) {
+                drill.onPlayed(21, i * 500L + 100)
+                drill.onReleased(21)
+            }
+            p.pitches.forEach { drill.onPlayed(it, i * 500L + 200) }
+            p.pitches.forEach(drill::onReleased)
+        }
+        assertTrue(prompts[58] in prompts.subList(59, 62))
+    }
+
     @Test
     fun aStreakRaisesTheLevelAndMissesLowerIt() {
         val drill = NoteDrill(random = Random(5), setMs = Long.MAX_VALUE)

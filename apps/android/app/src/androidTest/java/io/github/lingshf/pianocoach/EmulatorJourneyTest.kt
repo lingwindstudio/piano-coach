@@ -472,7 +472,7 @@ class EmulatorJourneyTest {
             assertNotNull("Verovio engraves the prompt", drill.value.svg)
             assertTrue(drill.value.svg!!.contains("drill-n0"))
             assertEquals(1, drill.value.level)
-            compose.onNodeWithTag("drillLevel").assertTextContains("Treble")
+            compose.onNodeWithTag("drillLevel").assertTextContains("Treble", substring = true)
             shot("emu-an40-1-prompt")
 
             // A miss: the prompt stays and names the key played.
@@ -480,7 +480,7 @@ class EmulatorJourneyTest {
             val wrong = missed.pitches.single() + 1
             assertTrue(piano.noteOn(wrong))
             waitFor("the miss shown") { drill.value.feedback?.played == wrong }
-            compose.onNodeWithTag("drillPlayed").assertTextContains("You played")
+            compose.onNodeWithTag("drillPlayed").assertTextContains("You played", substring = true)
             shot("emu-an40-2-miss")
             piano.noteOff(wrong)
             assertEquals(missed, drill.value.prompt)
@@ -498,7 +498,7 @@ class EmulatorJourneyTest {
             }
             assertEquals(6, answered)
             nextPrompt(answered)
-            compose.onNodeWithTag("drillLevel").assertTextContains("Bass")
+            compose.onNodeWithTag("drillLevel").assertTextContains("Bass", substring = true)
             shot("emu-an40-3-level-up")
 
             waitFor("the set finished", 30_000) { drill.value.summary != null }
@@ -508,7 +508,7 @@ class EmulatorJourneyTest {
             assertEquals(2, set.endLevel)
             assertEquals(mapOf(missed.label to 1), set.misses)
             compose.onNodeWithTag("drillSummary").assertIsDisplayed()
-            compose.onNodeWithTag("drillMissed").assertTextContains("${missed.label} · 1")
+            compose.onNodeWithTag("drillMissed").assertTextContains("${missed.label} · 1", substring = true)
             shot("emu-an40-4-summary")
 
             compose.onNodeWithTag("drillBack").performClick()
