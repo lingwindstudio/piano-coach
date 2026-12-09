@@ -439,13 +439,14 @@ struct DrillStaffView: View {
     var body: some View {
         GeometryReader { geometry in
             let box = page.viewBox
-            let scale =
-                box.width > 0 && box.height > 0
-                ? min(geometry.size.width / box.width, geometry.size.height / box.height) : 1
+            let width = CGFloat(box.width)
+            let height = CGFloat(box.height)
+            let scale: CGFloat =
+                width > 0 && height > 0 ? min(geometry.size.width / width, geometry.size.height / height) : 1
             Canvas { context, size in
                 context.translateBy(
-                    x: (size.width - box.width * scale) / 2 - box.minX * scale,
-                    y: (size.height - box.height * scale) / 2 - box.minY * scale)
+                    x: (size.width - width * scale) / 2 - CGFloat(box.minX) * scale,
+                    y: (size.height - height * scale) / 2 - CGFloat(box.minY) * scale)
                 context.scaleBy(x: scale, y: scale)
                 for item in page.items {
                     let color = item.noteID != nil ? (tint ?? Color.primary) : Color.primary

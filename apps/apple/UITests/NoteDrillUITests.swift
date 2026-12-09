@@ -84,6 +84,10 @@ final class NoteDrillUITests: XCTestCase {
         tap(app.buttons["drillStart"])
         XCTAssertTrue(app.buttons["drillRetry"].waitForExistence(timeout: 30), "no error for a failed engraving")
         XCTAssertFalse(app.descendants(matching: .any)["drillStaff"].exists, "a prompt shows without its engraving")
+        // The on-screen keyboard names its keys; hide it, so only the drill's own text is checked.
+        let keyboard = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Piano keyboard'"))
+        if keyboard.count > 0 { tap(app.buttons["drillKeyboard"]) }
+        XCTAssertTrue(waitForCount(keyboard, 0), "the keyboard did not hide")
         let noteName = NSPredicate(format: "label MATCHES %@", "^[A-G][#b]?[0-9]( [A-G][#b]?[0-9])*$")
         XCTAssertEqual(app.staticTexts.matching(noteName).count, 0, "a note's name is shown as the question")
         XCTAssertTrue(app.staticTexts["drillProgress"].label.hasPrefix("0 ·"))
