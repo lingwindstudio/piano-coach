@@ -100,6 +100,8 @@
                                   ToolTipService.ToolTip="Learn the section with the right hand, then the left, then both" />
                         <CheckBox x:Name="MetronomeCheck" AutomationProperties.AutomationId="MetronomeCheck" Content="Metronome" IsChecked="False" Click="OnMetronomeClick"
                                   ToolTipService.ToolTip="A quiet click on each beat in tempo mode; in wait mode, a one-bar count-in at the Tempo % before you start" />
+                        <CheckBox x:Name="RhythmCheck" AutomationProperties.AutomationId="RhythmCheck" Content="Rhythm only" IsChecked="False" Click="OnRhythmClick"
+                                  ToolTipService.ToolTip="Tempo mode with the pitches taken away: tap the rhythm of the selected hands on any key; only the timing is graded" />
                         <CheckBox x:Name="LadderCheck" AutomationProperties.AutomationId="LadderCheck" Content="Tempo ladder" Visibility="Collapsed" Click="OnSettingsChanged"
                                   ToolTipService.ToolTip="Passes one after another from 60 % of the tempo up to 100 %: two clean passes in a row move up, two with mistakes move down" />
                         <ComboBox x:Name="SpeedBox" AutomationProperties.AutomationId="SpeedBox" Header="Demo speed" SelectedIndex="2" Width="120">
@@ -460,6 +462,8 @@
                     </StackPanel>
                 </Grid>
                 <local:ScoreView x:Name="Score" Grid.Row="1" />
+                <TextBlock x:Name="RhythmHint" AutomationProperties.AutomationId="RhythmHint" Visibility="Collapsed" Margin="12,6,12,0"
+                           FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Tap the rhythm on any key" />
                 <!-- Attribution of a bundled full piece (work · from PDMX / MuseScore.com · licence). -->
                 <Grid Grid.Row="2" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -494,7 +498,11 @@
                             <TextBlock x:Name="ReportHotspotList" AutomationProperties.AutomationId="ReportHotspotList" TextWrapping="Wrap" />
                         </StackPanel>
                         <ScrollViewer Grid.Row="3" MaxHeight="260">
-                            <TextBlock x:Name="ReportText" AutomationProperties.AutomationId="ReportText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Consolas" FontSize="12" />
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="ReportText" AutomationProperties.AutomationId="ReportText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Consolas" FontSize="12" />
+                                <!-- P6: one row of beats per played measure of a rhythm run (MainWindow.Rhythm.cs). -->
+                                <StackPanel x:Name="RhythmRows" AutomationProperties.AutomationId="RhythmRows" Spacing="2" Visibility="Collapsed" />
+                            </StackPanel>
                         </ScrollViewer>
                         <!-- P17: the last pass's take, once it is kept (MainWindow.Takes.cs). -->
                         <StackPanel x:Name="ReportTake" AutomationProperties.AutomationId="ReportTake" Grid.Row="4" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">

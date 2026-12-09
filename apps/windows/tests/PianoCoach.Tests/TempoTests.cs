@@ -169,6 +169,46 @@ public class TempoTests
         Assert.Equal(n - 2, report.FirstTryEvents);
     }
 
+    // P6: the rhythm E2E's script. Every key counts as the one rhythm pitch, so the wrong note of the tempo plan would
+    // take the second event; it comes before the first window instead and is an extra tap of the first measure.
+    [Fact]
+    public async Task FakePianoTapsARhythmWithEachKindOfGradeAndAnExtraTap()
+    {
+        var timeline = FixtureTests.LoadTimeline("minuet-in-g");
+        var events = Rhythm.Events([.. timeline.ExpectedEvents(Hands.Both).Select(e => new PracticeEvent(e.Measure, e.Beat, e.Pitches, e.Quarter))]);
+        var session = new TempoSession(events, new Section(1, 4), timeline.Tempo, 80, 3);
+        var n = session.Events.Count;
+        long now = 0;
+        var piano = new FakePiano(new FakePianoScript(
+            FakePiano.InTempo([.. Enumerable.Range(0, n).Select(session.Due)], [.. session.Events.Select(e => e.Pitches)], wrongPitch: 30, extraBeforeStart: true),
+            new FakeOrigin(() => now, 0)), (ms, _) =>
+        {
+            now += ms;
+            return Task.CompletedTask;
+        });
+        piano.MessageSent += bytes =>
+        {
+            if (MidiParser.ParseMidi1(bytes) is { IsPlayedNote: true })
+            {
+                session.Play(Rhythm.Pitch, now); // as the app plays any key in a rhythm run
+            }
+        };
+
+        session.Start(0);
+        await piano.PlayAsync(CancellationToken.None);
+        session.Update(now + 10_000);
+
+        var report = session.Report(now);
+        Assert.True(report.Finished);
+        Assert.Equal(new[] { TempoGrade.OnTime, TempoGrade.OnTime, TempoGrade.Early, TempoGrade.Late, TempoGrade.Missed },
+            report.Grades.Take(5).Select(g => g.Grade));
+        Assert.Equal((n - 3, 1, 1, 1), (report.Timing.OnTime, report.Timing.Early, report.Timing.Late, report.Timing.Missed));
+        Assert.Equal((1, 1), (report.WrongNoteCount, report.WrongPerEvent[0]));
+        var rows = Rhythm.Measures(session.Events, report);
+        Assert.Equal(1, rows[0].ExtraTaps);
+        Assert.Equal(1, rows.Sum(r => r.ExtraTaps));
+    }
+
     // Input waits on the UI thread while time moves on: the app hands out queued input (InputInbox.Drain) before
     // the timer's Update and reports only up to the input watermark, so a window never closes before a note that
     // arrived in it (M0 review of 2a46c554).
