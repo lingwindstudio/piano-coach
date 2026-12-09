@@ -11,6 +11,7 @@ import pianocoach.practice.TempoResult
 import pianocoach.practice.TempoSession
 import pianocoach.score.ExpectedEvent
 import pianocoach.score.TempoPoint
+import kotlin.math.roundToLong
 
 /** What the UI shows about a tempo-mode run (AN11); derived only from [TempoSession]. */
 data class TempoView(
@@ -216,6 +217,14 @@ class TempoController(private val clockMs: () -> Long = { System.nanoTime() / 1_
     /** Song time now, or null when nothing is running. */
     @Synchronized
     fun songTime(): Double? = session?.takeIf { it.started }?.songTime(now())
+
+    /** The clock time the first event of the running session was due at, seen from clock time [atMs]; null when none runs. */
+    @Synchronized
+    fun firstDueClockMs(atMs: Long): Long? {
+        val s = session?.takeIf { it.started } ?: return null
+        val due = s.due.firstOrNull() ?: return null
+        return atMs - (s.songTime(atMs) - due).roundToLong()
+    }
 
     /** Closes expired windows (missed events) and republishes. */
     @Synchronized

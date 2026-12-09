@@ -18,6 +18,7 @@ import pianocoach.practice.Section
 import pianocoach.practice.StepProgress
 import pianocoach.practice.chunkedReport
 import pianocoach.score.ExpectedEvent
+import pianocoach.score.HandSelection
 
 /** What the UI shows about the running practice; derived only from [PracticeSession]. */
 data class PracticeView(
@@ -130,6 +131,12 @@ class PracticeController(private val clockMs: () -> Long = { System.nanoTime() /
      */
     val stepsUnderWay: Boolean
         @Synchronized get() = steps?.let { started && !it.finished } ?: false
+
+    /** The hands of the hands-in-turn stage being played (R13.1), or null when it is not one. */
+    @Synchronized fun stageHands(): HandSelection? = (steps as? HandsSession)?.stage?.hands
+
+    /** The events of the chunked step being played (R12.3), or null when it is not chunked. */
+    @Synchronized fun chunkEvents(): List<ExpectedEvent>? = (steps as? ChunkSession)?.stepEvents
 
     /** The chunked session's record (R12.8), or null when it is not chunked. */
     @Synchronized fun chunksRecord(): ChunksRecord? = (steps as? ChunkSession)?.record()
