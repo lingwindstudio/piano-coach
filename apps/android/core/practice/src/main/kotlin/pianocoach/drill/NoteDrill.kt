@@ -45,6 +45,7 @@ class NoteDrill(
         private set
 
     private var startedAtMs: Long? = null
+    private var clockFromShown = false
     private var shownAtMs = 0L
     private var shown = 0
     private var previous: String? = null
@@ -54,8 +55,18 @@ class NoteDrill(
     /** First-try outcomes since the level last changed. */
     private val outcomes = mutableListOf<Boolean>()
 
-    /** Missed prompts to bring back, with the prompt number they are due at. */
-    private val comeBack = mutableListOf<Pair<Int, DrillPrompt>>()
+    /**
+     * Missed prompts to bring back, one per prompt id: each may show from prompt number `from` and
+     * must by `by`, at most three prompts after the miss. Served earliest deadline first, and at most
+     * one is added per prompt, so every one meets its deadline.
+     */
+    private val comeBack = mutableMapOf<String, Recall>()
+
+    private class Recall(
+        val prompt: DrillPrompt,
+        val from: Int,
+        val by: Int,
+    )
 
     private val times = mutableListOf<Long>()
     private val misses = mutableMapOf<String, Int>()
@@ -69,6 +80,9 @@ class NoteDrill(
     /** Answers in a row right at the first try since the level last changed. */
     val streak: Int get() = outcomes.takeLastWhile { it }.size
 
+    /** Whether a prompt was [shown] on screen yet: before that, a UI need not run the minute. */
+    val started: Boolean get() = clockFromShown
+
     fun isOver(nowMs: Long): Boolean = startedAtMs?.let { nowMs - it >= setMs } ?: false
 
     fun remainingMs(nowMs: Long): Long = startedAtMs?.let { (setMs - (nowMs - it)).coerceAtLeast(0) } ?: setMs
@@ -81,20 +95,29 @@ class NoteDrill(
             return null
         }
         shown++
-        val due = comeBack.filter { it.first <= shown && it.second.id != previous }.minByOrNull { it.first }
-        val p =
-            if (due != null) {
-                comeBack.remove(due)
-                due.second
-            } else {
-                choose()
-            }
+        val due = comeBack.values.filter { it.from <= shown && it.prompt.id != previous }.minByOrNull { it.by }
+        val p = due?.prompt ?: choose()
+        // Shown again, however it was chosen: that is its come back.
+        comeBack.remove(p.id)
         prompt = p
         previous = p.id
         shownAtMs = nowMs
         missedThis = false
         down.clear()
         return p
+    }
+
+    /**
+     * The open prompt appeared on screen at [nowMs] (once engraved and drawn): its response time runs
+     * from then, and the first time this is called the minute starts over from then too.
+     */
+    fun shown(nowMs: Long) {
+        if (prompt == null) return
+        shownAtMs = nowMs
+        if (!clockFromShown) {
+            clockFromShown = true
+            startedAtMs = nowMs
+        }
     }
 
     private fun choose(): DrillPrompt {
@@ -144,7 +167,7 @@ class NoteDrill(
         } else {
             misses.merge(p.label, 1, Int::plus)
             missedLabels.merge(p.label, 1, Int::plus)
-            comeBack += (shown + 2 + random.nextInt(2)) to p
+            comeBack[p.id] = Recall(p, from = shown + 2 + random.nextInt(2), by = shown + 3)
         }
         outcomes += first
         val change =

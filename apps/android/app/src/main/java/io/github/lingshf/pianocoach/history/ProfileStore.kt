@@ -21,7 +21,10 @@ interface ProfileStore {
     /** The practice settings of one profile's pieces (AN31); no other profile reads or writes them. */
     fun settings(id: String): PieceSettingsStore
 
-    /** Removes the history and the practice settings of a deleted profile. */
+    /** The note reading sets of one profile (AN40); no other profile reads or writes them. */
+    fun drills(id: String): DrillStore
+
+    /** Removes the history, the practice settings and the note reading sets of a deleted profile. */
     suspend fun deleteHistory(id: String)
 }
 
@@ -44,9 +47,14 @@ class MemoryProfileStore(
 
     override fun settings(id: String) = settings.getOrPut(id) { MemoryPieceSettingsStore() }
 
+    val drills = mutableMapOf<String, MemoryDrillStore>()
+
+    override fun drills(id: String) = drills.getOrPut(id) { MemoryDrillStore() }
+
     override suspend fun deleteHistory(id: String) {
         histories.remove(id)
         settings.remove(id)
+        drills.remove(id)
     }
 }
 
@@ -58,7 +66,8 @@ class MemoryProfileStore(
  * - A list that cannot be read is set aside (`profiles.json.unreadable…`) and rebuilt from the
  *   history files on disk, so every profile's history stays reachable. A missing list with
  *   history files on disk (a rebuild whose write failed) is rebuilt the same way.
- * - Each profile's practice settings are in `settings-<id>.json`, removed with its history.
+ * - Each profile's practice settings are in `settings-<id>.json` and its note reading sets in
+ *   `drills-<id>.json`, both removed with its history.
  * - A history file is never removed because its profile is not listed; a deleted profile's file
  *   goes after the list without it is saved, so a failed save never loses a listed history.
  */
@@ -142,12 +151,28 @@ class FileProfileStore(
 
     private fun settingsFile(id: String) = File(dir, "settings-${historyFile(id).name.removePrefix("history-")}")
 
+    private val drillStores = mutableMapOf<String, FileDrillStore>()
+
+    override fun drills(id: String): DrillStore = synchronized(drillStores) { drillStores.getOrPut(id) { FileDrillStore(drillsFile(id), io) } }
+
+    private fun drillsFile(id: String) = File(dir, "drills-${historyFile(id).name.removePrefix("history-")}")
+
     override suspend fun deleteHistory(id: String) {
         withContext(io) {
             val f = historyFile(id)
             if (f.exists() && !f.delete()) throw IOException("Could not delete the profile's history")
             // Settings are only conveniences: one left behind is harmless and never read by another profile.
             settingsFile(id).delete()
+            // A drill save still on its way for this profile must not write the file again.
+            val drills = synchronized(drillStores) { drillStores.remove(id) }
+            if (drills == null) {
+                drillsFile(id).delete()
+            } else {
+                synchronized(drills.lock) {
+                    drills.retired = true
+                    drillsFile(id).delete()
+                }
+            }
         }
     }
 }

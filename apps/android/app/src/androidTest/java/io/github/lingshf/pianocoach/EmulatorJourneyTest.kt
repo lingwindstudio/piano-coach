@@ -420,6 +420,126 @@ class EmulatorJourneyTest {
         }
     }
 
+    /** AN40: a note reading set on the fake piano, engraved by Verovio, kept for its player only. */
+    @Test
+    fun aNoteReadingSetIsPlayedOnTheFakePianoAndKeptForThatPlayer() {
+        val first =
+            vm.core.profiles.value.list!!
+                .active!!
+        // The sets file is read in the background, as the history is.
+        SystemClock.sleep(1_000)
+        val firstSets = vm.core.drill.sets.value
+        onUi { vm.core.openProfiles() }
+        onUi { assertTrue(vm.core.addProfile("Ana", "cat")) }
+        onUi { vm.core.closeProfiles() }
+        val ana =
+            vm.core.profiles.value.list!!
+                .profiles
+                .single { it.nickname == "Ana" }
+        try {
+            onUi { vm.core.selectProfile(ana.id) }
+            waitFor("Ana active with no sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == ana.id &&
+                    vm.core.drill.sets.value
+                        .isEmpty()
+            }
+            onUi { vm.core.navigate(Screen.PRACTICE) }
+            connectFakePiano()
+            onUi { vm.core.navigate(Screen.HOME) }
+            onUi { vm.core.drill.setMs = 20_000 }
+            compose.onNodeWithTag("startDrill").performScrollTo().performClick()
+            val drill = vm.core.drill.ui
+
+            fun nextPrompt(answered: Int) =
+                waitFor("prompt ${answered + 1} engraved and drawn") {
+                    val u = drill.value
+                    u.answered == answered &&
+                        u.ready &&
+                        u.prompt != null &&
+                        compose
+                            .onAllNodes(
+                                androidx.compose.ui.test
+                                    .hasTestTag("drillStaff") and
+                                    androidx.compose.ui.test
+                                        .hasStateDescription(io.github.lingshf.pianocoach.ui.PAGE_DRAWN),
+                            ).fetchSemanticsNodes()
+                            .size == 1
+                }
+
+            nextPrompt(0)
+            assertNotNull("Verovio engraves the prompt", drill.value.svg)
+            assertTrue(drill.value.svg!!.contains("drill-n0"))
+            assertEquals(1, drill.value.level)
+            compose.onNodeWithTag("drillLevel").assertTextContains("Treble", substring = true)
+            shot("emu-an40-1-prompt")
+
+            // A miss: the prompt stays and names the key played.
+            val missed = drill.value.prompt!!
+            val wrong = missed.pitches.single() + 1
+            assertTrue(piano.noteOn(wrong))
+            waitFor("the miss shown") { drill.value.feedback?.played == wrong }
+            compose.onNodeWithTag("drillPlayed").assertTextContains("You played", substring = true)
+            shot("emu-an40-2-miss")
+            piano.noteOff(wrong)
+            assertEquals(missed, drill.value.prompt)
+
+            // Then right answers: five in a row at the first try raise the level.
+            var answered = 0
+            while (drill.value.level == 1) {
+                val p = drill.value.prompt!!
+                p.pitches.forEach { assertTrue(piano.noteOn(it)) }
+                p.pitches.forEach { piano.noteOff(it) }
+                answered++
+                waitFor("answer $answered graded") { drill.value.answered == answered }
+                if (drill.value.level == 1) nextPrompt(answered)
+                assertTrue("the level rises within the set", answered <= 6)
+            }
+            assertEquals(6, answered)
+            nextPrompt(answered)
+            compose.onNodeWithTag("drillLevel").assertTextContains("Bass", substring = true)
+            shot("emu-an40-3-level-up")
+
+            waitFor("the set finished", 30_000) { drill.value.summary != null }
+            val set = drill.value.summary!!
+            assertEquals(6, set.answered)
+            assertEquals(5, set.rightFirstTry)
+            assertEquals(2, set.endLevel)
+            assertEquals(mapOf(missed.label to 1), set.misses)
+            compose.onNodeWithTag("drillSummary").assertIsDisplayed()
+            compose.onNodeWithTag("drillMissed").assertTextContains("${missed.label} · 1", substring = true)
+            shot("emu-an40-4-summary")
+
+            compose.onNodeWithTag("drillBack").performClick()
+            waitFor("Home") { vm.ui.value.screen == Screen.HOME }
+            compose.onNodeWithTag("drillLast").performScrollTo().assertTextEquals(
+                io.github.lingshf.pianocoach.ui
+                    .drillLine(set),
+            )
+            onUi { vm.core.navigate(Screen.HISTORY) }
+            compose.onAllNodesWithTag("historyDrill").assertCountEquals(1)
+            shot("emu-an40-5-history")
+
+            // The first player's sets are untouched, and Ana's set is still hers after switching back.
+            onUi { vm.core.selectProfile(first.id) }
+            waitFor("first profile back with its own sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == first.id &&
+                    vm.core.drill.sets.value == firstSets
+            }
+            onUi { vm.core.selectProfile(ana.id) }
+            waitFor("Ana's set reloaded from her file") { vm.core.drill.sets.value == listOf(set) }
+        } finally {
+            onUi { vm.core.drill.setMs = pianocoach.drill.NoteDrill.SET_MS }
+            onUi { vm.core.selectProfile(first.id) }
+            onUi { vm.core.openProfiles() }
+            onUi { vm.core.deleteProfile(ana.id) }
+            onUi { vm.core.closeProfiles() }
+        }
+    }
+
     @Test
     fun tempoModeRunIsGradedByStampAndReported() {
         openTwinkle()

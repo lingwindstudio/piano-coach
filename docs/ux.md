@@ -126,6 +126,34 @@ Backlog P3. A one-minute set of single notes and chords to read and play; it nev
   fake piano that plays right and wrong answers, sees the level rise, finishes a set and finds it on Home and in
   History for that profile only.
 
+## Keyboard geography drill
+
+Backlog P4. A one-minute set that names keys to find on the piano, with no score at all. It works like the
+note reading drill and shares its rules unless stated here; it never touches a piece's history or stars.
+
+- **Entry.** A **Finding keys** card on Home, under Note reading, shows the last set ("95 % · 1.1 s · Naturals") and
+  **Start a set**.
+- **Screen.** The note reading screen with the staff replaced by the prompt in large type: "D4", "F♯3", "B♭2",
+  "Two black keys · octave 3", "Every E♭". Top bar title "Finding keys". Sharps and flats are shown as ♯ and ♭. Octaves
+  are numbered from middle C = C4. The on-screen keyboard never shows names and never gives the answer away.
+- **Levels.** Each level adds to the prompts of the levels before it:
+  1. *Middle octave*: the naturals C4–B4.
+  2. *Black-key groups*: the group of two (C♯ D♯) or of three (F♯ G♯ A♯) black keys of octave 2, 3, 4 or 5, named
+     "Two black keys · octave 3"; both or all three keys are played down together.
+  3. *Naturals*: the naturals C2–C6.
+  4. *Sharps and flats*: the black keys from C♯2 to A♯5, each named as a sharp or as a flat (C♯3 or D♭3).
+  5. *Every octave*: "Every F♯" (or "Every G♭"): every key of that name from C2 to C6, in any order, one at a time
+     or together; a quiet "2 of 4" counts the keys found so far.
+- **Answering.** A named note is right when that exact key (octave included) is played. A key that is not in the prompt
+  is a miss, named as in note reading ("You played E4", with sharps). A key of an "Every" prompt found already is
+  neither right nor a miss again. Prompts, recall of missed prompts, adapting, response time and the minute follow the
+  note reading drill; the minute starts once the first prompt is on screen.
+- **Saved per profile.** Kept apart from note reading sets, with the same fields; misses are counted per prompt
+  ("Every F♯ · 2"). History lists them under **Finding keys**. Deleting a profile deletes them.
+- **Acceptance.** Unit tests for the level contents, prompt names, answering the groups and "Every" prompts, and that
+  the sets are kept apart from note reading; an E2E with the fake piano that plays right and wrong answers, finishes a
+  set and finds it on Home and in History for that profile only.
+
 ## Visual style
 
 - One palette and type scale for every platform, in light and dark themes, following the Principle.

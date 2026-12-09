@@ -253,7 +253,17 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ========================================================================
-Piano sound - FreePats "Upright Piano KW" (small, 2019-07-03)
+Piano sound - "Salamander Grand Piano V3" by Alexander Holm
+https://github.com/sfzinstruments/SalamanderGrandPiano (commit 3382bf9496bba2486f5ab0de55a264d1dfc38404)
+Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0,
+https://creativecommons.org/licenses/by/3.0/; full text in GrandPiano/LICENSE-CC-BY-3.0.txt).
+Neither the author nor the licensor endorses Piano Coach. Changes made for this app
+(apps/apple/SoundFont/salamander_sf2.py, listed in GrandPiano/NOTICE.txt): 4 of the 16 velocity
+layers, the 30 sampled notes (minor thirds from A0 to C8), mixed to mono, resampled to 22.05 kHz
+(below middle C) or 32 kHz, leading silence cut, shortened to 2.5-9 s with a fade-out, one gain for
+all, stored as 16-bit PCM in GrandPiano/GrandPiano.sf2.
+========================================================================
+Fallback piano sound - FreePats "Upright Piano KW" (small, 2019-07-03)
 https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
 Recorded by Gonzalo and Roberto from a Kawai upright piano. Dedicated to the public domain under
 Creative Commons CC0 1.0 (full text in PianoSound/LICENSE-CC0.txt).

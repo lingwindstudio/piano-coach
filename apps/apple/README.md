@@ -149,10 +149,20 @@ inside the checkout; pieces whose file is missing are skipped. Their history id 
 
 ## Piano sound
 
-The demo plays FreePats "Upright Piano KW" (small SF2, 2019-07-03, about 9 MB), dedicated to the public
-domain under CC0 1.0. It is not committed: `SoundFont/fetch-soundfont.sh` downloads it, checks a pinned
-SHA-256 and puts `Piano.sf2` with its CC0 text and readme in `PianoSound/` inside the app. If it is
-missing or fails to load, the sampler's default tone plays and the score screen says so.
+The speaker plays a trimmed Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0, commit `3382bf9`), the
+same source as Android's AN37. `SoundFont/salamander_sf2.py` downloads 120 of its FLAC recordings (4 velocity
+layers × 30 notes, one every 3rd key; each also plays the semitone on either side) and writes one 16-bit
+SoundFont 2, `GrandPiano/GrandPiano.sf2` (about 35 MB, about 22 MB zipped in the IPA), with its NOTICE (the list
+of changes) and the CC BY 3.0 text. It is not committed: CI builds it on a cache miss (`pip install numpy scipy
+soundfile`). Velocities up to 48, 72, 100 and 127 pick layers v4, v8, v12 and v16, as on Android.
+Attribution is in About and `Resources/ThirdPartyNotices.txt`.
+
+The fallback is FreePats "Upright Piano KW" (small SF2, 2019-07-03, about 9 MB), dedicated to the public
+domain under CC0 1.0: `SoundFont/fetch-soundfont.sh` downloads it, checks a pinned SHA-256 and puts
+`Piano.sf2` with its CC0 text and readme in `PianoSound/` inside the app. If the grand is missing or fails to
+load the upright plays, and if that fails too the sampler's default tone plays; the score screen says so.
+`PianoCoachTests/PianoSoundRenderTests` render the bundled grand offline (pitch, release envelope, sustain
+pedal, velocity layers) and check the fallback.
 
 ## Verovio and the LGPL
 

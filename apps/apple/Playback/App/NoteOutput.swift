@@ -20,16 +20,69 @@ protocol NoteOutput: AnyObject {
     func endDemo()
 }
 
-/// AVAudioEngine + AVAudioUnitSampler playing `PianoSound/Piano.sf2`, the CC0 FreePats
-/// "Upright Piano KW" fetched by `SoundFont/fetch-soundfont.sh`. If it is missing or can't be
-/// loaded, the sampler's built-in tone is used and the reason is shown.
+/// Which piano sound the speaker plays.
+enum PianoSound: Equatable {
+    /// `GrandPiano/GrandPiano.sf2`: trimmed Salamander Grand Piano V3 (CC BY 3.0), built by
+    /// `SoundFont/salamander_sf2.py`.
+    case grand
+    /// `PianoSound/Piano.sf2`: the CC0 FreePats "Upright Piano KW" fetched by `SoundFont/fetch-soundfont.sh`,
+    /// kept as the fallback.
+    case upright
+    /// The sampler's built-in tone, when neither SoundFont loads.
+    case defaultTone
+
+    /// The bundled SoundFonts, best first.
+    static func bundled(in bundle: Bundle = .main) -> [(PianoSound, URL?)] {
+        [
+            (.grand, bundle.url(forResource: "GrandPiano", withExtension: "sf2", subdirectory: "GrandPiano")),
+            (.upright, bundle.url(forResource: "Piano", withExtension: "sf2", subdirectory: "PianoSound")),
+        ]
+    }
+
+    /// Loads the first of [candidates] that [sampler] accepts. The warning says why a better sound
+    /// isn't used; `nil` when the first one loaded.
+    @MainActor
+    static func load(
+        into sampler: AVAudioUnitSampler,
+        candidates: [(PianoSound, URL?)] = bundled()
+    ) -> (sound: PianoSound, warning: String?) {
+        var failed = false
+        for (sound, url) in candidates {
+            guard let url else {
+                failed = true
+                continue
+            }
+            do {
+                try sampler.loadSoundBankInstrument(
+                    at: url,
+                    program: 0,
+                    bankMSB: UInt8(kAUSampler_DefaultMelodicBankMSB),
+                    bankLSB: UInt8(kAUSampler_DefaultBankLSB)
+                )
+                let warning =
+                    failed
+                    ? String(localized: "The grand piano sound could not be loaded; using the upright piano.")
+                    : nil
+                return (sound, warning)
+            } catch {
+                failed = true
+            }
+        }
+        return (.defaultTone, String(localized: "The piano sound could not be loaded; using the default tone."))
+    }
+}
+
+/// AVAudioEngine + AVAudioUnitSampler playing the grand piano (`PianoSound.grand`), else the upright,
+/// else the sampler's built-in tone; the reason is shown when the grand isn't used.
 @MainActor
 @Observable
 final class SamplerOutput: NoteOutput {
     /// Why the speaker can't play, shown in the UI; `nil` when sound works.
     private(set) var lastError: String?
-    /// Why the piano sound isn't used (the default tone plays instead); `nil` when it loaded.
+    /// Why the grand piano sound isn't used; `nil` when it loaded.
     private(set) var soundWarning: String?
+    /// The sound that loaded.
+    private(set) var sound: PianoSound = .defaultTone
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private let sampler = AVAudioUnitSampler()
     @ObservationIgnored private var started = false
@@ -38,21 +91,9 @@ final class SamplerOutput: NoteOutput {
     init() {
         engine.attach(sampler)
         engine.connect(sampler, to: engine.mainMixerNode, format: nil)
-        guard let soundFont = Bundle.main.url(forResource: "Piano", withExtension: "sf2", subdirectory: "PianoSound")
-        else {
-            soundWarning = String(localized: "The piano sound is missing from this build; using the default tone.")
-            return
-        }
-        do {
-            try sampler.loadSoundBankInstrument(
-                at: soundFont,
-                program: 0,
-                bankMSB: UInt8(kAUSampler_DefaultMelodicBankMSB),
-                bankLSB: UInt8(kAUSampler_DefaultBankLSB)
-            )
-        } catch {
-            soundWarning = String(localized: "The piano sound could not be loaded; using the default tone.")
-        }
+        let loaded = PianoSound.load(into: sampler)
+        sound = loaded.sound
+        soundWarning = loaded.warning
     }
 
     func prepare() -> Bool {
