@@ -6,6 +6,7 @@ object DrillNotation {
     fun noteId(index: Int) = "drill-n$index"
 
     fun mei(prompt: DrillPrompt): String {
+        require(prompt.clef != null) { "Only a prompt on a clef is engraved" }
         val clef = if (prompt.clef == Clef.TREBLE) """clef.shape="G" clef.line="2"""" else """clef.shape="F" clef.line="4""""
         val notes =
             prompt.notes.sortedBy { it.midi }.mapIndexed { i, n ->

@@ -61,6 +61,28 @@ internal static class LocalFile
         return Path.GetFileName(aside);
     }
 
+    /// <summary>
+    /// Moves <paramref name="partial"/> over <paramref name="path"/>. Windows refuses to replace a file that any program
+    /// has open, even one sharing delete (a virus scan, the search indexer, a backup), so a refused replace is tried again
+    /// for up to <paramref name="busyFor"/> (one second by default) before it fails.
+    /// </summary>
+    public static void ReplaceWhenFree(string partial, string path, TimeSpan? busyFor = null)
+    {
+        var deadline = Environment.TickCount64 + (long)(busyFor ?? TimeSpan.FromSeconds(1)).TotalMilliseconds;
+        while (true)
+        {
+            try
+            {
+                File.Move(partial, path, overwrite: true);
+                return;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException && File.Exists(partial) && Environment.TickCount64 < deadline)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
+
     public static void WriteWhole(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -75,7 +97,7 @@ internal static class LocalFile
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(partial, path, overwrite: true);
+            ReplaceWhenFree(partial, path);
         }
         catch
         {
