@@ -54,6 +54,9 @@ class FakePiano(
             send(byteArrayOf(0x90.toByte(), pitch.toByte(), velocity.toByte()), timeMs)
 
         fun noteOff(pitch: Int, timeMs: Long = nowMs()) = send(byteArrayOf(0x80.toByte(), pitch.toByte(), 0), timeMs)
+
+        /** The sustain pedal (CC64) to [value]. */
+        fun pedal(value: Int, timeMs: Long = nowMs()) = send(byteArrayOf(0xB0.toByte(), 64, value.toByte()), timeMs)
     }
 
     /** How [MidiInput] hears about plugging; set while the piano is registered with it. */
@@ -191,6 +194,12 @@ class FakePiano(
     fun noteOff(pitch: Int, timeMs: Long = nowMs()): Boolean =
         active.value?.let {
             it.noteOff(pitch, timeMs)
+            true
+        } ?: false
+
+    fun pedal(value: Int, timeMs: Long = nowMs()): Boolean =
+        active.value?.let {
+            it.pedal(value, timeMs)
             true
         } ?: false
 

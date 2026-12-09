@@ -95,7 +95,8 @@ class LadderRegressionTest {
             runCurrent()
             val before = backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
             finishPass(run)
-            advanceTimeBy(50)
+            // The keys stay down, so the take's seal timer (AN42) runs out first; a leaked ticker would not.
+            advanceTimeBy(AppCore.TAKE_SEAL_MS + 50)
             runCurrent()
             val after = backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
             assertEquals("a finished pass must not retain its ticker", before, after)

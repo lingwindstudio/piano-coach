@@ -65,4 +65,18 @@ class MidiDecodersTest {
             UmpDecoder.decode(words, 0),
         )
     }
+
+    @Test
+    fun sustainPedalIsDecodedAndOtherControllersAreNot() {
+        val bytes = byteArrayOf(0xB0.toByte(), 64, 127, 7, 100, 64, 0, 0xB3.toByte(), 1, 20)
+        assertEquals(listOf(KeyEvent.Pedal(127, 2), KeyEvent.Pedal(0, 2)), Midi1Decoder().decode(bytes, timeMs = 2))
+        val words =
+            intArrayOf(
+                0x20B04050, // MT2 CC64 value 80
+                0x40B04000,
+                0x80000000.toInt(), // MT4 CC64 half way
+                0x20B00740, // MT2 CC7, ignored
+            )
+        assertEquals(listOf(KeyEvent.Pedal(80, 0), KeyEvent.Pedal(64, 0)), UmpDecoder.decode(words, 0))
+    }
 }

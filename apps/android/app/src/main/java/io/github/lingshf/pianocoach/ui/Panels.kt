@@ -99,11 +99,20 @@ fun TransportStatus(
     modifier: Modifier = Modifier,
     ladder: LadderStatus? = null,
     countIn: String? = null,
+    playing: String? = null,
 ) {
-    val (status, feedback) =
+    val (status, shown) =
         if (tempoMode) tempoStatus(tempoView, demoPlaying, demoOnPiano) else practiceStatus(view, demoPlaying, demoOnPiano, countIn)
+    // A take is not the demo: its playback says only where it plays.
+    val feedback = if (demoPlaying && playing != null) (if (demoOnPiano) "Playing on the piano" else "Playing") to shown.second else shown
     // A ladder session shows its pass, tempo and step quietly instead (R11.6).
-    val progress = if (tempoMode && ladder != null) ladder.text else status
+    val progress =
+        when {
+            // A take's playback or comparison says quietly which one is playing (AN42).
+            demoPlaying && playing != null -> playing
+            tempoMode && ladder != null -> ladder.text
+            else -> status
+        }
     Column(modifier.testTag("status"), verticalArrangement = Arrangement.Center) {
         Text(
             progress,

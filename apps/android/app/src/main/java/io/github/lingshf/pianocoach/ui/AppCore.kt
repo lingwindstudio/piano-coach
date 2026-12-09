@@ -12,6 +12,8 @@ import io.github.lingshf.pianocoach.playback.PianoOutput
 import io.github.lingshf.pianocoach.playback.Synth
 import io.github.lingshf.pianocoach.practice.DrillController
 import io.github.lingshf.pianocoach.practice.PracticeController
+import io.github.lingshf.pianocoach.practice.TakeShelf
+import io.github.lingshf.pianocoach.practice.TakesState
 import io.github.lingshf.pianocoach.practice.TempoController
 import io.github.lingshf.pianocoach.score.FingeringStore
 import io.github.lingshf.pianocoach.score.FingeringView
@@ -53,6 +55,7 @@ import pianocoach.practice.LadderRecord
 import pianocoach.practice.MeasureErrors
 import pianocoach.practice.Metronome
 import pianocoach.practice.MetronomePlan
+import pianocoach.practice.NoteResult
 import pianocoach.practice.PieceSettings
 import pianocoach.practice.PracticeHistory
 import pianocoach.practice.PracticeReport
@@ -75,10 +78,17 @@ import pianocoach.score.ImportDetails
 import pianocoach.score.LibraryCatalog
 import pianocoach.score.LibraryFilter
 import pianocoach.score.PerformanceScore
+import pianocoach.take.Take
+import pianocoach.take.TakeEvent
+import pianocoach.take.TakeEventKind
+import pianocoach.take.TakeMidiFile
+import pianocoach.take.TakeRecorder
+import pianocoach.take.Takes
 import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.math.roundToInt
 
 /** Wait mode waits for each note (D1–D4); tempo mode plays the section once against the clock (D7). */
 enum class PracticeMode { WAIT, TEMPO }
@@ -162,6 +172,10 @@ data class AppUiState(
     val pianoStuckNotes: String? = null,
     val demoTempo: Double = 1.0,
     val demoHighlight: Set<String> = emptySet(),
+    /** What plays when a take is played or compared (AN42): [AppCore.YOUR_TAKE] or [AppCore.DEMO]; null for Listen. */
+    val playing: String? = null,
+    /** The take of the last pass played on the selected piece in this profile, for the report's Play my take. */
+    val lastTakeId: String? = null,
     val report: PracticeReport? = null,
     val historyError: String? = null,
     /** Bumped when History's "Practise these measures" starts practice, so History closes. */
@@ -281,6 +295,18 @@ class AppCore(
         /** History's Practise when the loaded piece's own measures give no hotspot (R10.4). */
         const val NO_HOTSPOTS = "No mistakes in this version of the piece's measures; nothing to practise."
 
+        /** Labels of what plays in a take's playback or comparison (docs/ux.md "Record and compare"). */
+        const val YOUR_TAKE = "Your take"
+        const val DEMO = "Demo"
+
+        /** The pause between the take and the demo in Compare. */
+        const val COMPARE_PAUSE_MS = 1_500L
+
+        /** How long an ended pass's take waits for keys still down before it is saved as it is. */
+        const val TAKE_SEAL_MS = 4_000L
+
+        private val PASS_ENDS = setOf(NoteResult.PASS_COMPLETED, NoteResult.GOAL_REACHED, NoteResult.PASS_LIMIT_REACHED)
+
         private const val NEXT_ON_DEVICE = "The next demo plays on this device until the piano is reconnected."
 
         /** How often a tempo run checks the clock for clicks and missed notes. */
@@ -308,6 +334,32 @@ class AppCore(
 
     /** The keyboard geography drill (AN41): keys found by name; its sets are kept apart from [drill]'s. */
     val keys = DrillController(scope, { null }, clockMs, wallClockMs, bank = KeyLevels)
+
+    /** The active profile's takes of the selected piece (AN42). */
+    private val shelf = TakeShelf(scope, profileStore::takes)
+    val takes: StateFlow<TakesState> = shelf.state
+
+    /** Where a pass's take belongs and what it was, fixed when the pass ends. */
+    private class TakeTag(
+        val profileId: String,
+        val scoreId: String,
+        val hands: HandSelection,
+        val section: Section?,
+        val tempoPercent: Int?,
+        val accuracy: Int,
+    )
+
+    /** Records each pass of practice as a take; keys are fed to it in [onKey], the cursor as it moves. */
+    private val recorder = TakeRecorder<TakeTag>(::onTake)
+
+    // The wait-mode pass being recorded: whether it has started, and its events and first-try events so far.
+    private var passOpen = false
+    private var passSerial = 0
+    private var takesSealed = 0
+    private var passEvents = 0
+    private var passFirstTry = 0
+    private var wrongInEvent = false
+    private var passList: List<ExpectedEvent> = emptyList()
 
     /** The drill shown on [screen], if any. */
     private fun drillOn(screen: Screen): DrillController? =
@@ -563,7 +615,11 @@ class AppCore(
             tempo.view
                 .map { it?.nextEvent }
                 .distinctUntilChanged()
-                .collect { if (_ui.value.mode == PracticeMode.TEMPO) follow(it) }
+                .collect {
+                    if (_ui.value.mode != PracticeMode.TEMPO) return@collect
+                    if (it != null && passOpen) recordCursor(clockMs(), it)
+                    follow(it)
+                }
         }
         // Observed on its own: the last note of a one-event section changes neither cursor nor pass.
         scope.launch {
@@ -586,6 +642,7 @@ class AppCore(
                 } else if (!opened) {
                     opened = true
                     val r = tempo.report()
+                    if (passOpen) endTakePass(clockMs(), r?.let { (it.accuracy * 100).roundToInt() } ?: 0, v.tempoPercent)
                     val run = ladderRun
                     val done = lastLadder
                     if (run != null && r != null) {
@@ -641,6 +698,8 @@ class AppCore(
     fun selectScore(info: ScoreInfo) {
         saveStoppedPractice()
         stopDemo()
+        closeTake()
+        shelf.show(slot?.profileId, historyId(info))
         loadJob?.cancel()
         renderJob?.cancel()
         val sel = ++selection
@@ -668,6 +727,7 @@ class AppCore(
                 tempoReport = null,
                 ladderReport = null,
                 fingerPick = null,
+                lastTakeId = null,
             )
         }
         loadJob =
@@ -1387,6 +1447,7 @@ class AppCore(
         waitCountInPending = false
         saveStoppedPractice()
         stopDemo()
+        closeTake()
         ladderRun = null
         lastLadder = null
         _ui.update { it.copy(ladder = null, ladderReport = null) }
@@ -1748,6 +1809,8 @@ class AppCore(
         }
         if (_ui.value.demoPlaying) return
         if (_ui.value.mode == PracticeMode.TEMPO) {
+            val v = tempo.view.value
+            recordKey(key, v != null && v.started && !v.paused && !v.finished)
             tempo.onKey(key)
         } else {
             // A played note ends the count-in and is graded as usual (R14.5).
@@ -1755,7 +1818,186 @@ class AppCore(
                 waitCountInPending = false
                 stopWaitCountIn()
             }
-            practice.onKey(key)
+            val v = practice.view.value
+            recordKey(key, v != null && !v.paused && !v.finished)
+            val result = practice.onKey(key)
+            if (key is KeyEvent.Played && passOpen) {
+                if (result == NoteResult.WRONG) wrongInEvent = true
+                if (result == NoteResult.EVENT_COMPLETED || result in PASS_ENDS) {
+                    passEvents++
+                    if (!wrongInEvent) passFirstTry++
+                    wrongInEvent = false
+                }
+                if (result in PASS_ENDS) {
+                    endTakePass(key.timeMs, if (passEvents == 0) 0 else passFirstTry * 100 / passEvents, null)
+                } else {
+                    practice.view.value
+                        ?.current
+                        ?.takeIf { it != v?.current }
+                        ?.let { recordCursor(key.timeMs, it) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Feeds [key] to the take of the pass being played (AN42, docs/ux.md "Record and compare"). A note is recorded
+     * only while the pass [grades] it; its first note opens the pass's take at the event practice is at.
+     */
+    private fun recordKey(
+        key: KeyEvent,
+        grades: Boolean,
+    ) {
+        when (key) {
+            is KeyEvent.Played -> {
+                if (!grades) return
+                if (!passOpen) {
+                    passOpen = true
+                    passSerial++
+                    passList = sectionEvents()
+                    passEvents = 0
+                    passFirstTry = 0
+                    wrongInEvent = false
+                    practiceEvent()?.let { recordCursor(key.timeMs, it) }
+                }
+                recorder.noteOn(key.timeMs, key.pitch, key.velocity)
+            }
+            is KeyEvent.Released -> recorder.noteOff(key.timeMs, key.pitch)
+            is KeyEvent.Pedal -> recorder.pedal(key.timeMs, key.value)
+        }
+    }
+
+    private fun recordCursor(
+        timeMs: Long,
+        event: ExpectedEvent,
+    ) {
+        val i = passList.indexOf(event)
+        if (i >= 0) recorder.cursor(timeMs, i)
+    }
+
+    /** The pass being recorded ended with [accuracy] percent; its take is saved once its keys are up. */
+    private fun endTakePass(
+        timeMs: Long,
+        accuracy: Int,
+        tempoPercent: Int?,
+    ) {
+        passOpen = false
+        val profileId = slot?.profileId
+        val scoreId = _ui.value.selected?.let(::historyId)
+        if (profileId == null || scoreId == null) return recorder.close(timeMs)
+        val s = _ui.value
+        _ui.update { it.copy(lastTakeId = null) }
+        val sealedBefore = takesSealed
+        recorder.endPass(timeMs, TakeTag(profileId, scoreId, practiceHands(s), s.section, tempoPercent, accuracy.coerceIn(0, 100)))
+        if (takesSealed != sealedBefore) return
+        // Keys still down (or a piano unplugged before their release) do not hold the take back for long.
+        val serial = passSerial
+        scope.launch {
+            delay(TAKE_SEAL_MS)
+            if (serial == passSerial && !passOpen) recorder.close(clockMs())
+        }
+    }
+
+    /** Practice was left: the ended pass's take is finished, an unfinished pass is not kept. */
+    private fun closeTake() {
+        passOpen = false
+        recorder.close(clockMs())
+    }
+
+    private fun onTake(
+        tag: TakeTag,
+        events: List<TakeEvent>,
+    ) {
+        takesSealed++
+        val take =
+            Take(
+                id = UUID.randomUUID().toString(),
+                scoreId = tag.scoreId,
+                recordedAtMs = wallClockMs(),
+                hands = tag.hands,
+                section = tag.section,
+                tempoPercent = tag.tempoPercent,
+                accuracyPercent = tag.accuracy,
+                kept = false,
+                events = events,
+            )
+        shelf.add(tag.profileId, take)
+        if (slot?.profileId == tag.profileId && _ui.value.selected?.let(::historyId) == tag.scoreId) {
+            _ui.update { it.copy(lastTakeId = take.id) }
+        }
+    }
+
+    /** Plays take [id] of the shown piece through the demo output; [compare] then plays the demo after a pause. */
+    fun playTake(
+        id: String,
+        compare: Boolean = false,
+    ) {
+        val take = shelf.take(id) ?: return
+        val score = loaded ?: return
+        if (_ui.value.demoPlaying) stopDemo()
+        val parts = mutableListOf(YOUR_TAKE to takeSteps(take, score))
+        if (compare) {
+            val tempo = take.tempoPercent?.let { it / 100.0 } ?: _ui.value.demoTempo
+            parts += DEMO to demoSteps(score, take.hands, tempo, take.section)
+        }
+        _ui.update { it.copy(report = null, tempoReport = null, ladderReport = null) }
+        navigate(Screen.PRACTICE)
+        startPlayback(score, parts)
+    }
+
+    fun compareTake(id: String) = playTake(id, compare = true)
+
+    /** Keeps (★) or unkeeps take [id]; false when as many as can be kept are kept. */
+    fun keepTake(
+        id: String,
+        kept: Boolean,
+    ) = shelf.keep(id, kept)
+
+    fun deleteTake(id: String) = shelf.delete(id)
+
+    fun dismissTakesError() = shelf.dismissError()
+
+    /** Take [id] as a Standard MIDI File, with the name to offer it under; null if it is gone. */
+    fun exportTake(id: String): Pair<String, ByteArray>? {
+        val take = shelf.take(id) ?: return null
+        val piece = _ui.value.selected?.title ?: "Take"
+        val at =
+            java.text
+                .SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT)
+                .format(java.util.Date(take.recordedAtMs))
+        val name = "$piece $at.mid".replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        return name to TakeMidiFile.write(take)
+    }
+
+    /** [take]'s notes and pedal as played back, with the cursor on the event it was at. */
+    internal fun takeSteps(
+        take: Take,
+        score: LoadedScore? = loaded,
+    ): List<DemoStep> {
+        val events = score?.events(take.hands)?.let { take.section?.select(it) ?: it }.orEmpty()
+        var sounding = emptySet<String>()
+        var measure: String? = null
+        return Takes.playbackEvents(take).groupBy { it.timeMs }.map { (t, group) ->
+            val on = ArrayList<Int>()
+            val velocities = ArrayList<Int>()
+            val off = ArrayList<Int>()
+            val pedal = ArrayList<Boolean>()
+            for (e in group) {
+                when (e.kind) {
+                    TakeEventKind.ON -> {
+                        on += e.value
+                        velocities += e.velocity
+                    }
+                    TakeEventKind.OFF -> off += e.value
+                    TakeEventKind.PEDAL -> pedal += e.value >= 64
+                    TakeEventKind.CURSOR ->
+                        events.getOrNull(e.value)?.let { ev ->
+                            sounding = ev.noteIds.toSet()
+                            measure = score?.measureIdOf(ev) ?: measure
+                        }
+                }
+            }
+            DemoStep(t, on, off, sounding, measure, velocities, pedal)
         }
     }
 
@@ -1771,6 +2013,17 @@ class AppCore(
             return
         }
         val score = loaded ?: return
+        startPlayback(score, listOf(null to demoSteps(score)))
+    }
+
+    /**
+     * Plays [parts] one after another through the demo output, with [COMPARE_PAUSE_MS] between them; each part's
+     * label shows while it plays (null for Listen).
+     */
+    private fun startPlayback(
+        score: LoadedScore,
+        parts: List<Pair<String?, List<DemoStep>>>,
+    ) {
         val piano =
             when (val out = pianoOut.value) {
                 is PianoOutput.Unavailable -> {
@@ -1795,8 +2048,7 @@ class AppCore(
             }
         }
         val s = _ui.value
-        val steps = demoSteps(score)
-        if (steps.isEmpty()) {
+        if (parts.all { it.second.isEmpty() }) {
             _ui.update { it.copy(audioError = null, error = "No notes to play in this section for the selected hand") }
             return
         }
@@ -1811,16 +2063,22 @@ class AppCore(
             demoOut = piano?.notes ?: synth
             demoLiveRun = token
         }
-        _ui.update { it.copy(audioError = null, demoPlaying = true, demoOnPiano = piano != null, following = true) }
+        _ui.update { it.copy(audioError = null, demoPlaying = true, demoOnPiano = piano != null, following = true, playing = parts.first().first) }
         demoJob =
             scope.launch {
                 try {
-                    withContext(demoContext) {
-                        demoPlayer(token).play(steps) { ids, m ->
-                            scope.launch {
-                                if (token == demoToken) {
-                                    _ui.update { it.copy(demoHighlight = ids, followMeasure = m ?: it.followMeasure) }
-                                    m?.let { followListener?.invoke(it) }
+                    for ((i, part) in parts.withIndex()) {
+                        if (i > 0) {
+                            delay(COMPARE_PAUSE_MS)
+                            _ui.update { it.copy(playing = part.first) }
+                        }
+                        withContext(demoContext) {
+                            demoPlayer(token).play(part.second) { ids, m ->
+                                scope.launch {
+                                    if (token == demoToken) {
+                                        _ui.update { it.copy(demoHighlight = ids, followMeasure = m ?: it.followMeasure) }
+                                        m?.let { followListener?.invoke(it) }
+                                    }
                                 }
                             }
                         }
@@ -1837,11 +2095,15 @@ class AppCore(
     }
 
     /** What the demo plays now for the loaded score, hands, tempo and section. */
-    internal fun demoSteps(score: LoadedScore? = loaded): List<DemoStep> {
-        val s = _ui.value
+    internal fun demoSteps(
+        score: LoadedScore? = loaded,
+        hands: HandSelection = _ui.value.hands,
+        tempo: Double = _ui.value.demoTempo,
+        section: Section? = _ui.value.section,
+    ): List<DemoStep> {
         score ?: return emptyList()
-        val played = score.played ?: return DemoSchedule.build(score.timemap, score.mei, score.pitches, s.hands, s.demoTempo, s.section?.from, s.section?.to)
-        return DemoSchedule.build(score.timemap, score.mei, score.pitches, s.hands, played, score.tempoMap, s.demoTempo, s.section)
+        val played = score.played ?: return DemoSchedule.build(score.timemap, score.mei, score.pitches, hands, tempo, section?.from, section?.to)
+        return DemoSchedule.build(score.timemap, score.mei, score.pitches, hands, played, score.tempoMap, tempo, section)
     }
 
     private fun stopDemo() {
@@ -1951,7 +2213,7 @@ class AppCore(
             demoOut = synth
             demoPiano = null
         }
-        _ui.update { it.copy(demoPlaying = false, demoOnPiano = false, demoHighlight = emptySet()) }
+        _ui.update { it.copy(demoPlaying = false, demoOnPiano = false, demoHighlight = emptySet(), playing = null) }
         if (!demoWasPaused) practice.resume()
         follow(practiceEvent())
     }
@@ -2164,9 +2426,11 @@ class AppCore(
         keys.setStore(profileStore.keyDrills(id), id)
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
+        closeTake()
         slot = next
         settingsFor = null
         _history.value = next.entries
+        shelf.show(id, _ui.value.selected?.let(::historyId))
         _profiles.update { it.copy(list = Profiles.select(list, id), managing = false) }
         _ui.update {
             it.copy(
@@ -2180,6 +2444,7 @@ class AppCore(
                 demoTempo = 1.0,
                 zoom = profile.zoom,
                 following = true,
+                lastTakeId = null,
             )
         }
         applyViewport()
@@ -2314,10 +2579,12 @@ class AppCore(
         if (drillOn(_ui.value.screen) != null) navigate(Screen.HOME)
         drill.setStore(null)
         keys.setStore(null)
+        closeTake()
         slot = null
+        shelf.show(null, null)
         _history.value = emptyList()
         _profiles.update { it.copy(list = list.copy(activeId = null), managing = false) }
-        _ui.update { it.copy(report = null, tempoReport = null, ladderReport = null, historyError = null) }
+        _ui.update { it.copy(report = null, tempoReport = null, ladderReport = null, historyError = null, lastTakeId = null) }
     }
 
     /** Opens the profiles dialog: add, rename and delete players (D11). */
@@ -2390,6 +2657,7 @@ class AppCore(
         // A drill set still being saved for this profile must not recreate its file.
         drill.forget(id)
         keys.forget(id)
+        shelf.forget(id)
         if (slot?.profileId == id) {
             showProfilePicker()
             _profiles.update { it.copy(managing = true) }
@@ -2459,6 +2727,7 @@ class AppCore(
             }
         }
         stopDemo()
+        closeTake()
         tempoJob?.cancel()
         loadJob?.cancel()
         renderJob?.cancel()

@@ -748,6 +748,100 @@ class EmulatorJourneyTest {
         assertEquals("the piano hears nothing after the disconnect", received, piano.received.value)
     }
 
+    /** AN42 (P17): a pass is a take; it plays back from the report to the piano, is kept, listed under Takes and exported. */
+    @Test
+    fun aPassIsATakeThatPlaysBackIsKeptListedAndExported() {
+        openTwinkle()
+        onUi { vm.setGoal(1) }
+        connectFakePiano()
+        openPianoSheet()
+        compose.onNodeWithTag("fakePianoPlay").performScrollTo().performClick()
+        waitFor("report after the pass", 30_000, panelClock = true) { vm.ui.value.report != null }
+        runCatching {
+            waitFor("the pass is a take") {
+                val id = vm.ui.value.lastTakeId
+                id != null &&
+                    vm.core.takes.value.takes
+                        .any { it.id == id }
+            }
+        }.onFailure {
+            val t = vm.core.takes.value
+            throw AssertionError("${it.message}; last=${vm.ui.value.lastTakeId} p=${t.profileId} s=${t.scoreId} n=${t.takes.size} e=${t.error}", it)
+        }
+        val id = vm.ui.value.lastTakeId!!
+        val take =
+            vm.core.takes.value.takes
+                .first { it.id == id }
+        val played = take.events.filter { it.kind == pianocoach.take.TakeEventKind.ON }.map { it.value }
+        assertEquals(
+            "every expected note of the section was played",
+            sectionEvents().flatMap { it.pitches },
+            played,
+        )
+        assertEquals(100, take.accuracyPercent)
+        compose.onNodeWithTag("reportTakes").assertIsDisplayed()
+        compose.onNodeWithTag("reportKeepTake").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("kept") {
+            vm.core.takes.value.takes
+                .first { it.id == id }
+                .kept
+        }
+        compose.onNodeWithTag("reportKeepTake").assertTextContains("Kept", substring = true)
+        shot("an42-1-report-take")
+
+        val before = piano.received.value.size
+        compose.onNodeWithTag("reportPlayTake").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("the take plays") { vm.ui.value.playing == "Your take" }
+        compose.onNodeWithTag("progress").assertTextEquals("Your take")
+        compose.onNodeWithTag("feedback").assertTextEquals("Playing on the piano")
+        shot("an42-2-playing-take")
+        waitFor("the take played to the piano", 30_000) { !vm.ui.value.demoPlaying }
+        assertEquals(
+            "the piano hears the take's notes",
+            played,
+            piano.received.value
+                .drop(before)
+                .filter { it.type == OutMessage.Type.ON }
+                .map { it.pitch },
+        )
+
+        onUi { vm.core.openPiece(vm.ui.value.selected!!) }
+        val i =
+            vm.core.takes.value.takes
+                .indexOfFirst { it.id == id }
+        compose.onNodeWithTag("detail-takes").performScrollTo()
+        compose.onNodeWithTag("takeLabel-$i").performScrollTo().assertTextContains("★", substring = true)
+        compose.onNodeWithTag("takeKeep-$i").assertTextEquals("Unkeep")
+        compose.onNodeWithTag("takeExport-$i").assertIsDisplayed()
+        shot("an42-3-detail-takes")
+
+        val (name, bytes) = vm.core.exportTake(id)!!
+        assertTrue(
+            name,
+            name.startsWith(
+                vm.ui.value.selected!!
+                    .title,
+            ) &&
+                name.endsWith(".mid"),
+        )
+        val uri =
+            io.github.lingshf.pianocoach.ui
+                .midiUri(compose.activity, name, bytes)
+        val shared =
+            compose.activity.contentResolver
+                .openInputStream(uri)!!
+                .use { it.readBytes() }
+        assertTrue("the shared file is the take's MIDI file", shared.contentEquals(bytes))
+        assertEquals("MThd", String(shared, 0, 4))
+
+        // Kept takes are capped per piece: leave none behind for the next run.
+        compose.onNodeWithTag("takeDelete-$i").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("deleted") {
+            vm.core.takes.value.takes
+                .none { it.id == id }
+        }
+    }
+
     @Test
     fun unplugAndPlugInKeepsTheOldConnectionClosedUntilPickedAgain() {
         openTwinkle()

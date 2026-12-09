@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.github.lingshf.pianocoach.practice.TakesState
 import io.github.lingshf.pianocoach.score.LibraryAssets
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import pianocoach.practice.HistoryEntry
@@ -63,6 +64,8 @@ fun PieceDetailScreen(
     onHistory: (ScoreInfo) -> Unit,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    takes: TakesState = TakesState(),
+    onExportTake: (String) -> Unit = {},
 ) {
     val info = state.selected ?: return
     val chinese = LibraryAssets.chinese
@@ -139,6 +142,18 @@ fun PieceDetailScreen(
             }
         }
         val settings = @Composable { m: Modifier -> PracticeSettingsCard(core, state, m) }
+        val takesList = @Composable { m: Modifier ->
+            TakesList(
+                takes,
+                onPlay = { core.playTake(it) },
+                onCompare = core::compareTake,
+                onKeep = { id, kept -> core.keepTake(id, kept) },
+                onExport = onExportTake,
+                onDelete = core::deleteTake,
+                onDismissError = core::dismissTakesError,
+                modifier = m,
+            )
+        }
         val actions = @Composable { m: Modifier ->
             Row(m, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
@@ -158,6 +173,7 @@ fun PieceDetailScreen(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     facts(Modifier.fillMaxWidth())
                     preview(Modifier.fillMaxWidth().height(320.dp))
+                    takesList(Modifier.fillMaxWidth())
                 }
                 Column(
                     Modifier.widthIn(max = 420.dp).weight(1f).verticalScroll(rememberScrollState()),
@@ -175,6 +191,7 @@ fun PieceDetailScreen(
                 facts(Modifier.fillMaxWidth())
                 preview(Modifier.fillMaxWidth().height(200.dp))
                 settings(Modifier.fillMaxWidth())
+                takesList(Modifier.fillMaxWidth())
             }
             actions(Modifier.fillMaxWidth().padding(16.dp))
         }
