@@ -268,6 +268,22 @@ public sealed class NoteDrillTests
     }
 
     [Fact]
+    public void TheMinuteAndTheAnswerTimeStartWhenThePromptIsDrawn()
+    {
+        var d = new NoteDrill(random: new Random(6));
+        var p = d.Next(10_000)!;
+        d.Drawn(13_000); // engraving took three seconds
+        Assert.Equal(NoteDrill.SetMs, d.RemainingMs(13_000));
+        Assert.Equal(500, Assert.IsType<DrillAnswer.Right>(d.Played(p.Pitches.First(), 13_500)).ResponseMs);
+        d.Released(p.Pitches.First());
+
+        var q = d.Next(14_000)!;
+        d.Drawn(14_200); // a later prompt does not restart the minute
+        Assert.Equal(NoteDrill.SetMs - 1200, d.RemainingMs(14_200));
+        Assert.Equal(800, Assert.IsType<DrillAnswer.Right>(d.Played(q.Pitches.First(), 15_000)).ResponseMs);
+    }
+
+    [Fact]
     public void TheSummaryHasAccuracyMedianLevelsAndTheNotesMissedMost()
     {
         var record = new DrillRecord("x", DateTimeOffset.UnixEpoch, 10, 8, 1400, 1, 2,

@@ -141,6 +141,25 @@ public sealed class NoteDrill
     /// <summary>A key came up: a chord needs all its notes down together.</summary>
     public void Released(int pitch) => _down.Remove(pitch);
 
+    /// <summary>
+    /// The prompt is on screen at <paramref name="nowMs"/> (it may take a moment to draw after <see cref="Next"/>): its
+    /// response time counts from now, and the first one starts the minute from now.
+    /// </summary>
+    public void Drawn(long nowMs)
+    {
+        if (Prompt is null)
+        {
+            return;
+        }
+
+        if (_shown == 1)
+        {
+            _startedAtMs = nowMs;
+        }
+
+        _shownAtMs = nowMs;
+    }
+
     private DrillAnswer.Right Answer(DrillPrompt p, long nowMs)
     {
         Prompt = null;

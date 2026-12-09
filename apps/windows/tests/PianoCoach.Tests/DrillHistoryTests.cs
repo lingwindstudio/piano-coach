@@ -36,6 +36,32 @@ public sealed class DrillHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task AFinishedSetThatCannotBeWrittenYetWaitsForClosingAndIsSavedOnRetry()
+    {
+        var path = Path.Combine(_dir, "drill-a.json");
+        using (var store = new DrillStore(path))
+        {
+            await store.AddAsync(Set("old", 1, endLevel: 1));
+        }
+
+        using var drills = new DrillStore(path);
+        var saves = new PendingSaves();
+        var save = saves.Add(new PendingDrillSave(drills, Set("new", 2, endLevel: 2)));
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) // another program holds the file
+        {
+            Assert.Equal(SaveOutcome.Failed, await save.TryAsync(TimeSpan.FromSeconds(10)));
+            Assert.Null(save.State);
+            Assert.True(saves.Any); // closing asks: retry or close anyway
+            Assert.Same(save, Assert.Single(await saves.TryAllAsync(TimeSpan.FromSeconds(10))));
+        }
+
+        Assert.Empty(await saves.TryAllAsync(TimeSpan.FromSeconds(10))); // Retry
+        Assert.False(saves.Any);
+        Assert.Equal(["new", "old"], save.State!.Sets.Select(s => s.Id));
+        Assert.Equal(2, DrillHistory.StartLevel((await drills.LoadAsync()).Sets));
+    }
+
+    [Fact]
     public async Task AnUnreadableFileIsSetAsideNotOverwrittenAndAnInvalidSetIsRefused()
     {
         var path = Path.Combine(_dir, "drill-a.json");

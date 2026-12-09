@@ -40,6 +40,13 @@ public sealed partial class MainWindow
     private string OwnerOf(HistoryStore store) =>
         _profileList.FirstOrDefault(p => _stores.TryGetValue(p.Id, out var s) && s == store)?.Name ?? "Another profile";
 
+    private string OwnerOf(PendingWrite save) => save switch
+    {
+        PendingSave s => OwnerOf(s.Store),
+        PendingDrillSave d => _profileList.FirstOrDefault(p => _drillStores.TryGetValue(p.Id, out var s) && s == d.Store)?.Name ?? "Another profile",
+        _ => "Another profile",
+    };
+
     private void DisposeProfiles()
     {
         foreach (var store in _stores.Values)
