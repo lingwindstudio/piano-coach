@@ -385,15 +385,32 @@ public static partial class ScoreImport
         }
     }
 
-    /// <summary>Replaces the stored score at <paramref name="path"/> with <paramref name="musicXml"/> (UTF-8, no BOM) through a temporary file, so a reader never sees half of it.</summary>
-    public static void Overwrite(string path, string musicXml)
+    /// <summary>
+    /// Replaces the stored score at <paramref name="path"/> with <paramref name="musicXml"/> (UTF-8, no BOM) through a temporary file, so a reader never sees half of it.
+    /// Windows refuses to replace a file that any program has open, even one sharing delete (a virus scan, the search
+    /// indexer, a preview, the app's own change watch reading it), so a refused replace is tried again for up to
+    /// <paramref name="busyFor"/> (one second by default) before it fails.
+    /// </summary>
+    public static void Overwrite(string path, string musicXml, TimeSpan? busyFor = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var partial = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $"~import-{Guid.NewGuid():N}.partial");
         try
         {
             File.WriteAllText(partial, musicXml, new UTF8Encoding(false));
-            File.Move(partial, path, true);
+            var deadline = Environment.TickCount64 + (long)(busyFor ?? TimeSpan.FromSeconds(1)).TotalMilliseconds;
+            while (true)
+            {
+                try
+                {
+                    File.Move(partial, path, true);
+                    break;
+                }
+                catch (Exception e) when (e is UnauthorizedAccessException or IOException && File.Exists(partial) && Environment.TickCount64 < deadline)
+                {
+                    Thread.Sleep(50);
+                }
+            }
         }
         catch
         {
