@@ -61,6 +61,8 @@ data class TempoReport(
     val timing: TimingStats,
     val wrongNotes: List<TempoWrongNote>,
     val measureErrors: List<MeasureErrors>,
+    /** Wrong notes counted against each event, by index; uncapped unlike [wrongNotes]. */
+    val wrongPerEvent: List<Int> = emptyList(),
 )
 
 /**
@@ -236,6 +238,7 @@ class TempoSession(
                     meanAbsOffsetMs = if (offsets.isEmpty()) 0.0 else offsets.map(::abs).average(),
                 ),
             wrongNotes = wrongNotes.toList(),
+            wrongPerEvent = wrongPerEvent.toList(),
             measureErrors = errorsByMeasure.map { MeasureErrors(it.key, it.value) },
         )
     }

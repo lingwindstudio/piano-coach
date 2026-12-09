@@ -82,9 +82,24 @@ public sealed class PendingDrillSave(DrillStore store, DrillRecord set) : Pendin
     protected override async Task WriteAsync() => State = await Store.AddAsync(Set).ConfigureAwait(false);
 }
 
+/// <summary>A recorded take on its way into its profile's takes of the piece.</summary>
+public sealed class PendingTakeSave(TakeStore store, Take take) : PendingWrite
+{
+    public TakeStore Store { get; } = store;
+
+    public Take Take { get; } = take;
+
+    /// <summary>The piece's takes as saved, once the write went through.</summary>
+    public TakeState? State { get; private set; }
+
+    protected override string Busy => "The takes are still busy (another Piano Coach window may be using them).";
+
+    protected override async Task WriteAsync() => State = await Store.AddAsync(Take).ConfigureAwait(false);
+}
+
 /// <summary>
 /// Every save of this window that is not known to be written yet: the stopped practices (those started when the player
-/// left a practice, and the one made on close) and the finished note reading sets. Closing waits for all of them (R4.4).
+/// left a practice, and the one made on close), the finished note reading sets and the recorded takes. Closing waits for all of them (R4.4).
 /// </summary>
 public sealed class PendingSaves
 {

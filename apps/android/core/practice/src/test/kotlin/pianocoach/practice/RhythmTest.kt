@@ -78,6 +78,36 @@ class RhythmTest {
     }
 
     @Test
+    fun aMeasureRepeatedStraightAfterItselfGetsARowEachTime() {
+        val events =
+            Rhythm.events(
+                listOf(
+                    ExpectedEvent(1, 1.0, listOf(60), quarter = 0.0),
+                    ExpectedEvent(1, 2.0, listOf(62), quarter = 1.0),
+                    ExpectedEvent(1, 1.0, listOf(60), quarter = 2.0, occurrence = 2),
+                    ExpectedEvent(1, 2.0, listOf(62), quarter = 3.0, occurrence = 2),
+                ),
+            )
+        val s = TempoSession(events, markedBpm = 120.0, countInBeats = 0).also { it.start(0) }
+        listOf(0L, 500L, 1000L, 1500L).forEach { s.tap(it) }
+        val rows = Rhythm.measures(events, s.report(2000))
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3)), rows.map { r -> r.marks.map { it.event } })
+    }
+
+    @Test
+    fun extraTapsAreCountedPastTheKeptWrongNoteRecords() {
+        val events = Rhythm.events(listOf(ExpectedEvent(1, 1.0, listOf(60), quarter = 0.0), ExpectedEvent(2, 1.0, listOf(60), quarter = 20.0)))
+        val s = TempoSession(events, markedBpm = 120.0, countInBeats = 0).also { it.start(0) }
+        s.tap(0)
+        val extra = TempoSession.MAX_WRONG_RECORDS + 3
+        repeat(extra) { s.tap(1000L + it) }
+        val r = s.report(1000L + extra)
+        assertEquals(extra, r.wrongNoteCount)
+        assertEquals(TempoSession.MAX_WRONG_RECORDS, r.wrongNotes.size)
+        assertEquals(listOf(extra, 0), Rhythm.measures(events, r).map { it.extraTaps })
+    }
+
+    @Test
     fun aRhythmRunIsSavedWithoutStarsMistakesOrASectionBest() {
         val (_, s) = session()
         listOf(0L, 500L, 1000L, 1500L, 2100L, 2500L, 3000L, 3500L).forEach { s.tap(it) }

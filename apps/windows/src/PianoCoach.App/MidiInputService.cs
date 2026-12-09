@@ -39,6 +39,13 @@ public sealed class MidiInputService : IDisposable
         remove => _core.NoteReceived -= value;
     }
 
+    /// <summary>A sustain pedal value (0–127) and the connection it arrived on.</summary>
+    public event Action<int, int>? PedalReceived
+    {
+        add => _core.PedalReceived += value;
+        remove => _core.PedalReceived -= value;
+    }
+
     public event Action<MidiDeviceEntry>? ConnectionLost
     {
         add => _core.ConnectionLost += value;
