@@ -34,7 +34,12 @@ public sealed class ProfileStore(string dir) : IDisposable
 
     private string KeysPath(string id) => Path.Combine(Dir, $"keys-{id}.json");
 
-    private IEnumerable<string> DrillPaths(string id) => [DrillPath(id), KeysPath(id)];
+    /// <summary>The profile's Play it back sets (<see cref="EarStore"/>), apart from its other drills.</summary>
+    public string EarPath(Profile profile) => EarPath(profile.Id);
+
+    private string EarPath(string id) => Path.Combine(Dir, $"ear-{id}.json");
+
+    private IEnumerable<string> DrillPaths(string id) => [DrillPath(id), KeysPath(id), EarPath(id)];
 
     /// <summary>The folder of the profile's takes (<see cref="TakeStore"/>).</summary>
     public string TakesDir(Profile profile) => TakesDir(profile.Id);
