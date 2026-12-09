@@ -154,6 +154,33 @@ note reading drill and shares its rules unless stated here; it never touches a p
   the sets are kept apart from note reading; an E2E with the fake piano that plays right and wrong answers, finishes a
   set and finds it on Home and in History for that profile only.
 
+## Record and compare
+
+Backlog P17. Every pass the player plays is kept as a take, so they can hear themselves, compare with the demo and keep
+their best. Takes never change grading, stars or history; they only add listening.
+
+- **What is recorded.** Each pass of a practice session (wait or tempo mode, ladder, chunks and hotspot practice
+  included) from the first expected event to the end of the pass: every note on and off with its velocity, and the
+  sustain pedal (CC64), timed in milliseconds from the start of the pass, plus the times the cursor moved on. Demo
+  playback, count-in clicks and drills are not recorded. A pass with no note played is not kept.
+- **Kept per profile and piece.** The 10 most recent takes, plus any the player kept with **Keep** (★, up to 20 per
+  piece). Each take shows its date, section, hands, mode, tempo, accuracy and length. Deleting a profile deletes its
+  takes; **Delete** removes one take.
+- **Report.** Under the result, a quiet row: **Play my take** (the last pass), **Compare** and ★ **Keep**.
+- **Piece detail.** A **Takes** list, newest first, kept takes marked ★, each with **Play**, **Compare**, **Keep**,
+  **Export** and **Delete**. Empty state: "Your passes will appear here."
+- **Playback.** Through the demo output (D8): the connected piano over MIDI out when usable, else the device sound. The
+  score cursor follows the recorded cursor times. In wait mode a gap of more than 3 s with no key down plays as 1 s;
+  tempo-mode takes play exactly as recorded. **Stop** ends playback; keys played meanwhile are not graded.
+- **Compare.** Plays the take, a short pause, then the demo of the same section and hands at the take's tempo; a quiet
+  label shows which one is playing ("Your take" / "Demo").
+- **Export.** A Standard MIDI File (format 0, 1000 ticks per quarter at 60 bpm, so one tick is one millisecond), the
+  take as recorded without shortened gaps, named "<piece> <yyyy-mm-dd hh.mm>.mid", offered through the platform share
+  or save sheet.
+- **Acceptance.** Unit tests for capturing a pass (notes, velocities, pedal, cursor times, pass boundaries), keeping
+  the 10 latest plus kept takes, the wait-mode gap rule and the MIDI file bytes; an E2E with the fake piano that plays
+  a pass, plays the take back from the report to the output, keeps it, finds it under Takes and exports it.
+
 ## Visual style
 
 - One palette and type scale for every platform, in light and dark themes, following the Principle.
