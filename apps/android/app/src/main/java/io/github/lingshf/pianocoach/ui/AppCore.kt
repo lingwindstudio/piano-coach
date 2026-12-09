@@ -361,6 +361,10 @@ class AppCore(
     private var wrongInEvent = false
     private var passList: List<ExpectedEvent> = emptyList()
 
+    /** The hands and section of the pass being recorded, fixed when it opens (a stage or chunk may move on as it ends). */
+    private var passHands = HandSelection.BOTH
+    private var passSection: Section? = null
+
     /** The drill shown on [screen], if any. */
     private fun drillOn(screen: Screen): DrillController? =
         when (screen) {
@@ -1854,10 +1858,13 @@ class AppCore(
                 if (!passOpen) {
                     passOpen = true
                     passSerial++
-                    passList = sectionEvents()
+                    openPass()
                     passEvents = 0
                     passFirstTry = 0
                     wrongInEvent = false
+                    val tempoOrigin = if (_ui.value.mode == PracticeMode.TEMPO) tempo.firstDueClockMs(key.timeMs) else null
+                    // A tempo pass is timed from its first event's beat, so a late first attack keeps its delay.
+                    if (tempoOrigin != null && tempoOrigin < key.timeMs) passList.firstOrNull()?.let { recordCursor(tempoOrigin, it) }
                     practiceEvent()?.let { recordCursor(key.timeMs, it) }
                 }
                 recorder.noteOn(key.timeMs, key.pitch, key.velocity)
@@ -1865,6 +1872,16 @@ class AppCore(
             is KeyEvent.Released -> recorder.noteOff(key.timeMs, key.pitch)
             is KeyEvent.Pedal -> recorder.pedal(key.timeMs, key.value)
         }
+    }
+
+    /** Fixes the hands, section and events of the pass opening now: a hands-in-turn stage's hands, a chunk's measures. */
+    private fun openPass() {
+        val s = _ui.value
+        val wait = s.mode == PracticeMode.WAIT
+        passHands = (if (wait) practice.stageHands() else null) ?: practiceHands(s)
+        val chunk = if (wait) practice.chunkEvents()?.takeIf { it.isNotEmpty() } else null
+        passSection = chunk?.let { Section(it.first().measure, it.last().measure, it.first().occurrence) } ?: s.section
+        passList = loaded?.events(passHands)?.let { passSection?.select(it) ?: it }.orEmpty()
     }
 
     private fun recordCursor(
@@ -1885,10 +1902,9 @@ class AppCore(
         val profileId = slot?.profileId
         val scoreId = _ui.value.selected?.let(::historyId)
         if (profileId == null || scoreId == null) return recorder.close(timeMs)
-        val s = _ui.value
         _ui.update { it.copy(lastTakeId = null) }
         val sealedBefore = takesSealed
-        recorder.endPass(timeMs, TakeTag(profileId, scoreId, practiceHands(s), s.section, tempoPercent, accuracy.coerceIn(0, 100)))
+        recorder.endPass(timeMs, TakeTag(profileId, scoreId, passHands, passSection, tempoPercent, accuracy.coerceIn(0, 100)))
         if (takesSealed != sealedBefore) return
         // Keys still down (or a piano unplugged before their release) do not hold the take back for long.
         val serial = passSerial
