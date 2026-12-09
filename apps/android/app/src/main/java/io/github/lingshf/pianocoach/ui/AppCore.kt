@@ -1550,7 +1550,8 @@ class AppCore(
 
     /**
      * Rhythm only (ux.md "Rhythm practice"): on selects tempo mode and turns the tempo ladder, chunks and hands
-     * in turn off. A run already under way keeps going as it is; a run not started yet is prepared again.
+     * in turn off. Like choosing the mode it starts practice again, even with a run under way, so the run on screen
+     * is always graded, recorded and reported as the setting says.
      */
     fun setRhythm(on: Boolean) {
         val before = _ui.value
@@ -1563,7 +1564,7 @@ class AppCore(
             }
         }
         rememberSettings()
-        if (before.mode != PracticeMode.TEMPO || tempo.view.value?.started != true) restartPractice()
+        restartPractice()
     }
 
     /** The rhythm report's rows of the run shown, or null when it is not a rhythm run. */
@@ -1580,19 +1581,21 @@ class AppCore(
         keepPrevious: Boolean = false,
     ) {
         val all = score.events(s.hands).let { if (s.rhythm) Rhythm.events(it) else it }
-        tempoRhythmEvents = all.takeIf { s.rhythm }
         val inSection = s.section?.select(all)?.takeIf { it.isNotEmpty() } ?: all.dropWhile { it.quarter < first.quarter - 1e-9 }.ifEmpty { listOf(first) }
         val ladder = ladderRun?.ladder
-        tempo.prepare(
-            all,
-            s.section,
-            score.tempoMap.first().bpm,
-            ladder?.percent ?: s.tempoPercent,
-            Metronome.countInBeats(inSection, score.playedMeasures),
-            score.tempoMap,
-            minPercent = if (ladder != null) 1 else TempoSession.MIN_PERCENT,
-            keepPrevious = keepPrevious,
-        )
+        val session =
+            tempo.prepare(
+                all,
+                s.section,
+                score.tempoMap.first().bpm,
+                ladder?.percent ?: s.tempoPercent,
+                Metronome.countInBeats(inSection, score.playedMeasures),
+                score.tempoMap,
+                minPercent = if (ladder != null) 1 else TempoSession.MIN_PERCENT,
+                keepPrevious = keepPrevious,
+            )
+        // The run's own events, numbered as its report numbers them (the section's, not the whole piece's).
+        tempoRhythmEvents = session.events.takeIf { s.rhythm }
         tempoPlan = tempo.view.value?.let { Metronome.plan(inSection, score.playedMeasures, score.tempoMap, it.tempoPercent) }
         _ui.update { it.copy(ladder = ladder?.let { l -> LadderStatus(l.passes + 1, l.percent, l.step) }) }
     }
@@ -1663,8 +1666,8 @@ class AppCore(
             ladderRun = run
             _ui.update { it.copy(tempoReport = null, ladderReport = null) }
         }
-        // The setting values of this session, not ones changed during it (R11.5).
-        val s = _ui.value.copy(hands = run.hands, section = run.section)
+        // The setting values of this session, not ones changed during it (R11.5); a ladder is never a rhythm run.
+        val s = _ui.value.copy(hands = run.hands, section = run.section, rhythm = false)
         val first = (run.section?.select(score.events(run.hands)) ?: score.events(run.hands)).firstOrNull() ?: return
         stopTempoTicker()
         prepareTempo(score, s, first, keepPrevious = true)
@@ -1681,7 +1684,7 @@ class AppCore(
         val start = TempoLadder.startStep(slot?.entries.orEmpty(), historyId(run.info))
         if (start == run.start) return
         ladderRun = LadderRun(run.target, start, run.info, run.hands, run.section)
-        val s = _ui.value.copy(hands = run.hands, section = run.section)
+        val s = _ui.value.copy(hands = run.hands, section = run.section, rhythm = false)
         val first = (run.section?.select(score.events(run.hands)) ?: score.events(run.hands)).firstOrNull() ?: return
         prepareTempo(score, s, first)
     }
@@ -1708,11 +1711,15 @@ class AppCore(
         saveHistory(slot)
     }
 
-    /** The tempo ladder setting (R11): a run already under way (even paused) keeps going as it is. */
+    /**
+     * The tempo ladder setting (R11): a run already under way (even paused) keeps going as it is, unless turning
+     * the ladder on ends rhythm practice, which starts practice again as [setRhythm] does.
+     */
     fun setTempoLadder(on: Boolean) {
+        val endsRhythm = on && _ui.value.rhythm
         _ui.update { it.copy(tempoLadder = on, rhythm = it.rhythm && !on) }
         rememberSettings()
-        if (_ui.value.mode == PracticeMode.TEMPO && tempo.view.value?.started != true) restartPractice()
+        if (_ui.value.mode == PracticeMode.TEMPO && (endsRhythm || tempo.view.value?.started != true)) restartPractice()
     }
 
     /** Practise in chunks (R12): applies at the next start, so only a run with no note played yet restarts. */
