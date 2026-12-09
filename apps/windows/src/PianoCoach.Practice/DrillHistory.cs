@@ -34,11 +34,11 @@ public static class DrillHistory
     /// <summary>The level a new set starts at: where the newest set ended, else 1.</summary>
     public static int StartLevel(IReadOnlyList<DrillRecord> sets) => sets.Count > 0 ? NewestFirst(sets).First().EndLevel : 1;
 
-    /// <summary>A set in one line, as on the Home card: "92 % · 1.4 s · Bass" (the level it ended on).</summary>
-    public static string Brief(DrillRecord s)
+    /// <summary>A set in one line, as on the Home card: "92 % · 1.4 s · Bass" (the level it ended on, of <paramref name="bank"/>: note reading unless given).</summary>
+    public static string Brief(DrillRecord s, DrillBank? bank = null)
     {
         ArgumentNullException.ThrowIfNull(s);
-        var level = DrillLevels.Name(s.EndLevel);
+        var level = (bank ?? DrillLevels.Bank).Name(s.EndLevel);
         return s.Accuracy is { } a && s.MedianMs is { } m
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Math.Round(a * 100)} % · {m / 1000.0:0.0} s · {level}")
             : $"No answers · {level}";

@@ -13,7 +13,13 @@ public static class DrillScore
 
     public static string MusicXml(DrillPrompt prompt)
     {
-        var (sign, line) = prompt.Clef == Clef.Treble ? ("G", 2) : ("F", 4);
+        ArgumentNullException.ThrowIfNull(prompt);
+        var (sign, line) = prompt.Clef switch
+        {
+            Clef.Treble => ("G", 2),
+            Clef.Bass => ("F", 4),
+            _ => throw new ArgumentException("Only a prompt on a clef is engraved.", nameof(prompt)),
+        };
         var notes = new StringBuilder();
         var i = 0;
         foreach (var n in prompt.Notes.OrderBy(n => n.Midi))
