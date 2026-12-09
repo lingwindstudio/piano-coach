@@ -229,6 +229,31 @@ actor ScoreEngine {
         return pages.isEmpty ? nil : (pages, mei)
     }
 
+    /// One note reading prompt (A36), engraved as one page fitted tightly around its clef and notes. Throws if
+    /// Verovio can't read it or draws nothing, so the drill shows an error instead of a question it can't show.
+    func renderDrill(_ mei: String) throws -> ScorePage {
+        if UserDefaults.standard.bool(forKey: "uiTestDrillRenderFails") {
+            throw ScoreLoadError.loadFailed("The test asked the drill's engraving to fail.")
+        }
+        let tk = try handle()
+        vrvToolkit_resetOptions(tk)
+        _ = vrvToolkit_setOptions(
+            tk,
+            """
+            {"pageWidth": 2000, "pageHeight": 2000, "adjustPageWidth": true, "adjustPageHeight": true,
+             "header": "none", "footer": "none", "svgViewBox": true, "breaks": "none",
+             "pageMarginLeft": 20, "pageMarginRight": 20, "pageMarginTop": 20, "pageMarginBottom": 20}
+            """)
+        // A later full score load reads its own source again, so the cached layout stays valid.
+        guard vrvToolkit_loadData(tk, mei) else {
+            throw ScoreLoadError.loadFailed(String(cString: vrvToolkit_getLog(tk)))
+        }
+        guard let page = try renderPages(tk).first, !page.items.isEmpty, !page.noteBounds.isEmpty else {
+            throw ScoreLoadError.loadFailed(String(cString: vrvToolkit_getLog(tk)))
+        }
+        return page
+    }
+
     private func renderPages(_ tk: UnsafeMutableRawPointer) throws -> [ScorePage] {
         var pages: [ScorePage] = []
         let count = vrvToolkit_getPageCount(tk)

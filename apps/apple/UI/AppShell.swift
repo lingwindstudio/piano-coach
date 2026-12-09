@@ -58,6 +58,8 @@ final class AppNavigation {
     var columns = NavigationSplitViewVisibility.all
     /// The piano connection sheet (`DevicesView`).
     var showDevices = false
+    /// The note reading drill (A36), full screen over everything.
+    var showDrill = false
 
     func show(_ section: AppSection) {
         self.section = section
@@ -119,6 +121,9 @@ struct AppShell: View {
         .environment(navigation)
         .sheet(isPresented: $navigation.showDevices) {
             DevicesView()
+        }
+        .fullScreenCover(isPresented: $navigation.showDrill) {
+            NoteDrillScreen()
         }
         .onChange(of: navigation.section) { _, _ in
             navigation.path = []

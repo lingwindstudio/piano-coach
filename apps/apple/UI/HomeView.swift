@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(HistoryModel.self) private var history
     @Environment(ScoreLibrary.self) private var library
     @Environment(AppNavigation.self) private var navigation
+    @Environment(DrillSetsStore.self) private var drills
 
     /// The last piece plus this many more.
     private static let recentCount = 4
@@ -35,6 +36,11 @@ struct HomeView: View {
                 TodayProgress(
                     practisedMs: PracticeDays.practisedMs(history.entries, on: .now, calendar: .current),
                     goalMinutes: profile.dailyGoalMinutes)
+            }
+            SwiftUI.Section("Note reading") {
+                DrillCard(last: drills.sets(profileId: profile.id).first) {
+                    navigation.showDrill = true
+                }
             }
             if recent.count > 1 {
                 SwiftUI.Section("Recent") {
@@ -130,5 +136,34 @@ private struct TodayProgress: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("todayProgress")
+    }
+}
+
+/// The note reading drill (A36): the last set in one line, and a new one in one tap.
+private struct DrillCard: View {
+    let last: DrillRecord?
+    let start: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "music.note")
+                .font(.title2)
+                .foregroundStyle(Style.accent)
+                .frame(width: 40, height: 40)
+                .background(Style.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Note reading").font(.headline)
+                Text(last?.summaryLine ?? String(localized: "One minute of notes to read and play."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("drillLast")
+            }
+            Spacer(minLength: 8)
+            Button("Start a set", action: start)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("drillStart")
+        }
+        .padding(.vertical, 6)
     }
 }

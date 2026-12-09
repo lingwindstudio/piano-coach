@@ -431,6 +431,31 @@ private struct PageCanvas: View, Equatable {
     }
 }
 
+/// One note reading prompt (A36), fitted into the space it is given, with its notes in `tint` when set.
+struct DrillStaffView: View {
+    let page: ScorePage
+    var tint: Color?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let box = page.viewBox
+            let scale =
+                box.width > 0 && box.height > 0
+                ? min(geometry.size.width / box.width, geometry.size.height / box.height) : 1
+            Canvas { context, size in
+                context.translateBy(
+                    x: (size.width - box.width * scale) / 2 - box.minX * scale,
+                    y: (size.height - box.height * scale) / 2 - box.minY * scale)
+                context.scaleBy(x: scale, y: scale)
+                for item in page.items {
+                    let color = item.noteID != nil ? (tint ?? Color.primary) : Color.primary
+                    PageInk.draw(item, in: &context, color: color)
+                }
+            }
+        }
+    }
+}
+
 /// A page's notation in its plain colours. Equal for the same page and size, so it is drawn once.
 private struct PageInk: View, Equatable {
     let page: ScorePage
