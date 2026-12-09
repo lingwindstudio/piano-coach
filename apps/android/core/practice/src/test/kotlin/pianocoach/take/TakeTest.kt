@@ -193,7 +193,8 @@ class TakeTest {
 
     @Test
     fun takesAreSavedAndReadBack() {
-        val a = take(listOf(TakeEvent(0, PEDAL, 64), TakeEvent(0, ON, 61, 99), TakeEvent(10, CURSOR, 3), TakeEvent(40, OFF, 61)), at = 5)
+        val a =
+            take(listOf(TakeEvent(0, PEDAL, 64), TakeEvent(0, ON, 61, 99), TakeEvent(10, CURSOR, 3), TakeEvent(40, OFF, 61), TakeEvent(40, PEDAL, 0)), at = 5)
         val b =
             take(
                 listOf(TakeEvent(0, ON, 60, 1), TakeEvent(9, OFF, 60)),
@@ -209,6 +210,49 @@ class TakeTest {
         assertEquals(emptyList<Take>(), TakeFile.decode(broken))
         assertThrows(IllegalArgumentException::class.java) { TakeFile.decode(text.replace("\"version\":1", "\"version\":2")) }
         assertThrows(IllegalArgumentException::class.java) { TakeFile.decode("not json") }
+    }
+
+    @Test
+    fun theSameKeyFromTwoChannelsIsReleasedTwice() {
+        recorder.noteOn(0, 60, 80)
+        recorder.noteOn(10, 60, 70)
+        recorder.noteOff(100, 60)
+        recorder.endPass(150, "a")
+        assertTrue("one activation is still down", takes.isEmpty())
+        recorder.noteOff(200, 60)
+        assertEquals(
+            listOf(TakeEvent(0, ON, 60, 80), TakeEvent(10, ON, 60, 70), TakeEvent(100, OFF, 60), TakeEvent(200, OFF, 60)),
+            takes.single().second,
+        )
+
+        recorder.noteOn(300, 62, 80)
+        recorder.noteOn(310, 62, 80)
+        recorder.endPass(320, "b")
+        recorder.close(400)
+        assertEquals(
+            listOf(OFF, OFF),
+            takes
+                .last()
+                .second
+                .drop(2)
+                .map { it.kind },
+        )
+    }
+
+    @Test
+    fun aSavedTakeOutOfOrderOrUnbalancedIsSkippedAndTheOthersAreKept() {
+        val good = take(listOf(TakeEvent(0, ON, 60, 80), TakeEvent(50, OFF, 60)), id = "good")
+        val bad =
+            listOf(
+                listOf(TakeEvent(100, ON, 60, 80), TakeEvent(50, OFF, 60)),
+                listOf(TakeEvent(0, ON, 60, 80)),
+                listOf(TakeEvent(0, OFF, 60)),
+                listOf(TakeEvent(0, PEDAL, 64)),
+            )
+        bad.forEachIndexed { i, events ->
+            val text = TakeFile.encode(listOf(good, take(events, at = 1, id = "bad$i")))
+            assertEquals("bad$i", listOf(good), TakeFile.decode(text))
+        }
     }
 
     private fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }

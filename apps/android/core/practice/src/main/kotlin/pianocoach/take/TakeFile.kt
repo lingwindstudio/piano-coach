@@ -89,13 +89,43 @@ object TakeFile {
                 accuracyPercent = p("accuracy").int.also { require(it in 0..100) },
                 kept = p("kept").boolean,
                 events =
-                    o.getValue("events").jsonArray.map { a ->
-                        val e = a.jsonArray
-                        val kind = TakeEventKind.of(e[1].jsonPrimitive.content)
-                        TakeEvent(e[0].jsonPrimitive.long, kind, e[2].jsonPrimitive.int, if (kind == TakeEventKind.ON) e[3].jsonPrimitive.int else 0)
-                    },
+                    o
+                        .getValue("events")
+                        .jsonArray
+                        .map { a ->
+                            val e = a.jsonArray
+                            val kind = TakeEventKind.of(e[1].jsonPrimitive.content)
+                            TakeEvent(e[0].jsonPrimitive.long, kind, e[2].jsonPrimitive.int, if (kind == TakeEventKind.ON) e[3].jsonPrimitive.int else 0)
+                        }.also(::requireWellFormed),
             )
         } catch (e: Exception) {
             null
         }
+
+    /** [Take]'s invariant: in time order from 0, every ON closed by a later OFF, the pedal up at the end. */
+    private fun requireWellFormed(events: List<TakeEvent>) {
+        val down = HashMap<Int, Int>()
+        var last = 0L
+        var pedal = 0
+        for (e in events) {
+            require(e.timeMs >= last)
+            last = e.timeMs
+            when (e.kind) {
+                TakeEventKind.ON -> {
+                    require(e.value in 0..127 && e.velocity in 1..127)
+                    down.merge(e.value, 1, Int::plus)
+                }
+                TakeEventKind.OFF -> {
+                    val n = down[e.value] ?: throw IllegalArgumentException("OFF without ON")
+                    if (n == 1) down.remove(e.value) else down[e.value] = n - 1
+                }
+                TakeEventKind.PEDAL -> {
+                    require(e.value in 0..127)
+                    pedal = e.value
+                }
+                TakeEventKind.CURSOR -> require(e.value >= 0)
+            }
+        }
+        require(down.isEmpty() && pedal == 0)
+    }
 }
