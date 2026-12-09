@@ -1413,7 +1413,7 @@ try {
     $report = Text 'ReportText'
     Check ($report -match 'Timing\s+\d+ on time, 1 early, 1 late, 1 missed' -and $report -match 'Extra taps 1\b') "the rhythm report grades one early, one late and one missed beat and the extra tap`n$report"
     $row0 = Wait-Until { Text 'RhythmRow0' } 15 'the first measure row of the rhythm report'
-    Check ($row0 -match '^m\d+(?: \([^)]*\))?: beat 1 on time [+-]\d+ ms.*; 1 extra tap$') "the first measure row shows each beat and the extra tap: $row0"
+    Check ($row0 -match '^m\d+(?: \([^)]*\))?: beat 1 on time (?:0|[+-]\d+) ms.*; 1 extra tap$') "the first measure row shows each beat and the extra tap: $row0"
     $marks = @(for ($i = 0; $e = Find-Once "RhythmRow$i"; $i++) { $e.Current.Name })
     Check (@($marks | Where-Object { $_ -match ' early -\d+ ms' }).Count -ge 1 -and @($marks | Where-Object { $_ -match ' late \+\d+ ms' }).Count -ge 1 -and @($marks | Where-Object { $_ -match ' missed' }).Count -ge 1) "the measure rows show the early, late and missed beats: $($marks -join ' | ')"
     Shot 'p6-rhythm-report' 800

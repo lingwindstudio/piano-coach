@@ -4,6 +4,8 @@ root = true
 indent_style = space
 insert_final_newline = true
 charset = utf-8
+# As .gitattributes (eol=lf); otherwise dotnet format wants CRLF where it rewrites a line break on Windows.
+end_of_line = lf
 
 [*.{cs,xaml,csproj,props,slnx}]
 indent_size = 4
