@@ -160,7 +160,8 @@ Backlog P6. Tempo mode with the pitches taken away: the player taps the rhythm o
 and only the timing is graded.
 
 - **Entry.** **Rhythm only** in the settings' **More**, next to the metronome. Turning it on selects tempo mode and turns
-  off the tempo ladder, chunks and hands in turn; choosing wait mode turns it off. The summary chip reads
+  off the tempo ladder, chunks and hands in turn; choosing wait mode or the ladder turns it off. Like choosing the mode,
+  turning it on or off starts practice again, even mid-run, so a run is graded wholly one way. The summary chip reads
   "Rhythm · 75 % · m. 5–12".
 - **Screen.** The practice screen as in tempo mode, with the score, cursor, count-in and metronome (R14). A quiet line
   under the top bar says "Tap the rhythm on any key". The on-screen keyboard works the same: any key is a tap.
