@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     private string OwnerOf(PendingWrite save) => save switch
     {
         PendingSave s => OwnerOf(s.Store),
+        PendingTakeSave t => OwnerOf(t.Store),
         PendingDrillSave d => _profileList.FirstOrDefault(p => DrillTracks.Any(t => t.Stores.TryGetValue(p.Id, out var s) && s == d.Store))?.Name ?? "Another profile",
         _ => "Another profile",
     };
@@ -55,6 +56,11 @@ public sealed partial class MainWindow
         }
 
         foreach (var store in DrillTracks.SelectMany(t => t.Stores.Values))
+        {
+            store.Dispose();
+        }
+
+        foreach (var store in _takeStores.Values)
         {
             store.Dispose();
         }
@@ -396,6 +402,11 @@ public sealed partial class MainWindow
                 {
                     drills.Dispose();
                 }
+            }
+
+            if (_takeStores.Remove(p.Id, out var takes))
+            {
+                takes.Dispose();
             }
         };
 

@@ -137,6 +137,7 @@ public sealed partial class MainWindow : Window
         };
         _input.FakeScript = FakeScript;
         InitDrill();
+        InitTakes();
         DeviceBox.ItemsSource = new[] { MidiInputService.ComputerKeyboardDevice };
         DeviceBox.SelectionChanged += (_, _) => UpdateConnectButton();
         UpdateConnectButton();
@@ -163,6 +164,8 @@ public sealed partial class MainWindow : Window
                 _played.Close();
                 _tempoTimer.Stop();
                 Advance();
+                CloseTakes(); // the take of a pass that ended is kept, and closing waits for it
+                _takeTimer.Stop();
             }
 
             if (StoppedSave() is { } stopped)
@@ -220,6 +223,7 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            RecordOn(input.Pitch, UntouchedVelocity, time);
             OnPlayed(input.Pitch, time);
         }
     }, ReportFailure));
@@ -331,7 +335,8 @@ public sealed partial class MainWindow : Window
                     Content = new TextBlock
                     {
                         Text = (unsaved.Count > 1 ? $"{unsaved.Count} practices and drill sets"
-                                : unsaved[0] is PendingDrillSave d ? $"This {TrackOf(d.Store)?.What ?? "drill"} set" : "This practice")
+                                : unsaved[0] is PendingDrillSave d ? $"This {TrackOf(d.Store)?.What ?? "drill"} set"
+                                : unsaved[0] is PendingTakeSave ? "This take" : "This practice")
                             + $" could not be saved to {string.Join(" and ", unsaved.Select(OwnerOf).Distinct())}'s history. "
                             + string.Join(" ", unsaved.Select(u => u.Error).Distinct()),
                         TextWrapping = TextWrapping.Wrap,
@@ -820,16 +825,19 @@ public sealed partial class MainWindow : Window
         StopWaitCountIn();
         Advance(); // input that arrived before the change belongs to the old practice
         SaveStoppedSession();
+        CloseTakes();
         _session = null;
         _tempo = null;
         ClearLadder();
         _pendingSetup = false;
         _drawn.Clear();
+        _takeIndex.Clear();
         var events = new List<PracticeEvent>();
         foreach (var ev in _score.Timeline.ExpectedEvents(SelectedHands))
         {
             var pe = ToPractice(ev);
             _drawn[pe] = ev;
+            _takeIndex[pe] = events.Count;
             events.Add(pe);
         }
         var section = ChosenSection();
@@ -889,6 +897,7 @@ public sealed partial class MainWindow : Window
 
         Advance();
         SaveStoppedSession();
+        CloseTakes();
         _session?.Restart();
         _historySaved = false;
         ResetPracticeView();
@@ -896,6 +905,8 @@ public sealed partial class MainWindow : Window
 
     private void ResetPracticeView()
     {
+        _takeRun++;
+        _reportTake = null;
         TintHotspots([]); // R10.6: the tint clears when practice starts
         _lastWrong = null;
         _pausedForDemo = false;
@@ -1024,7 +1035,12 @@ public sealed partial class MainWindow : Window
         DrillKeyboard.SetDown(note.Pitch, note.IsPlayedNote);
         if (!note.IsPlayedNote)
         {
+            _takes.NoteOff(time, note.Pitch);
             OnDrillReleased(note.Pitch);
+        }
+        else
+        {
+            RecordOn(note.Pitch, note.Velocity, time);
         }
 
         if (note.IsPlayedNote)
@@ -1062,9 +1078,13 @@ public sealed partial class MainWindow : Window
         }
 
         StopWaitCountIn(); // R14.5: a note ends the count-in and is graded as usual
-        var step = _session.Step?.Step;
-        var stage = _session.Stage?.Stage;
+        var stepNow = _session.Step;
+        var stageNow = _session.Stage;
+        var step = stepNow?.Step;
+        var stage = stageNow?.Stage;
+        var before = _session.Finished ? null : _session.CurrentEvent;
         var result = _session.Play(pitch, time);
+        RecordWaitResult(_session, before, stepNow, stageNow, result, time);
         _lastWrong = result == GradeResult.Wrong ? pitch : null;
         LastResultText.Text = result switch
         {
@@ -1145,6 +1165,7 @@ public sealed partial class MainWindow : Window
         {
             var pe = ToPractice(ev);
             _drawn[pe] = ev;
+            _takeIndex[pe] = events.Count;
             events.Add(pe);
         }
 
@@ -1282,6 +1303,7 @@ public sealed partial class MainWindow : Window
     {
         PlanTempoClicks(tempo);
         tempo.Start(Advance());
+        StartTempoTake(tempo);
         StartButton.IsEnabled = false;
         LastResultText.Text = "Count-in…";
         _tempoTimer.Start();
@@ -1302,7 +1324,9 @@ public sealed partial class MainWindow : Window
         // Song time stands still while paused, so no click sounds then; a click held up by the UI thread is left out.
         var changed = GiveClicks(_clicks, ref _nextClick, song, tempo.BeatMs);
 
-        if (tempo.Update(now) && tempo.LastGrade is { Grade: TempoGrade.Missed } missed)
+        var updated = tempo.Update(now);
+        RecordTempoCursor(tempo, now);
+        if (updated && tempo.LastGrade is { Grade: TempoGrade.Missed } missed)
         {
             _lastWrong = null;
             LastResultText.Text = $"Missed: measure {missed.Measure}, beat {missed.Beat:0.##}";
@@ -1322,6 +1346,7 @@ public sealed partial class MainWindow : Window
     private void OnTempoPlayed(TempoSession tempo, int pitch, long time)
     {
         var result = tempo.Play(pitch, time);
+        RecordTempoCursor(tempo, time);
         _lastWrong = result == TempoResult.Wrong ? pitch : null;
         LastResultText.Text = result switch
         {
@@ -1344,6 +1369,7 @@ public sealed partial class MainWindow : Window
     private void OnTempoFinished(TempoSession tempo)
     {
         _tempoTimer.Stop();
+        EndTakePass(_played.Watermark, SelectedHands, tempo.Section, tempo.TempoPercent, tempo.Report(_played.Watermark).Accuracy);
         if (_ladder is not null)
         {
             if (NextLadderPass(tempo))
@@ -1469,14 +1495,6 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        // With a piano connected the demo plays on it and nothing sounds on the PC; otherwise on the PC. A piano whose MIDI
-        // in is unavailable or failed never leaves the demo silent: it plays on the PC, and the app says why (D8).
-        var pianoOut = _input.ConnectedOut is { } o && o == _connectedOut ? o : null;
-        if (pianoOut is null && _input.Connected is { } connected && (_input.ConnectedOutProblem ?? _connectedOutFault) is { } problem)
-        {
-            Show(InfoBarSeverity.Warning, "Demo plays on this PC",
-                $"{connected} is connected, but {problem}. The demo plays on this PC instead; reconnect the piano to try again.");
-        }
         var speed = SpeedBox.SelectedIndex switch { 0 => 0.5, 1 => 0.75, _ => 1.0 };
         // An exception escaping this async handler would end the app (WinUI fails fast), so a score the demo cannot
         // plan is reported and the app goes on.
@@ -1491,6 +1509,26 @@ public sealed partial class MainWindow : Window
             ReportFailure("Demo", ex);
             return;
         }
+
+        _demoTake = null;
+        await PlayDemoAsync(plan, DemoSource(sender) + (span is { } s ? $", {s.FromMs:0}–{s.ToMs:0} ms" : ""), span is null ? "the piece" : "the section");
+    }
+
+    /// <summary>
+    /// Plays <paramref name="plan"/> on the demo output (a demo, a take or Compare) while the practice waits; <paramref name="source"/>
+    /// says in the log what started it.
+    /// </summary>
+    private async Task PlayDemoAsync(DemoPlan plan, string source, string what)
+    {
+        // With a piano connected the demo plays on it and nothing sounds on the PC; otherwise on the PC. A piano whose MIDI
+        // in is unavailable or failed never leaves the demo silent: it plays on the PC, and the app says why (D8).
+        var pianoOut = _input.ConnectedOut is { } o && o == _connectedOut ? o : null;
+        if (pianoOut is null && _input.Connected is { } connected && (_input.ConnectedOutProblem ?? _connectedOutFault) is { } problem)
+        {
+            Show(InfoBarSeverity.Warning, "Demo plays on this PC",
+                $"{connected} is connected, but {problem}. The demo plays on this PC instead; reconnect the piano to try again.");
+        }
+
         _demoStoppedBy = "end";
         _demoPlayed = 0;
         _demoLengthMs = (int)Math.Round(plan.DurationMs);
@@ -1503,10 +1541,11 @@ public sealed partial class MainWindow : Window
         _demoPiano = pianoOut is null ? null : _input.Connected;
         var where = _demoPiano is { } p ? $"on {p.Name}" : MidiInputService.FakePianoEnabled ? "on this PC (silent in test mode)" : "on this PC";
         // A demo pauses the practice; the log says what started it (an unasked-for demo looks like a stall).
-        _log.Info($"Demo started: {DemoSource(sender)}" + (span is { } s ? $", {s.FromMs:0}–{s.ToMs:0} ms" : ""));
+        _log.Info($"Demo started: {source}");
         var start = _demo.StartAsync(plan, pianoOut is null ? null : new PianoDemoOutput(pianoOut));
         SetDemoLabel("Cancel listening", stop: true);
-        _reportDismissed = true;
+        // A demo closes the report; a take played from it comes back to it (Keep is decided after listening).
+        _reportDismissed |= _demoTake is null;
         LastResultText.Text = "Starting to play… Practice waits until it stops.";
         HoldForDemo();
         Refresh();
@@ -1515,7 +1554,7 @@ public sealed partial class MainWindow : Window
             if (await start && _demo.Active)
             {
                 SetDemoLabel("Stop listening", stop: true);
-                LastResultText.Text = $"Playing {(span is null ? "the piece" : "the section")} {where}. Practice waits until it stops.";
+                LastResultText.Text = DemoLabel() is { } label ? label : $"Playing {what} {where}. Practice waits until it stops.";
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
@@ -1549,7 +1588,14 @@ public sealed partial class MainWindow : Window
                 _demoNotes.ExceptWith(a.NoteIds);
                 _demoPitches.Remove(a.Pitch);
                 break;
+            case DemoActionKind.Cursor:
+                // A take's cursor: the expected event it moved on to.
+                _demoNotes.Clear();
+                _demoNotes.UnionWith(a.NoteIds);
+                _demoFollowId = a.NoteIds[0];
+                break;
         }
+        OnTakeAction(a);
         UpdateHighlights();
     }
 
@@ -1557,6 +1603,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDemoStopped()
     {
+        _demoTake = null;
         _demoFollowId = null;
         _demoNotes.Clear();
         _demoPitches.Clear();

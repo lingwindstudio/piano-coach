@@ -27,6 +27,9 @@
    11. Finding keys (W39): "Fake piano, finds keys" answers a short set of named keys in large type (one miss, then right)
        that climbs to Black-key groups; Again starts there; the summary, Home and 记录 show it apart from note reading, and
        another profile has none.
+   12. Takes (W40, docs/ux.md "Record and compare"): the goal-reached practice of step 2 offers its last pass; Play my take
+       plays it as "Your take"; Keep stars it; the piece's page lists it under Takes; Export writes a MIDI file
+       (PIANOCOACH_EXPORT_DIR, test mode only); Compare plays the take, then the demo.
   Saves a screenshot after each step to -Shots. Exits non-zero on the first failed check.
 .EXAMPLE
   pwsh apps/windows/tests/ui/FakePianoE2E.ps1 -App out/PianoCoach/PianoCoach.exe -Shots out/ui-shots
@@ -373,6 +376,8 @@ $env:PIANOCOACH_SCORES_DIR = $scores
 # Practice history likewise goes to this run's folder (PIANOCOACH_HISTORY_DIR, test mode only).
 $historyDir = Join-Path $work 'history'
 $env:PIANOCOACH_HISTORY_DIR = $historyDir
+$exportDir = Join-Path $work 'exports'
+$env:PIANOCOACH_EXPORT_DIR = $exportDir
 $env:PIANOCOACH_SLOW_LOAD = 'satie-gymnopedie' # every load of this piece is held 5 s, so the E2E can act during a load
 # A stand-in for a checkout of the private lingshf/scores repo (PIANOCOACH_PRIVATE_SCORES): one piece, read in place.
 $private = Join-Path $work 'private-scores'
@@ -455,6 +460,36 @@ try {
     $tint = (Find 'ScoreScroller').Current.HelpText
     Check ($tint -match '; 1 measures tinted') "the report tints the hotspot measure on the score ($tint)"
     Shot 'w24-report' 800
+    # 12. Takes: the last pass is kept as a take; the report plays it back, keeps it, and the piece's page lists, exports and compares it.
+    Wait-Until { Find-Once 'ReportPlayTake' } 20 'the take of the last pass on the report' | Out-Null
+    Click 'ReportPlayTake'
+    $playing = Wait-Until { if ((Text 'LastResultText') -eq 'Your take') { $true } } 15 'the take to play'
+    Check $playing 'Play my take plays the last pass as "Your take"'
+    Shot '12-take-playing'
+    Wait-Until { Find-Once 'ReportKeep' } 120 'the report again after the take' | Out-Null
+    Click 'ReportKeep'
+    $kept = Wait-Until { $k = Find-Once 'ReportKeep'; if ($k -and $k.Current.Name -eq 'Kept') { $true } } 15 'the take to be kept'
+    $takeFiles = @(Get-ChildItem $historyDir -Recurse -Filter '*.json' | Where-Object { $_.Directory.Name -like 'takes-*' })
+    Check ($kept -and $takeFiles.Count -eq 1 -and ((Get-Content $takeFiles[0].FullName -Raw) -match '"kept":\s*true')) "Keep stars the take and saves it in the profile's takes ($($takeFiles.FullName -join ', '))"
+    Click 'PracticeBack'
+    $row = Wait-Until { $t = (Find-Once 'Take-0'); if ($t -and $t.Current.Name -like '★ *') { $t.Current.Name } } 15 'the kept take on the piece page'
+    # Each of the 4 passes is a take, newest (the kept last pass) first.
+    Check ($row -like '* · whole piece · both hands · Wait · 100% · *' -and (Find-Once 'Take-3') -and -not (Find-Once 'Take-4') -and -not (Find-Once 'DetailTakesEmpty')) "the piece page lists the 4 passes under Takes, the kept one first: $row"
+    Shot '12-takes' 800
+    Click 'TakeExport-0'
+    $mid = Wait-Until { Get-ChildItem $exportDir -Filter '*.mid' -ErrorAction SilentlyContinue | Select-Object -First 1 } 15 'the exported take'
+    $head = [IO.File]::ReadAllBytes($mid.FullName)[0..3]
+    Check ([Text.Encoding]::ASCII.GetString([byte[]]$head) -eq 'MThd') "Export writes the take as a MIDI file: $($mid.Name)"
+    # Close the Exported notice like a user, so the score is back where later steps click it.
+    $close = Find-Once 'Notice' | ForEach-Object { $_.FindFirst('Descendants', (New-Object $PC ($AE::NameProperty, 'Close'))) }
+    if ($close) { $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Wait-Until { -not (Find-Name 'Exported') } 10 'the Exported notice to close' | Out-Null
+    Click 'TakeCompare-0'
+    Wait-Until { if ((Text 'LastResultText') -eq 'Your take') { $true } } 15 'Compare to play the take' | Out-Null
+    Wait-Until { if ((Text 'LastResultText') -eq 'Demo') { $true } } 120 'Compare to play the demo after the take' | Out-Null
+    Check $true 'Compare plays the take, then the demo'
+    Click 'DemoButton'
+    Wait-Until { Find-Once 'ReportMeasures' } 30 'the report after Compare is stopped' | Out-Null
     Click 'ReportMeasures'
     $chip = Wait-Until { $t = Text 'PracticeChip'; if ($t -like '*小节*') { $t } } 15 'the section of the mistakes'
     $from = [Math]::Max(1, $worst - 1)

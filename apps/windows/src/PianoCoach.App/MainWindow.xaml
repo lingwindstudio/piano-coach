@@ -314,6 +314,15 @@
                     <Border x:Name="DetailSettingsHost" AutomationProperties.AutomationId="DetailSettings" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
+            <!-- P17: this profile's takes of the piece, newest first (MainWindow.Takes.cs). -->
+            <Border Style="{StaticResource PcCard}">
+                <StackPanel Spacing="8">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="录音 · Takes" />
+                    <TextBlock x:Name="DetailTakesEmpty" AutomationProperties.AutomationId="DetailTakesEmpty" Text="Your passes will appear here."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel x:Name="DetailTakes" AutomationProperties.AutomationId="DetailTakes" Spacing="4" />
+                </StackPanel>
+            </Border>
         </StackPanel>
         </Grid>
     </ScrollViewer>
@@ -474,6 +483,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock x:Name="ReportTitle" AutomationProperties.AutomationId="ReportTitle" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock x:Name="ReportStars" AutomationProperties.AutomationId="ReportStars" Grid.Row="1" FontSize="28" Visibility="Collapsed"
@@ -486,7 +496,16 @@
                         <ScrollViewer Grid.Row="3" MaxHeight="260">
                             <TextBlock x:Name="ReportText" AutomationProperties.AutomationId="ReportText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Consolas" FontSize="12" />
                         </ScrollViewer>
-                        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <!-- P17: the last pass's take, once it is kept (MainWindow.Takes.cs). -->
+                        <StackPanel x:Name="ReportTake" AutomationProperties.AutomationId="ReportTake" Grid.Row="4" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                            <Button x:Name="ReportPlayTake" AutomationProperties.AutomationId="ReportPlayTake" AutomationProperties.Name="Play my take"
+                                    Content="播放录音 · Play my take" Style="{ThemeResource SubtleButtonStyle}" Click="OnReportPlayTake" />
+                            <Button x:Name="ReportCompare" AutomationProperties.AutomationId="ReportCompare" AutomationProperties.Name="Compare"
+                                    Content="对比 · Compare" Style="{ThemeResource SubtleButtonStyle}" Click="OnReportCompare" />
+                            <Button x:Name="ReportKeep" AutomationProperties.AutomationId="ReportKeep" AutomationProperties.Name="Keep"
+                                    Content="☆ Keep" Style="{ThemeResource SubtleButtonStyle}" Click="OnReportKeep" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <Button x:Name="ReportMeasures" AutomationProperties.AutomationId="ReportMeasures" Content="练习出错的小节 · Practise these measures" Click="OnReportMeasures" />
                             <Button x:Name="ReportBack" AutomationProperties.AutomationId="ReportBack" Content="返回 · Back" Click="OnPracticeBack" />
                             <Button x:Name="ReportAgain" AutomationProperties.AutomationId="ReportAgain" Content="再来一次 · Again" Style="{ThemeResource AccentButtonStyle}" Click="OnRestart" />

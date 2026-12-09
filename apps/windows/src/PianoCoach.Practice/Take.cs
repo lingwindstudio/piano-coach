@@ -11,7 +11,10 @@ public enum TakeEventKind
     /// <summary>The sustain pedal (CC64) changed to <see cref="TakeEvent.Value"/>, 0–127.</summary>
     Pedal,
 
-    /// <summary>The score cursor moved on to the expected event with index <see cref="TakeEvent.Value"/> in the pass's section.</summary>
+    /// <summary>
+    /// The score cursor moved on to the expected event with index <see cref="TakeEvent.Value"/> among the whole piece's
+    /// expected events of the take's hands.
+    /// </summary>
     Cursor,
 }
 
@@ -184,7 +187,7 @@ public static class Takes
     public static bool IsValid(Take t) =>
         t is not null && !string.IsNullOrWhiteSpace(t.Id) && !string.IsNullOrWhiteSpace(t.ScoreId)
         && t.RecordedAt.Year is >= 2000 and <= 9000 && !string.IsNullOrWhiteSpace(t.Hands)
-        && (t.Section is null || (t.Section.From >= 1 && t.Section.To >= t.Section.From && t.Section.FromOccurrence >= 1))
+        && (t.Section is null || (t.Section.From >= 0 && t.Section.To >= t.Section.From && t.Section.FromOccurrence >= 1))
         && (t.TempoPercent is null or (>= 1 and <= 400)) && t.Accuracy is >= 0 and <= 1
         && t.Events is not null && t.Events.Any(e => e.Kind == TakeEventKind.On) && IsWellFormed(t.Events);
 }

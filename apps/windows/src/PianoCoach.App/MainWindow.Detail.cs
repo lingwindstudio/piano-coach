@@ -62,6 +62,7 @@ public sealed partial class MainWindow
             DetailSubtitle.Text = DetailComposer.Text = DetailMeta.Text = DetailBest.Text = DetailAttribution.Text = "";
             DetailStart.IsEnabled = DetailListen.IsEnabled = false;
             RefreshPreview();
+            LoadTakes(null);
             return;
         }
 
@@ -98,6 +99,7 @@ public sealed partial class MainWindow
         }
 
         RefreshPreview();
+        LoadTakes(entry);
     }
 
     /// <summary>The preview shows the selected piece once it has loaded (the practice score); a spinner until then.</summary>

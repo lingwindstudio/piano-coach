@@ -1,3 +1,5 @@
+using PianoCoach.Input;
+using PianoCoach.Playback;
 using PianoCoach.Practice;
 
 namespace PianoCoach.Tests;
@@ -325,5 +327,76 @@ public sealed class TakeTests : IDisposable
 
         await takes.AddAsync(Take("after", 2));
         Assert.Equal(["after", "kept"], (await takes.LoadAsync("bundled:a.musicxml")).Takes.Select(t => t.Id));
+    }
+
+    private static readonly string[] CursorOneIds = ["n1"];
+
+    private static IReadOnlyList<string>? CursorNotes(int index) => index == 1 ? CursorOneIds : null;
+
+    [Fact]
+    public void ATakePlaysItsNotesWithTheirVelocitiesThePedalFrom64AndItsKnownCursorMoves()
+    {
+        var take = Take("t", 0, tempo: 100, events:
+        [
+            Cursor(0, 1), On(0, 60, 90), Pedal(100, 40), Pedal(200, 100), Pedal(250, 127), Cursor(300, 7), Off(400, 60), Pedal(500, 10),
+        ]);
+        var (plan, from) = TakePlayback.Plan(take, CursorNotes);
+        var actions = plan.Due(double.PositiveInfinity);
+        Assert.Equal(double.PositiveInfinity, from);
+        Assert.Equal(
+            [(0d, DemoActionKind.Cursor), (0, DemoActionKind.NoteOn), (200, DemoActionKind.SustainOn), (400, DemoActionKind.NoteOff), (500, DemoActionKind.SustainOff), (500, DemoActionKind.End)],
+            actions.Select(a => (a.AtMs, a.Kind)));
+        Assert.Equal(CursorOneIds, actions[0].NoteIds);
+        Assert.Equal(90, actions[1].Velocity);
+        Assert.Equal(60, actions[3].Pitch);
+    }
+
+    [Fact]
+    public void CompareFollowsTheTakeWithTheDemoAfterAPause()
+    {
+        var take = Take("t", 0, tempo: 100, events: [On(0, 60), Off(400, 60)]);
+        var demo = DemoPlan.FromActions(
+        [
+            new(250, DemoActionKind.NoteOff, 62, []), new(0, DemoActionKind.NoteOn, 62, []), new(0, DemoActionKind.Measure, 0, []),
+            new(250, DemoActionKind.End, 0, []),
+        ]);
+        var (plan, from) = TakePlayback.Plan(take, CursorNotes, demo);
+        Assert.Equal(400 + TakePlayback.ComparePauseMs, from);
+        Assert.Equal(from + 250, plan.DurationMs);
+        Assert.Equal(
+            [(0d, DemoActionKind.NoteOn, 60), (400, DemoActionKind.NoteOff, 60), (from, DemoActionKind.NoteOn, 62), (from, DemoActionKind.Measure, 0), (from + 250, DemoActionKind.NoteOff, 62), (from + 250, DemoActionKind.End, 0)],
+            plan.Due(double.PositiveInfinity).Select(a => (a.AtMs, a.Kind, a.Pitch)));
+    }
+
+    [Fact]
+    public void ATakeOfASectionFromThePickupIsValid() =>
+        Assert.True(Takes.IsValid(new Take("t", "bundled:a.musicxml", T0, "Both", new Section(0, 4), null, 1, false, [On(0, 60), Off(500, 60)])));
+
+    [Fact]
+    public async Task SustainPedalMessagesArriveOnTheirOwnEvent()
+    {
+        using var input = new InputConnections<string, PedalLink>();
+        var pedals = new List<int>();
+        var notes = 0;
+        input.PedalReceived += (_, v) => pedals.Add(v);
+        input.NoteReceived += (_, _) => notes++;
+        Assert.True(await input.ConnectAsync("piano", attempt => new PedalLink(attempt.Emit), _ => Task.CompletedTask));
+        var emit = input.ConnectedLink!.Emit;
+        emit([0xB3, 64, 127]);
+        emit([0xB0, 7, 100]); // volume: not the pedal
+        emit([0x90, 60, 80]);
+        emit([0xB0, 64, 0]);
+        Assert.Equal([127, 0], pedals);
+        Assert.Equal(1, notes);
+        Assert.Null(MidiParser.ParsePedal([0xB0, 64]));
+    }
+
+    private sealed class PedalLink(Action<byte[]> emit) : IDisposable
+    {
+        public Action<byte[]> Emit { get; } = emit;
+
+        public void Dispose()
+        {
+        }
     }
 }
