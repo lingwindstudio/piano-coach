@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -536,6 +537,120 @@ class EmulatorJourneyTest {
             onUi { vm.core.selectProfile(first.id) }
             onUi { vm.core.openProfiles() }
             onUi { vm.core.deleteProfile(ana.id) }
+            onUi { vm.core.closeProfiles() }
+        }
+    }
+
+    /** AN41: a Finding keys set on the fake piano, named not engraved, kept for its player only. */
+    @Test
+    fun aFindingKeysSetIsPlayedOnTheFakePianoAndKeptForThatPlayer() {
+        val first =
+            vm.core.profiles.value.list!!
+                .active!!
+        SystemClock.sleep(1_000)
+        val firstKeys = vm.core.keys.sets.value
+        val firstDrills = vm.core.drill.sets.value
+        onUi { vm.core.openProfiles() }
+        onUi { assertTrue(vm.core.addProfile("Ben", "cat")) }
+        onUi { vm.core.closeProfiles() }
+        val ben =
+            vm.core.profiles.value.list!!
+                .profiles
+                .single { it.nickname == "Ben" }
+        try {
+            onUi { vm.core.selectProfile(ben.id) }
+            waitFor("Ben active with no sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == ben.id &&
+                    vm.core.keys.sets.value
+                        .isEmpty()
+            }
+            onUi { vm.core.navigate(Screen.PRACTICE) }
+            connectFakePiano()
+            onUi { vm.core.navigate(Screen.HOME) }
+            onUi { vm.core.keys.setMs = 20_000 }
+            compose.onNodeWithTag("startKeys").performScrollTo().performClick()
+            waitFor("Finding keys") { vm.ui.value.screen == Screen.KEYS }
+            val keys = vm.core.keys.ui
+
+            fun nextPrompt(answered: Int) =
+                waitFor("prompt ${answered + 1} shown") {
+                    val u = keys.value
+                    u.answered == answered && u.ready && u.prompt != null
+                }
+
+            nextPrompt(0)
+            assertNull("A named prompt is not engraved", keys.value.svg)
+            assertEquals(1, keys.value.level)
+            compose.onNodeWithTag("keysPrompt").assertTextEquals(keys.value.prompt!!.display)
+            compose.onNodeWithTag("drillLevel").assertTextContains("Middle octave", substring = true)
+            shot("emu-an41-1-prompt")
+
+            val missed = keys.value.prompt!!
+            val wrong = missed.pitches.single() + 2
+            assertTrue(piano.noteOn(wrong))
+            waitFor("the miss shown") { keys.value.feedback?.played == wrong }
+            compose.onNodeWithTag("drillPlayed").assertTextContains("You played", substring = true)
+            shot("emu-an41-2-miss")
+            piano.noteOff(wrong)
+            assertEquals(missed, keys.value.prompt)
+
+            var answered = 0
+            while (keys.value.level == 1) {
+                val p = keys.value.prompt!!
+                p.pitches.forEach { assertTrue(piano.noteOn(it)) }
+                p.pitches.forEach { piano.noteOff(it) }
+                answered++
+                waitFor("answer $answered graded") { keys.value.answered == answered }
+                if (keys.value.level == 1) nextPrompt(answered)
+                assertTrue("the level rises within the set", answered <= 6)
+            }
+            assertEquals(6, answered)
+            nextPrompt(answered)
+            compose.onNodeWithTag("drillLevel").assertTextContains("Black-key groups", substring = true)
+            shot("emu-an41-3-level-up")
+
+            waitFor("the set finished", 30_000) { keys.value.summary != null }
+            val set = keys.value.summary!!
+            assertEquals(6, set.answered)
+            assertEquals(5, set.rightFirstTry)
+            assertEquals(2, set.endLevel)
+            assertEquals(mapOf(missed.label to 1), set.misses)
+            compose.onNodeWithTag("drillSummary").assertIsDisplayed()
+            shot("emu-an41-4-summary")
+
+            compose.onNodeWithTag("drillBack").performClick()
+            waitFor("Home") { vm.ui.value.screen == Screen.HOME }
+            compose.onNodeWithTag("keysLast").performScrollTo().assertTextEquals(
+                io.github.lingshf.pianocoach.ui
+                    .drillLine(set, pianocoach.drill.KeyLevels),
+            )
+            assertTrue(
+                "Note reading keeps no Finding keys set",
+                vm.core.drill.sets.value
+                    .isEmpty(),
+            )
+            onUi { vm.core.navigate(Screen.HISTORY) }
+            compose.onAllNodesWithTag("historyKeys").assertCountEquals(1)
+            compose.onAllNodesWithTag("historyDrill").assertCountEquals(0)
+            shot("emu-an41-5-history")
+
+            onUi { vm.core.selectProfile(first.id) }
+            waitFor("first profile back with its own sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == first.id &&
+                    vm.core.keys.sets.value == firstKeys &&
+                    vm.core.drill.sets.value == firstDrills
+            }
+            onUi { vm.core.selectProfile(ben.id) }
+            waitFor("Ben's set reloaded from his file") { vm.core.keys.sets.value == listOf(set) }
+        } finally {
+            onUi { vm.core.keys.setMs = pianocoach.drill.NoteDrill.SET_MS }
+            onUi { vm.core.selectProfile(first.id) }
+            onUi { vm.core.openProfiles() }
+            onUi { vm.core.deleteProfile(ben.id) }
             onUi { vm.core.closeProfiles() }
         }
     }

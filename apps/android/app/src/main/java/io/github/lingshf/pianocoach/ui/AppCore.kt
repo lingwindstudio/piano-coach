@@ -44,6 +44,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import pianocoach.drill.KeyLevels
 import pianocoach.input.KeyEvent
 import pianocoach.practice.HandsPlan
 import pianocoach.practice.HistoryEntry
@@ -86,7 +87,7 @@ enum class PracticeMode { WAIT, TEMPO }
  * Where the player is (docs/ux.md "Navigation"): the top-level destinations, a piece's detail and
  * the practice screen, which is full screen; both go back to where they were opened from.
  */
-enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL }
+enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS }
 
 /** The practice screen's hardware-keyboard shortcuts (docs/ux.md "Practice screen"). */
 enum class PracticeShortcut { PLAY_PAUSE, RESTART, DEMO, HANDS, PREVIOUS_SECTION, NEXT_SECTION, BACK, ZOOM_IN, ZOOM_OUT }
@@ -304,6 +305,17 @@ class AppCore(
 
     /** The note reading drill (AN40); its sets belong to the active profile. */
     val drill = DrillController(scope, { backend.engraveMei(it, DRILL_SCALE) }, clockMs, wallClockMs)
+
+    /** The keyboard geography drill (AN41): keys found by name; its sets are kept apart from [drill]'s. */
+    val keys = DrillController(scope, { null }, clockMs, wallClockMs, bank = KeyLevels)
+
+    /** The drill shown on [screen], if any. */
+    private fun drillOn(screen: Screen): DrillController? =
+        when (screen) {
+            Screen.DRILL -> drill
+            Screen.KEYS -> keys
+            else -> null
+        }
 
     /** The piano the demo plays on, or null when it plays on this device. */
     private var demoPiano: PianoOutput.Ready? = null
@@ -1062,7 +1074,7 @@ class AppCore(
         val from = _ui.value.screen
         if (from == to) return
         if (from == Screen.PRACTICE) leavePractice()
-        if (from == Screen.DRILL) drill.stop()
+        drillOn(from)?.stop()
         _ui.update {
             it.copy(
                 screen = to,
@@ -1072,12 +1084,17 @@ class AppCore(
         }
         if (to == Screen.PRACTICE && startDeferred && loaded != null) restartPractice()
         if (to == Screen.PRACTICE) startWaitCountIn()
-        if (to == Screen.DRILL) drill.start()
+        drillOn(to)?.start()
     }
 
     /** Home's Start a set, or the summary's Again: a fresh one-minute note reading set. */
     fun startDrill() {
         if (_ui.value.screen == Screen.DRILL) drill.start() else navigate(Screen.DRILL)
+    }
+
+    /** Home's Finding keys Start a set, or its summary's Again: a fresh one-minute keyboard geography set. */
+    fun startKeys() {
+        if (_ui.value.screen == Screen.KEYS) keys.start() else navigate(Screen.KEYS)
     }
 
     /** Back from the practice screen or a piece's detail to where it was opened, else Home. */
@@ -1725,8 +1742,8 @@ class AppCore(
     }
 
     private fun onKey(key: KeyEvent) {
-        if (_ui.value.screen == Screen.DRILL) {
-            drill.onKey(key)
+        drillOn(_ui.value.screen)?.let {
+            it.onKey(key)
             return
         }
         if (_ui.value.demoPlaying) return
@@ -2142,8 +2159,9 @@ class AppCore(
         val list = _profiles.value.list ?: return
         val profile = list.profiles.firstOrNull { it.id == id } ?: return
         stopDemo()
-        if (_ui.value.screen == Screen.DRILL) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null) navigate(Screen.HOME)
         drill.setStore(profileStore.drills(id), id)
+        keys.setStore(profileStore.keyDrills(id), id)
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
         slot = next
@@ -2293,8 +2311,9 @@ class AppCore(
         stopDemo()
         stopTempo()
         practice.stop()
-        if (_ui.value.screen == Screen.DRILL) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null) navigate(Screen.HOME)
         drill.setStore(null)
+        keys.setStore(null)
         slot = null
         _history.value = emptyList()
         _profiles.update { it.copy(list = list.copy(activeId = null), managing = false) }
@@ -2368,8 +2387,9 @@ class AppCore(
             }
         val profile = list.profiles[index]
         _profiles.update { it.copy(list = next, error = null) }
-        // A note reading set still being saved for this profile must not recreate its file.
+        // A drill set still being saved for this profile must not recreate its file.
         drill.forget(id)
+        keys.forget(id)
         if (slot?.profileId == id) {
             showProfilePicker()
             _profiles.update { it.copy(managing = true) }
