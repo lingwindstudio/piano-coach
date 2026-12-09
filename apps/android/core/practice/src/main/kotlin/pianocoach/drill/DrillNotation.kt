@@ -21,11 +21,29 @@ object DrillNotation {
                 """<note xml:id="${noteId(i)}" pname="${n.step.lowercaseChar()}" oct="${n.octave}"$accid${if (prompt.isChord) "" else """ dur="1""""}/>"""
             }
         val body = if (prompt.isChord) """<chord xml:id="drill-chord" dur="1">${notes.joinToString("")}</chord>""" else notes.single()
-        return """<?xml version="1.0" encoding="UTF-8"?>
+        return document(clef, body)
+    }
+
+    /** The xml:id of a Play it back phrase's [index]th note, in playing order. */
+    fun phraseNoteId(index: Int) = "ear-n$index"
+
+    /** A Play it back phrase (docs/ux.md "Play it back"): its notes in order as quarter notes on one clef, no time signature. */
+    fun mei(phrase: EarPhrase): String {
+        val clef = if (phrase.clef == Clef.TREBLE) """clef.shape="G" clef.line="2"""" else """clef.shape="F" clef.line="4""""
+        val body =
+            phrase.notes
+                .mapIndexed { i, n -> """<note xml:id="${phraseNoteId(i)}" pname="${n.step.lowercaseChar()}" oct="${n.octave}" dur="4"/>""" }
+                .joinToString("")
+        return document(clef, body)
+    }
+
+    private fun document(
+        clef: String,
+        body: String,
+    ): String = """<?xml version="1.0" encoding="UTF-8"?>
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0"><music><body><mdiv><score>
 <scoreDef><staffGrp><staffDef n="1" lines="5" $clef/></staffGrp></scoreDef>
 <section><measure n="1" right="invis"><staff n="1"><layer n="1">$body</layer></staff></measure></section>
 </score></mdiv></body></music></mei>
 """
-    }
 }

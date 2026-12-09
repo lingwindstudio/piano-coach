@@ -656,6 +656,127 @@ class EmulatorJourneyTest {
         }
     }
 
+    /** AN45: Play it back on the fake piano: phrases heard on the piano, played back, kept for that player only. */
+    @Test
+    fun aPlayItBackSetIsHeardOnTheFakePianoAndKeptForThatPlayer() {
+        val first =
+            vm.core.profiles.value.list!!
+                .active!!
+        SystemClock.sleep(1_000)
+        val firstEars = vm.core.ear.sets.value
+        onUi { vm.core.openProfiles() }
+        onUi { assertTrue(vm.core.addProfile("Ben", "cat")) }
+        onUi { vm.core.closeProfiles() }
+        val ben =
+            vm.core.profiles.value.list!!
+                .profiles
+                .single { it.nickname == "Ben" }
+        try {
+            onUi { vm.core.selectProfile(ben.id) }
+            waitFor("Ben active with no sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == ben.id &&
+                    vm.core.ear.sets.value
+                        .isEmpty()
+            }
+            onUi { vm.core.navigate(Screen.PRACTICE) }
+            connectFakePiano()
+            onUi { vm.core.navigate(Screen.HOME) }
+            compose.onNodeWithTag("startEar").performScrollTo().performClick()
+            waitFor("Play it back") { vm.ui.value.screen == Screen.EAR }
+            val ear = vm.core.ear.ui
+
+            fun heard(from: Int) =
+                piano.received.value
+                    .drop(from)
+                    .filter { it.type == OutMessage.Type.ON }
+                    .map { it.pitch }
+
+            fun yourTurn(answered: Int) =
+                waitFor("phrase ${answered + 1} heard", 15_000) {
+                    val u = ear.value
+                    u.answered == answered && u.number == answered + 1 && u.phrase != null && !u.listening
+                }
+
+            var mark = 0
+            yourTurn(0)
+            val p1 = ear.value.phrase!!
+            assertEquals("the phrase is heard on the piano", p1.pitches, heard(mark))
+            assertEquals(1, ear.value.level)
+            compose.onNodeWithTag("earStatus").assertTextEquals("Your turn")
+            compose.onNodeWithTag("earFirst").assertTextContains("Starts on", substring = true)
+            shot("emu-an45-1-your-turn")
+
+            val wrong = p1.pitches[0] + 13
+            assertTrue(piano.noteOn(wrong))
+            waitFor("the miss shown") { ear.value.feedback?.played == wrong }
+            compose.onNodeWithTag("earPlayed").assertTextContains("You played", substring = true)
+            piano.noteOff(wrong)
+
+            mark = piano.received.value.size
+            compose.onNodeWithTag("earReplay").performClick()
+            waitFor("replayed") { ear.value.replays == 1 }
+            yourTurn(0)
+            assertEquals("Replay plays it again", p1.pitches, heard(mark))
+
+            compose.onNodeWithTag("earShowNotes").performClick()
+            waitFor("notes engraved") { ear.value.svg != null }
+            compose.onNodeWithTag("earStaff").assertIsDisplayed()
+            shot("emu-an45-2-notes-shown")
+
+            var answered = 0
+            while (true) {
+                val p = ear.value.phrase!!
+                p.pitches.forEach {
+                    assertTrue(piano.noteOn(it))
+                    piano.noteOff(it)
+                }
+                answered++
+                waitFor("answer $answered graded") { ear.value.answered == answered }
+                if (answered == pianocoach.drill.EarDrill.PHRASES) break
+                mark = piano.received.value.size
+                yourTurn(answered)
+                assertEquals(ear.value.phrase!!.pitches, heard(mark))
+            }
+            waitFor("the set finished") { ear.value.summary != null }
+            val set = ear.value.summary!!
+            assertEquals(10, set.answered)
+            assertEquals(9, set.rightFirstTry)
+            assertEquals(1, set.replays)
+            compose.onNodeWithTag("earSummary").assertIsDisplayed()
+            shot("emu-an45-3-summary")
+
+            compose.onNodeWithTag("earBack").performClick()
+            waitFor("Home") { vm.ui.value.screen == Screen.HOME }
+            compose
+                .onNodeWithTag("earLast")
+                .performScrollTo()
+                .assertTextEquals(
+                    io.github.lingshf.pianocoach.ui
+                        .earLine(set),
+                )
+            onUi { vm.core.navigate(Screen.HISTORY) }
+            compose.onAllNodesWithTag("historyEar").assertCountEquals(1)
+            shot("emu-an45-4-history")
+
+            onUi { vm.core.selectProfile(first.id) }
+            waitFor("first profile back with its own sets") {
+                vm.core.profiles.value.list!!
+                    .active
+                    ?.id == first.id &&
+                    vm.core.ear.sets.value == firstEars
+            }
+            onUi { vm.core.selectProfile(ben.id) }
+            waitFor("Ben's set reloaded from his file") { vm.core.ear.sets.value == listOf(set) }
+        } finally {
+            onUi { vm.core.selectProfile(first.id) }
+            onUi { vm.core.openProfiles() }
+            onUi { vm.core.deleteProfile(ben.id) }
+            onUi { vm.core.closeProfiles() }
+        }
+    }
+
     @Test
     fun tempoModeRunIsGradedByStampAndReported() {
         openTwinkle()

@@ -70,6 +70,7 @@ import io.github.lingshf.pianocoach.score.ScoreInfo
 import pianocoach.drill.DrillBank
 import pianocoach.drill.DrillLevels
 import pianocoach.drill.DrillRecord
+import pianocoach.drill.EarRecord
 import pianocoach.drill.KeyLevels
 import pianocoach.practice.HistoryEntry
 import pianocoach.practice.PracticeDays
@@ -387,6 +388,8 @@ fun HomeScreen(
     onStartDrill: (() -> Unit)? = null,
     lastKeys: DrillRecord? = null,
     onStartKeys: (() -> Unit)? = null,
+    lastEar: EarRecord? = null,
+    onStartEar: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
     val recent = remember(scores, history) { recentPieces(scores, history) }
@@ -438,6 +441,7 @@ fun HomeScreen(
         }
         onStartDrill?.let { DrillCard(lastDrill, it) }
         onStartKeys?.let { DrillCard(lastKeys, it, keys = true) }
+        onStartEar?.let { EarCard(lastEar, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)
             Card(Modifier.fillMaxWidth()) {
@@ -471,13 +475,14 @@ fun HistoryOverview(
     zone: ZoneId = ZoneId.systemDefault(),
     drills: List<DrillRecord> = emptyList(),
     keys: List<DrillRecord> = emptyList(),
+    ears: List<EarRecord> = emptyList(),
 ) {
     val pieces =
         remember(history) {
             history.groupBy { it.scoreId }.values.sortedByDescending { e -> e.maxOf { it.finishedAtMs } }
         }
     val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    if (pieces.isEmpty() && drills.isEmpty() && keys.isEmpty()) {
+    if (pieces.isEmpty() && drills.isEmpty() && keys.isEmpty() && ears.isEmpty()) {
         Box(modifier.padding(24.dp).testTag("historyOverview")) {
             Text("No practice yet. Sessions you finish or stop are kept here.")
         }
@@ -527,6 +532,26 @@ fun HistoryOverview(
                 ) {
                     Text(date.format(day), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text("${set.answered} · ${drillLine(set, bank)}", style = MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+            }
+        }
+        if (ears.isNotEmpty()) {
+            item(key = "historyEarHeader") {
+                Text("Play it back", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            }
+            items(ears.take(DRILLS_SHOWN)) { set ->
+                val day = Instant.ofEpochMilli(set.finishedAtMs).atZone(zone).toLocalDate()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 6.dp)
+                        .testTag("historyEar"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(date.format(day), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(earLine(set), style = MaterialTheme.typography.bodyMedium)
                 }
                 HorizontalDivider()
             }

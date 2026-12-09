@@ -184,6 +184,18 @@ class EarDrillTest {
     }
 
     @Test
+    fun aPhraseIsEngravedInOrderAsQuarterNotesOnOneClef() {
+        val high = EarPhrase(listOf("E4", "C4", "G4").map { DrillNote.parse(it)!! })
+        val mei = DrillNotation.mei(high)
+        assertTrue(mei.contains("""clef.shape="G""""))
+        assertEquals(
+            listOf("e4", "c4", "g4"),
+            Regex("""<note xml:id="ear-n\d" pname="(.)" oct="(\d)" dur="4"/>""").findAll(mei).map { it.groupValues[1] + it.groupValues[2] }.toList(),
+        )
+        assertTrue(DrillNotation.mei(EarPhrase(listOf("A3", "B3").map { DrillNote.parse(it)!! })).contains("""clef.shape="F""""))
+    }
+
+    @Test
     fun theFileKeepsSetsNewestFirstAndSkipsBrokenOnes() {
         val a = EarRecord(1, 10, 7, 2, 1_800, 1, 2)
         val b = EarRecord(5, 0, 0, 0, null, 3, 3)
