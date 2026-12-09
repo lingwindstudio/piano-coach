@@ -22,6 +22,8 @@
        the same app; it practises on the fake piano and gets stars in the result line; the history is saved to its file
        only; switching back shows none of its sessions; Profiles shows each profile's practice; a profile is renamed and
        deleted (second click); after a restart (in the dark theme) the app starts on the picker.
+   10. Note reading drill (W38): a set left early keeps nothing; "Fake piano, reads notes" answers a short set (one miss,
+       then right) that climbs to Bass; the summary, Home and 记录 show the saved set, which is the profile's only.
   Saves a screenshot after each step to -Shots. Exits non-zero on the first failed check.
 .EXAMPLE
   pwsh apps/windows/tests/ui/FakePianoE2E.ps1 -App out/PianoCoach/PianoCoach.exe -Shots out/ui-shots
@@ -132,7 +134,8 @@ function Find-Once([string]$Id) {
 $PageOf = @{}
 foreach ($id in 'RefreshButton', 'DeviceBox', 'ConnectButton', 'DisconnectButton', 'DeviceStatus', 'MidiActivity', 'ManageProfilesButton', 'AboutButton') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'HistoryList', 'DeleteHistoryButton', 'ClearHistoryButton', 'HistoryStatus', 'RecordsSummary') { $PageOf[$id] = 'Records' }
-foreach ($id in 'TodayText', 'HomeContinue') { $PageOf[$id] = 'Home' }
+foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart') { $PageOf[$id] = 'Home' }
+foreach ($id in 'DrillRecords') { $PageOf[$id] = 'Records' }
 foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', 'LibraryLevel', 'LibrarySort', 'LibraryAdd') { $PageOf[$id] = 'Library' }
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'NavHome', 'NavLibrary', 'NavRecords', 'NavSettings', 'ProfileButton', 'DevicePill') { $PageOf[$id] = 'Shell' }
@@ -360,6 +363,9 @@ New-Item -ItemType Directory -Force $work | Out-Null
 # Imported scores go to a scratch folder of this run (test mode only), not the user's %LOCALAPPDATA%\PianoCoach\Scores.
 $scores = Join-Path $work 'scores'
 $env:PIANOCOACH_FAKE_PIANO = '1'
+# The note reading drill: a fixed seed (its fake piano rehearses the same prompts) and a 20-second set.
+$env:PIANOCOACH_DRILL_SEED = '1'
+$env:PIANOCOACH_DRILL_SECONDS = '20'
 $env:PIANOCOACH_SCORES_DIR = $scores
 # Practice history likewise goes to this run's folder (PIANOCOACH_HISTORY_DIR, test mode only).
 $historyDir = Join-Path $work 'history'
@@ -1419,6 +1425,37 @@ try {
     Check (($names -join ',') -eq 'Me,Mia') "the second click deletes it ($($names -join ', '))"
     Click 'CloseButton'
     Wait-Until { -not (Find 'ProfileName') } 15 'Profiles to close' | Out-Null
+
+    # W38 (docs/ux.md Note reading drill): a set left before its end keeps nothing.
+    $drillFile = Join-Path $historyDir 'drill-default.json'
+    Click 'DrillStart'
+    $prompt = Wait-Until { $t = Text 'DrillStaff'; if ($t -like 'Note to play: treble *') { $t } } 15 'the first drill prompt'
+    Shot '14b-drill' 800
+    Click 'PracticeBack'
+    $drillHome = Wait-Until { $t = Text 'DrillHome'; if ($t -like 'One minute*') { $t } } 15 'Home after leaving the set'
+    Check (-not (Test-Path $drillFile)) "a set left early is not kept ($prompt; Home: $drillHome)"
+    # The fake piano that reads notes misses the first prompt once, then plays every prompt right: five in a row reach Bass.
+    Select-Device 'Fake piano, reads notes (test)'
+    Click 'ConnectButton'
+    Click 'DrillStart'
+    $level = Wait-Until { $t = Text 'DrillLevelText'; if ($t -eq 'Level 2 · Bass') { $t } } 60 'the drill to reach Bass'
+    $summary = Wait-Until { $t = Text 'DrillSummary'; if ($t) { $t } } 60 'the end of the set'
+    Shot '14c-drill-summary' 800
+    Check ($summary -like '7 answered · 86 % right at the first try*' -and $summary -like '*Level reached: Bass*' -and $summary -match 'Missed most: [A-G][#b]?\d · 1') "the set climbs to $level and its summary shows the miss: $($summary -replace "`n", ' / ')"
+    $sets = @(Wait-Until { if (Test-Path $drillFile) { $s = @((Get-Content $drillFile -Raw | ConvertFrom-Json).sets); if ($s.Count) { ,$s } } } 15 'the saved set')
+    Check ($sets.Count -eq 1 -and $sets[0].answered -eq 7 -and $sets[0].rightFirstTry -eq 6 -and $sets[0].startLevel -eq 1 -and $sets[0].endLevel -eq 2) 'the finished set is saved to the profile''s drill file'
+    Click 'DrillBack'
+    $drillHome = Wait-Until { $t = Text 'DrillHome'; if ($t -like 'Last set: 86 % · * · Bass') { $t } } 15 'the last set on Home'
+    $records = Wait-Until { $t = Text 'DrillRecords'; if ($t -like '*86 %*Bass*7 answered') { $t } } 15 'the set in 记录'
+    Check $true "Home and 记录 show the set ($drillHome; $records)"
+    Click 'DisconnectButton'
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Mia' } 15 'Mia in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $miaDrill = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Mia') { $t = Text 'DrillHome'; if ($t -like 'One minute*') { $t } } } 15 "Mia's drill card"
+    Check ((Text 'DrillRecords') -eq 'No sets yet.') "another profile has none of the sets ($miaDrill)"
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { (Text 'ProfileButton') -eq 'Profile: Me' -and (Text 'DrillHome') -like 'Last set:*' } 15 "Me's last set again" | Out-Null
 
     # M0 #55: a stopped practice (one completed pass, goal not reached) whose save fails is never lost silently. Me's history
     # file is replaced by a folder, so every write to it fails.

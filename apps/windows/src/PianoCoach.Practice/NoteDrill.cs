@@ -21,6 +21,7 @@ public sealed record DrillRecord(string Id, DateTimeOffset FinishedAt, int Answe
     IReadOnlyDictionary<string, int> Misses)
 {
     /// <summary>Right at the first try / answered; null when nothing was answered.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public double? Accuracy => Answered == 0 ? null : (double)RightFirstTry / Answered;
 
     /// <summary>Up to <paramref name="count"/> notes missed most, most first ("F2 · 2").</summary>

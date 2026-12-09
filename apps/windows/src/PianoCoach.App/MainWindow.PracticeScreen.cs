@@ -281,6 +281,8 @@ public sealed partial class MainWindow
 
     private void OnKeyboardToggle(object sender, RoutedEventArgs e) => KeyboardPanel.Visibility = Shown(KeyboardToggle.IsChecked == true);
 
+    private void OnDrillKeyboardToggle(object sender, RoutedEventArgs e) => DrillKeyboard.Visibility = Shown(DrillKeyboardToggle.IsChecked == true);
+
     /// <summary>The on-screen keyboard folds away when a piano connects and comes back when it disconnects; the user can toggle it.</summary>
     private void SyncKeyboardToPiano()
     {
@@ -293,8 +295,8 @@ public sealed partial class MainWindow
         }
 
         _keyboardForPiano = piano;
-        KeyboardToggle.IsChecked = !piano;
-        KeyboardPanel.Visibility = Shown(!piano);
+        KeyboardToggle.IsChecked = DrillKeyboardToggle.IsChecked = !piano;
+        KeyboardPanel.Visibility = DrillKeyboard.Visibility = Shown(!piano);
         if (piano && _pausedForLoss)
         {
             _pausedForLoss = false;
@@ -346,6 +348,13 @@ public sealed partial class MainWindow
     /// </summary>
     private void OnShortcut(object sender, KeyRoutedEventArgs e)
     {
+        if (!e.Handled && _screen == Screen.Drill && e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            GoBack(); // the note reading drill: Esc leaves it, keeping nothing of an unfinished set
+            return;
+        }
+
         if (e.Handled || _screen != Screen.Practice || _quickFix is not null || SettingsFlyout.IsOpen || PracticeMoreMenu.IsOpen
             || ViewFlyout.IsOpen || PickerPanel.Visibility == Visibility.Visible || Held(VirtualKey.Control) || Held(VirtualKey.Menu))
         {

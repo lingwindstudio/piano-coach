@@ -279,4 +279,40 @@ public sealed class NoteDrillTests
         Assert.Equal(1100, NoteDrill.Median([800, 1400]));
         Assert.Null(NoteDrill.Median([]));
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(7)]
+    public void ARehearsedPlanAnswersATwinDrillMissingOnlyWherePlanned(int seed)
+    {
+        var plan = DrillRehearsal.Plan(new NoteDrill(1, new Random(seed)), 7, new HashSet<int> { 1 });
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7], plan.Select(t => t.Shown));
+        Assert.Equal([true, false, false, false, false, false, false], plan.Select(t => t.Wrong is not null));
+
+        var d = new NoteDrill(1, new Random(seed));
+        var levels = new List<int>();
+        foreach (var turn in plan)
+        {
+            var p = d.Next(0)!;
+            Assert.Equal(turn.Pitches, p.Pitches.Order());
+            if (turn.Wrong is { } w)
+            {
+                Assert.DoesNotContain(w, p.Pitches);
+                Assert.Equal(new DrillAnswer.Wrong(w), d.Played(w, 0));
+            }
+
+            DrillAnswer last = new DrillAnswer.Ignored();
+            foreach (var pitch in turn.Pitches)
+            {
+                last = d.Played(pitch, 100);
+            }
+
+            Assert.IsType<DrillAnswer.Right>(last);
+            levels.Add(d.Level);
+        }
+
+        Assert.Equal([1, 1, 1, 1, 1, 2, 2], levels); // five right at the first try after the miss raise the level
+        Assert.Equal(6, d.RightFirstTry);
+    }
 }
