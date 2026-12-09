@@ -28,6 +28,7 @@ This document defines what the app's words mean and which rules every platform m
 | Section | A continuous range of measures chosen for practice, in performance order (D9). | |
 | Pass | One play-through of a section from its first to its last expected event. A pass ends when the last event is completed, and the cursor then returns to the section's start automatically. | |
 | Clean pass | A pass with zero wrong notes. | |
+| Take | One recorded pass of a piece by a profile: its notes, velocities and sustain pedal as played, with the cursor's moves. It is sealed once every key and the pedal are up after the pass ends, or 4 s after the pass ends if something is still held. The user keeps or deletes takes; the newest unkept ones are kept automatically (docs/ux.md "Record and compare"). | "recording" for the data |
 | Demo playback | The app plays the score itself and highlights along: on the connected piano over MIDI out when its output is usable, or on the device's own audio when no piano is connected or its output is not usable (D8). Demo playback never counts as a pass. | |
 | Input source | The selected MIDI device (USB or Bluetooth) or the on-screen keyboard. | |
 | Performance order | The order in which measures are played after expanding repeats, voltas, D.C., D.S., Fine and Coda (D9). Expected events, sections and tempo mode use it. | "written order" for this |
