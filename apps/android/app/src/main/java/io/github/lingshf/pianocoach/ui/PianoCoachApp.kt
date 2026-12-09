@@ -293,6 +293,7 @@ fun PianoCoachScreen(
                     )
                 }
                 state.tempoReport?.let { r ->
+                    val rhythmRows = remember(r) { core.rhythmRows() }
                     TempoReportScreen(
                         r,
                         state.ladderReport,
@@ -303,7 +304,8 @@ fun PianoCoachScreen(
                         core::practiseWorstMeasures,
                         core::reportBack,
                         core::dismissReport,
-                        takeRow,
+                        if (rhythmRows != null) ({}) else takeRow,
+                        rhythmRows,
                     )
                 }
             }

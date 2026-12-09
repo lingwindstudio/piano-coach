@@ -44,7 +44,7 @@ private val noteNames = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#",
 
 fun noteName(pitch: Int): String = noteNames[pitch.mod(12)] + (pitch / 12 - 1)
 
-private fun beatText(beat: Double) = if (beat % 1.0 == 0.0) beat.toInt().toString() else beat.toString()
+internal fun beatText(beat: Double) = if (beat % 1.0 == 0.0) beat.toInt().toString() else beat.toString()
 
 /** The section's measure range (and its pass at a repeat), then the clean-pass goal when [onGoal] is given. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -100,9 +100,10 @@ fun TransportStatus(
     ladder: LadderStatus? = null,
     countIn: String? = null,
     playing: String? = null,
+    rhythm: Boolean = false,
 ) {
     val (status, shown) =
-        if (tempoMode) tempoStatus(tempoView, demoPlaying, demoOnPiano) else practiceStatus(view, demoPlaying, demoOnPiano, countIn)
+        if (tempoMode) tempoStatus(tempoView, demoPlaying, demoOnPiano, rhythm) else practiceStatus(view, demoPlaying, demoOnPiano, countIn)
     // A take is not the demo: its playback says only where it plays.
     val feedback = if (demoPlaying && playing != null) (if (demoOnPiano) "Playing on the piano" else "Playing") to shown.second else shown
     // A ladder session shows its pass, tempo and step quietly instead (R11.6).
@@ -166,6 +167,7 @@ private fun tempoStatus(
     view: TempoView?,
     demoPlaying: Boolean,
     demoOnPiano: Boolean,
+    rhythm: Boolean = false,
 ): Pair<String, Pair<String, Color>> {
     if (view == null) return "Loading…" to ("" to Color.Unspecified)
     val e = view.nextEvent
@@ -179,11 +181,13 @@ private fun tempoStatus(
             !view.started -> "Press Start: ${view.countInBeats} count-in clicks, then play along" to Color(0xFF1E63D6)
             view.paused -> "Paused" to Color.Gray
             view.countingIn -> "Count-in ${(view.songMs / view.beatMs).toInt() + 1}/${view.countInBeats}" to Color(0xFF1E63D6)
+            rhythm && view.lastResult == TempoResult.WRONG -> "Extra tap" to Color(0xFFC62828)
             view.lastResult == TempoResult.WRONG -> "Wrong note ${view.lastPlayed?.let(::noteName) ?: ""}" to Color(0xFFC62828)
             view.lastResult == TempoResult.ON_TIME -> "On time" to Color(0xFF2E7D32)
             view.lastResult == TempoResult.EARLY -> "Early" to Color(0xFFE07A10)
             view.lastResult == TempoResult.LATE -> "Late" to Color(0xFFE07A10)
             view.lastGrade?.grade == TempoGrade.MISSED -> "Missed" to Color(0xFFC62828)
+            rhythm && e != null -> "Tap" to Color(0xFF1E63D6)
             e != null -> "Play ${e.pitches.joinToString(" ") { noteName(it) }}" to Color(0xFF1E63D6)
             else -> "" to Color.Unspecified
         }
