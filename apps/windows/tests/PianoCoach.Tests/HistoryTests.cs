@@ -471,7 +471,7 @@ public sealed class HistoryTests : IDisposable
     }
 
     private static TempoReport Pass(int wrong, int missed, params MeasureErrors[] errors) =>
-        new(4, 4 - missed, 4 - missed - wrong, 1, wrong, 1000, true, [], new TempoTiming(4 - missed, 0, 0, missed, 0, 0), [], errors);
+        new(4, 4 - missed, 4 - missed - wrong, 1, wrong, 1000, true, [], new TempoTiming(4 - missed, 0, 0, missed, 0, 0), [], errors, [0, 0, 0, 0]);
 
     [Fact]
     public void ALadderSessionIsOneEntrySummedOverItsPassesAndRoundTrips()
