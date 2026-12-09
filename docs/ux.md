@@ -168,8 +168,8 @@ and only the timing is graded.
 - **Grading.** R6 as written, with every expected event of the selected hands (R1: one onset, a chord included)
   needing one pitch, the same for all events, and every key pressed counted as that pitch. So a tap goes to the
   earliest open event and grades it on time, early or late by its offset; an event with no tap is missed; a tap while
-  no ungraded event is open is a wrong note, shown as an "extra tap", and a second tap inside the window of an event
-  already graded is ignored. Releases, velocity and the pedal are not graded.
+  no ungraded event is open is a wrong note, shown as an "extra tap", and a tap that no ungraded open event takes but
+  that falls inside the window of an event already graded is ignored (when windows overlap, the next event takes it). Releases, velocity and the pedal are not graded.
 - **Report.** The tempo-mode timing line (on time, early, late, missed, mean offset) and, per measure, one row of its
   beats: each event a mark at its beat, above the line when early, below when late, on it when on time, hollow when
   missed, with its offset in ms on hover or long press. Extra taps are counted per measure like wrong notes.
