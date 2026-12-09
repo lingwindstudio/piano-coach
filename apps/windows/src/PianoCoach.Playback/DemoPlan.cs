@@ -5,8 +5,9 @@ namespace PianoCoach.Playback;
 /// <summary>
 /// <see cref="Measure"/> marks the start of a played measure (its drawn id in NoteIds); it sounds nothing.
 /// <see cref="SustainOn"/>/<see cref="SustainOff"/> press and lift the written sustain pedal (never graded).
+/// <see cref="Cursor"/> moves a take's cursor to an expected event (its drawn notes in NoteIds); it sounds nothing.
 /// </summary>
-public enum DemoActionKind { NoteOn, NoteOff, End, Measure, SustainOn, SustainOff }
+public enum DemoActionKind { NoteOn, NoteOff, End, Measure, SustainOn, SustainOff, Cursor }
 
 /// <summary><paramref name="Velocity"/> is the note-on velocity from the written dynamics.</summary>
 public readonly record struct DemoAction(double AtMs, DemoActionKind Kind, int Pitch, IReadOnlyList<string> NoteIds, int Velocity = PlaybackNote.UnmarkedVelocity);
@@ -72,6 +73,17 @@ public sealed class DemoPlan
         // At equal times: measure marks first, the pedal lifted before notes end, offs before ons so a repeated pitch is
         // struck again, the pedal pressed after the new notes (a legato pedal change catches them); End last.
         _actions.Sort((a, b) => a.AtMs != b.AtMs ? a.AtMs.CompareTo(b.AtMs) : Rank(a.Kind).CompareTo(Rank(b.Kind)));
+    }
+
+    private DemoPlan(List<DemoAction> actions) => _actions = actions;
+
+    /// <summary>A plan of <paramref name="actions"/> as given (a recorded take): kept in their order at equal times, then End.</summary>
+    public static DemoPlan FromActions(IEnumerable<DemoAction> actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        var list = actions.Where(a => a.Kind != DemoActionKind.End).OrderBy(a => a.AtMs).ToList();
+        list.Add(new(list.Count == 0 ? 0 : list[^1].AtMs, DemoActionKind.End, 0, []));
+        return new DemoPlan(list);
     }
 
     private static int Rank(DemoActionKind k) => k switch

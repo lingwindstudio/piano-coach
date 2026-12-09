@@ -32,6 +32,10 @@ public static class MidiParser
         };
     }
 
+    /// <summary>The value (0–127) of a MIDI 1.0 sustain pedal message (control change 64), or null for any other message.</summary>
+    public static int? ParsePedal(ReadOnlySpan<byte> message) =>
+        message.Length >= 3 && (message[0] & 0xF0) == 0xB0 && (message[1] & 0x7F) == 64 ? message[2] & 0x7F : null;
+
     /// <summary>
     /// Parses a UMP packet: message type 2 (MIDI 1.0 channel voice, 1 word) or 4 (MIDI 2.0 channel voice, 2 words).
     /// MIDI 2.0 velocity (16 bit) is scaled to 0–127; a non-zero 16-bit velocity always stays &gt; 0.

@@ -57,6 +57,9 @@ public sealed class InputConnections<TDevice, TLink> : IDisposable
     /// <summary>A note and the connection it arrived on. Raised on the device's thread.</summary>
     public event Action<int, NoteMessage>? NoteReceived;
 
+    /// <summary>A sustain pedal value (0–127) and the connection it arrived on. Raised on the device's thread.</summary>
+    public event Action<int, int>? PedalReceived;
+
     /// <summary>The connected device went away. Raised once, on the device's thread.</summary>
     public event Action<TDevice>? ConnectionLost;
 
@@ -186,6 +189,10 @@ public sealed class InputConnections<TDevice, TLink> : IDisposable
         if (MidiParser.ParseMidi1(message) is { } note && _gate.IsCurrent(connection))
         {
             NoteReceived?.Invoke(connection, note);
+        }
+        else if (MidiParser.ParsePedal(message) is { } pedal && _gate.IsCurrent(connection))
+        {
+            PedalReceived?.Invoke(connection, pedal);
         }
     }
 

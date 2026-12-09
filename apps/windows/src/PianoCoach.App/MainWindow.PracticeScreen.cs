@@ -77,6 +77,7 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(PauseButton, paused ? "继续 · Resume (Space)" : "暂停 · Pause (Space)");
         var finished = _session?.Finished == true || (_tempo?.Finished == true && _ladder is null or { Finished: true });
         ReportOverlay.Visibility = Shown(finished && !_reportDismissed && !_demo.Active);
+        RefreshReportTake(finished);
         if (finished)
         {
             ReportTitle.Text = _ladder is not null ? "阶梯完成 · Ladder finished" : _tempo is not null ? "跟拍完成 · Run complete" : "练习完成 · Practice complete";
