@@ -1,8 +1,8 @@
 import Foundation
 
-/// `profiles.json` plus one `history-<id>.json` and one `settings-<id>.json` (practice settings per piece) per
-/// profile, in the app-private history directory (never uploaded or synced). Every write replaces a whole file
-/// atomically.
+/// `profiles.json` plus one `history-<id>.json`, one `settings-<id>.json` (practice settings per piece) and one
+/// `drills-<id>.json` (note reading sets) per profile, in the app-private history directory (never uploaded or
+/// synced). Every write replaces a whole file atomically.
 ///
 /// The first load with profiles creates the default profile. If there is a history from before profiles
 /// (`history.json`), it is copied whole into the default profile's file (unless that file already exists,
@@ -55,6 +55,11 @@ public struct ProfileStore: Sendable {
     /// The profile's practice settings per piece (`PracticeSettingsFile`).
     public func settingsURL(for id: String) -> URL {
         directory.appending(path: "settings-\(id).json")
+    }
+
+    /// The profile's note reading sets (`DrillSetsFile`).
+    public func drillsURL(for id: String) -> URL {
+        directory.appending(path: "drills-\(id).json")
     }
 
     func deletedHistoryURL(for id: String) -> URL {
@@ -128,11 +133,15 @@ public struct ProfileStore: Sendable {
         }
     }
 
-    /// Removes practice settings of profiles that are no longer listed (their removal at deletion failed).
+    /// Removes practice settings and note reading sets of profiles that are no longer listed (their removal at
+    /// deletion failed).
     private func sweepSettings(keeping profiles: [Profile]) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        let kept = Set(profiles.map { settingsURL(for: $0.id).lastPathComponent })
-        for name in names where name.hasPrefix("settings-") && name.hasSuffix(".json") && !kept.contains(name) {
+        let kept = Set(profiles.flatMap { [settingsURL(for: $0.id), drillsURL(for: $0.id)].map(\.lastPathComponent) })
+        for name in names
+        where (name.hasPrefix("settings-") || name.hasPrefix("drills-")) && name.hasSuffix(".json")
+            && !kept.contains(name)
+        {
             try? remove(directory.appending(path: name))
         }
     }
@@ -170,9 +179,9 @@ public struct ProfileStore: Sendable {
             if renamed { try? fm.moveItem(at: deleted, to: history) }
             throw error
         }
-        // The profile's practice settings go too; one left behind is removed at the next load.
-        if fm.fileExists(atPath: settingsURL(for: id).path) {
-            try? remove(settingsURL(for: id))
+        // The profile's practice settings and note reading sets go too; one left behind is removed at the next load.
+        for url in [settingsURL(for: id), drillsURL(for: id)] where fm.fileExists(atPath: url.path) {
+            try? remove(url)
         }
         guard renamed else { return Deletion(profiles: list, historyKept: nil) }
         do {
