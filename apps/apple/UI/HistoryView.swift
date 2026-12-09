@@ -10,6 +10,7 @@ struct HistoryView: View {
 
     var body: some View {
         let sets = drills.sets(profileId: profiles.current?.id)
+        let keySets = profiles.keyDrills.sets(profileId: profiles.current?.id)
         List {
             Section {
                 ForEach(history.entries) { entry in
@@ -35,13 +36,20 @@ struct HistoryView: View {
             if !sets.isEmpty {
                 Section("Note reading") {
                     ForEach(sets, id: \.finishedAtMs) { set in
-                        DrillRow(record: set)
+                        DrillRow(kind: .notes, record: set)
+                    }
+                }
+            }
+            if !keySets.isEmpty {
+                Section("Finding keys") {
+                    ForEach(keySets, id: \.finishedAtMs) { set in
+                        DrillRow(kind: .keys, record: set)
                     }
                 }
             }
         }
         .overlay {
-            if history.entries.isEmpty && sets.isEmpty {
+            if history.entries.isEmpty && sets.isEmpty && keySets.isEmpty {
                 ContentUnavailableView(
                     "No sessions yet", systemImage: "clock",
                     description: Text("Finished practice sessions appear here. They stay on this device."))
@@ -159,24 +167,25 @@ private struct HistoryRow: View {
     }
 }
 
-/// A note reading set (A36): when, how many and how well, and the level it ended on.
+/// A note reading (A36) or finding keys (A37) set: when, how many and how well, and the level it ended on.
 private struct DrillRow: View {
+    let kind: DrillKind
     let record: DrillRecord
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Note reading").font(.headline)
+                Text(kind == .notes ? "Note reading" : "Finding keys").font(.headline)
                 Spacer()
                 Text(Date(timeIntervalSince1970: Double(record.finishedAtMs) / 1000), format: .dateTime)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("\(record.answered) answered · \(record.summaryLine)")
+            Text("\(record.answered) answered · \(record.summaryLine(kind))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("drillEntry")
+        .accessibilityIdentifier(kind == .notes ? "drillEntry" : "keysEntry")
     }
 }

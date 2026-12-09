@@ -5,12 +5,15 @@ import SwiftUI
 
 /// A one-minute note reading set (docs/ux.md "Note reading drill", A36): one prompt at a time, engraved by Verovio,
 /// answered on the piano or the on-screen keyboard, then a summary saved for the profile the set started with.
+/// With `kind` `.keys` it is the finding keys drill ("Keyboard geography drill", A37): the prompt is a name in large
+/// type, not engraved, and the on-screen keyboard shows no names.
 struct NoteDrillScreen: View {
+    let kind: DrillKind
+
     @Environment(MIDIManager.self) private var midi
     @Environment(AppSettings.self) private var settings
     @Environment(FakePiano.self) private var fakePiano
     @Environment(ProfileModel.self) private var profiles
-    @Environment(DrillSetsStore.self) private var drills
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -20,6 +23,8 @@ struct NoteDrillScreen: View {
     @State private var profileId: String?
     /// The open prompt's engraving; nil while it is engraved.
     @State private var page: ScorePage?
+    /// The finding keys prompt on screen; kept while its right answer is tinted.
+    @State private var keysPrompt: DrillPrompt?
     /// Why the prompt could not be engraved; the prompt is not on screen meanwhile, so it can't be answered.
     @State private var renderError: String?
     @State private var tint: Color?
@@ -35,6 +40,8 @@ struct NoteDrillScreen: View {
     private static let wrongTint = Duration.milliseconds(600)
     private static let rightTint = Duration.milliseconds(250)
 
+    private var drills: DrillSetsStore { kind == .notes ? profiles.drills : profiles.keyDrills }
+
     var body: some View {
         VStack(spacing: 0) {
             topBar
@@ -49,6 +56,7 @@ struct NoteDrillScreen: View {
                 if showKeyboard {
                     Divider()
                     KeyboardView(
+                        showsNames: kind == .notes,
                         onPress: { pitch in
                             sampler.noteOn(pitch: pitch, velocity: 90)
                             pressed(Int(pitch))
@@ -112,10 +120,10 @@ struct NoteDrillScreen: View {
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("drillBack")
-            Text("Note reading")
+            Text(kind == .notes ? "Note reading" : "Finding keys")
                 .font(.headline)
             Spacer(minLength: 8)
-            Text(DrillLevels.name(drill?.level ?? 1))
+            Text(kind.name(drill?.level ?? 1))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("drillLevel")
@@ -180,6 +188,8 @@ struct NoteDrillScreen: View {
                             .accessibilityIdentifier("drillRetry")
                         Button("Back") { dismiss() }
                     }
+                } else if kind == .keys, let keysPrompt {
+                    keysPromptView(keysPrompt)
                 } else if let page, drill?.isShown == true || tint != nil {
                     DrillStaffView(page: page, tint: tint)
                         .accessibilityElement()
@@ -219,6 +229,27 @@ struct NoteDrillScreen: View {
         drill.answered == 0 ? 0 : Int((100 * Double(drill.rightFirstTry) / Double(drill.answered)).rounded())
     }
 
+    /// "F♯3", "Every E♭" in large type, with "2 of 4" while an "Every" prompt is being found.
+    private func keysPromptView(_ prompt: DrillPrompt) -> some View {
+        let token = promptToken
+        return VStack(spacing: 12) {
+            Text(prompt.display)
+                .font(.system(size: 56, weight: .semibold, design: .rounded))
+                .minimumScaleFactor(0.4)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(tint ?? .primary)
+                .accessibilityIdentifier("keysPrompt")
+            Text(prompt.together ? " " : "\(drill?.found.count ?? 0) of \(prompt.notes.count)")
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("keysFound")
+        }
+        .id(token)
+        .onAppear { drawn(prompt, token: token) }
+    }
+
     // MARK: - Summary
 
     private func summaryView(_ record: DrillRecord) -> some View {
@@ -241,7 +272,7 @@ struct NoteDrillScreen: View {
                     }
                     GridRow {
                         Text("Level reached").foregroundStyle(.secondary)
-                        Text(DrillLevels.name(record.endLevel))
+                        Text(kind.name(record.endLevel))
                     }
                 }
                 let missed = record.mostMissed(3)
@@ -277,9 +308,11 @@ struct NoteDrillScreen: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Play answer") {
-                guard let prompt = drill?.prompt else { return }
-                let chord = prompt.notes.map { UInt8($0.midi) }
-                fakePiano.play(.playAlong(name: "drill answer", chords: [chord], gapMs: 200, rollMs: 0))
+                guard let drill, let prompt = drill.prompt else { return }
+                let keys = prompt.notes.map(\.midi).filter { !drill.found.contains($0) }.map { UInt8($0) }
+                // An "Every" prompt's keys one by one, as they are found; any other prompt's together.
+                let chords = prompt.together ? [keys] : keys.map { [$0] }
+                fakePiano.play(.playAlong(name: "drill answer", chords: chords, gapMs: 200, rollMs: 0))
             }
             .accessibilityIdentifier("drillPlayAnswer")
             Button("Play wrong") {
@@ -307,6 +340,7 @@ struct NoteDrillScreen: View {
         summary = nil
         drill = nil
         page = nil
+        keysPrompt = nil
         renderError = nil
         youPlayed = nil
         tint = nil
@@ -320,8 +354,9 @@ struct NoteDrillScreen: View {
             : UInt64.random(in: 0...UInt64.max)
         let seconds = defaults.integer(forKey: "uiTestDrillSetSeconds")
         drill = NoteDrill(
-            startLevel: DrillRecord.startLevel(after: sets), seed: seed, weakNotes: DrillRecord.weakNotes(sets),
-            setMs: seconds > 0 ? Int64(seconds) * 1000 : NoteDrill.setMs)
+            startLevel: DrillRecord.startLevel(after: sets, kind: kind), seed: seed,
+            weakNotes: DrillRecord.weakNotes(sets), setMs: seconds > 0 ? Int64(seconds) * 1000 : NoteDrill.setMs,
+            kind: kind)
         await advance()
     }
 
@@ -330,15 +365,21 @@ struct NoteDrillScreen: View {
         guard var next = drill else { return }
         promptToken += 1
         page = nil
+        keysPrompt = nil
         tint = nil
         youPlayed = nil
-        guard next.next(at: Self.clockMs()) != nil else {
+        guard let prompt = next.next(at: Self.clockMs()) else {
             drill = next
             finish()
             return
         }
         drill = next
-        await engrave()
+        if kind == .keys {
+            // Shown as text: on screen once the view appears (drawn), never engraved.
+            keysPrompt = prompt
+        } else {
+            await engrave()
+        }
     }
 
     /// Engraves the open prompt and only then shows it: the first one starts the minute, so engraving takes no
@@ -357,6 +398,13 @@ struct NoteDrillScreen: View {
             guard token == promptToken else { return }
             renderError = error.localizedDescription
         }
+    }
+
+    /// The finding keys prompt prompt is on screen: its keys and time count from now; the first starts the minute.
+    private func drawn(_ prompt: DrillPrompt, token: Int) {
+        guard token == promptToken, drill?.prompt == prompt, drill?.isShown == false else { return }
+        nowMs = Self.clockMs()
+        drill?.shown(at: nowMs)
     }
 
     private func pressed(_ pitch: Int) {

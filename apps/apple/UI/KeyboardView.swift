@@ -7,6 +7,8 @@ struct KeyboardView: View {
     var highest: UInt8 = 96
     var height: CGFloat = 150
     var expected: Set<UInt8> = []
+    /// Off in the finding keys drill: no "C4" under the C keys, and VoiceOver says only white or black key.
+    var showsNames = true
     var onPress: (UInt8) -> Void
     var onRelease: (UInt8) -> Void
 
@@ -56,7 +58,7 @@ struct KeyboardView: View {
                     if expected.contains(pitch) {
                         Circle().fill(Color.orange).frame(width: 10, height: 10)
                     }
-                    if pitch % 12 == 0 {
+                    if showsNames, pitch % 12 == 0 {
                         Text("C\(Int(pitch) / 12 - 1)").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
@@ -72,7 +74,7 @@ struct KeyboardView: View {
                     }
             )
             .accessibilityElement()
-            .accessibilityLabel(Text(Self.name(of: pitch)))
+            .accessibilityLabel(showsNames ? Text(Self.name(of: pitch)) : black ? Text("Black key") : Text("White key"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 onPress(pitch)

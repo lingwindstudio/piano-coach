@@ -60,6 +60,8 @@ final class AppNavigation {
     var showDevices = false
     /// The note reading drill (A36), full screen over everything.
     var showDrill = false
+    /// The finding keys drill (A37), full screen over everything.
+    var showKeyDrill = false
 
     func show(_ section: AppSection) {
         self.section = section
@@ -123,7 +125,10 @@ struct AppShell: View {
             DevicesView()
         }
         .fullScreenCover(isPresented: $navigation.showDrill) {
-            NoteDrillScreen()
+            NoteDrillScreen(kind: .notes)
+        }
+        .fullScreenCover(isPresented: $navigation.showKeyDrill) {
+            NoteDrillScreen(kind: .keys)
         }
         .onChange(of: navigation.section) { _, _ in
             navigation.path = []
