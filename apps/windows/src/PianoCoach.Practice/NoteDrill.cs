@@ -6,7 +6,7 @@ public abstract record DrillAnswer
     /// <summary>No prompt is open, or the set is over.</summary>
     public sealed record Ignored : DrillAnswer;
 
-    /// <summary>A note of the chord; the rest are still to come.</summary>
+    /// <summary>A key of the prompt; the rest are still to come (a chord, a black-key group or an "Every" prompt).</summary>
     public sealed record ChordNote : DrillAnswer;
 
     /// <summary>A key that is not in the prompt; the prompt stays open.</summary>
@@ -16,7 +16,7 @@ public abstract record DrillAnswer
     public sealed record Right(DrillPrompt Prompt, long ResponseMs, bool FirstTry, int LevelChange) : DrillAnswer;
 }
 
-/// <summary>A finished note reading set as saved per profile (docs/ux.md "Note reading drill").</summary>
+/// <summary>A finished note reading or finding keys set as saved per profile (docs/ux.md "Note reading drill", "Keyboard geography drill").</summary>
 public sealed record DrillRecord(string Id, DateTimeOffset FinishedAt, int Answered, int RightFirstTry, long? MedianMs, int StartLevel, int EndLevel,
     IReadOnlyDictionary<string, int> Misses)
 {
@@ -30,7 +30,8 @@ public sealed record DrillRecord(string Id, DateTimeOffset FinishedAt, int Answe
 }
 
 /// <summary>
-/// One one-minute note reading set (docs/ux.md "Note reading drill"): chooses prompts, grades the keys played and adapts the level.
+/// One one-minute drill set (docs/ux.md "Note reading drill"; "Keyboard geography drill" with <see cref="KeyLevels"/>):
+/// chooses prompts from its levels, grades the keys played and adapts the level.
 /// Deterministic for a given <see cref="Random"/>; times are the caller's clock in ms.
 /// </summary>
 public sealed class NoteDrill
@@ -44,6 +45,7 @@ public sealed class NoteDrill
     public const int ComeBackWithin = 3;
 
     private readonly Random _random;
+    private readonly DrillBank _bank;
     private readonly long _setMs;
     private long? _startedAtMs;
     private long _shownAtMs;
@@ -51,6 +53,9 @@ public sealed class NoteDrill
     private string? _previous;
     private bool _missedThis;
     private readonly HashSet<int> _down = [];
+
+    // Keys of the open prompt found so far, held or not: an "Every" prompt is found one key at a time.
+    private readonly HashSet<int> _found = [];
     private readonly List<bool> _outcomes = [];
 
     // Missed prompts still to come back, by id, with the number of the last prompt they may be shown as. Each prompt is
@@ -60,15 +65,19 @@ public sealed class NoteDrill
     private readonly List<long> _times = [];
     private readonly Dictionary<string, int> _misses = [];
 
-    public NoteDrill(int startLevel = 1, Random? random = null, long setMs = SetMs)
+    public NoteDrill(int startLevel = 1, Random? random = null, long setMs = SetMs, DrillBank? bank = null)
     {
-        StartLevel = Math.Clamp(startLevel, 1, DrillLevels.Max);
+        _bank = bank ?? DrillLevels.Bank;
+        StartLevel = Math.Clamp(startLevel, 1, _bank.Max);
         Level = StartLevel;
         _random = random ?? new Random();
         _setMs = setMs;
     }
 
     public int StartLevel { get; }
+
+    /// <summary>The levels prompts come from: note reading unless given.</summary>
+    public DrillBank Bank => _bank;
 
     public int Level { get; private set; }
 
@@ -109,13 +118,14 @@ public sealed class NoteDrill
         _shownAtMs = nowMs;
         _missedThis = false;
         _down.Clear();
+        _found.Clear();
         return p;
     }
 
-    /// <summary>Half of the prompts, on average, from the current level's new notes, the rest from the whole range; never the one before.</summary>
+    /// <summary>Half of the prompts, on average, from the current level's new prompts, the rest from the whole range; never the one before.</summary>
     private DrillPrompt Choose()
     {
-        var pool = Level > 1 && _random.Next(2) == 0 ? DrillLevels.NewAt(Level) : DrillLevels.UpTo(Level);
+        var pool = Level > 1 && _random.Next(2) == 0 ? _bank.NewAt(Level) : _bank.UpTo(Level);
         var candidates = pool.Where(c => c.Id != _previous).ToList();
         return candidates[_random.Next(candidates.Count)];
     }
@@ -132,6 +142,12 @@ public sealed class NoteDrill
         {
             _missedThis = true;
             return new DrillAnswer.Wrong(pitch);
+        }
+
+        if (!p.Together)
+        {
+            // Found already: neither right nor a miss again.
+            return !_found.Add(pitch) ? new DrillAnswer.Ignored() : _found.IsSupersetOf(p.Pitches) ? Answer(p, nowMs) : new DrillAnswer.ChordNote();
         }
 
         _down.Add(pitch);
@@ -177,7 +193,7 @@ public sealed class NoteDrill
         }
 
         _outcomes.Add(first);
-        var change = Streak >= StreakUp && Level < DrillLevels.Max ? 1
+        var change = Streak >= StreakUp && Level < _bank.Max ? 1
             : _outcomes.TakeLast(Recent).Count(o => !o) >= MissesDown && Level > 1 ? -1
             : 0;
         if (change != 0)
