@@ -15,11 +15,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pianocoach.drill.DrillAnswer
+import pianocoach.drill.DrillBank
 import pianocoach.drill.DrillFile
+import pianocoach.drill.DrillLevels
 import pianocoach.drill.DrillNotation
 import pianocoach.drill.DrillNote
 import pianocoach.drill.DrillPrompt
 import pianocoach.drill.DrillRecord
+import pianocoach.drill.KeyLevels
 import pianocoach.drill.NoteDrill
 import pianocoach.input.KeyEvent
 import java.io.IOException
@@ -67,6 +70,8 @@ class DrillController(
     private val clockMs: () -> Long,
     private val wallClockMs: () -> Long,
     private val random: () -> Random = { Random.Default },
+    /** Note reading ([DrillLevels]), or keyboard geography ([KeyLevels]) whose prompts are named, not engraved. */
+    val bank: DrillBank = DrillLevels,
 ) {
     /** The length of a set; the app keeps one minute, tests may shorten it. */
     var setMs: Long = NoteDrill.SET_MS
@@ -150,7 +155,7 @@ class DrillController(
     fun start() {
         stop()
         val past = _sets.value
-        val d = NoteDrill(past.firstOrNull()?.endLevel ?: 1, random(), DrillFile.weakNotes(past), setMs)
+        val d = NoteDrill(past.firstOrNull()?.endLevel ?: 1, random(), DrillFile.weakNotes(past), setMs, bank)
         drill = d
         _ui.value = DrillUi(running = true, level = d.level, setMs = setMs, remainingMs = setMs, error = _ui.value.error)
         showNext(d)
@@ -213,7 +218,9 @@ class DrillController(
             }
             is KeyEvent.Released -> {
                 d.onReleased(key.pitch)
-                if (key.pitch in _ui.value.held) _ui.update { it.copy(held = it.held - key.pitch) }
+                // The keys of an "Every" prompt stay found once played.
+                val together = _ui.value.prompt?.together != false
+                if (together && key.pitch in _ui.value.held) _ui.update { it.copy(held = it.held - key.pitch) }
             }
         }
     }
@@ -222,7 +229,7 @@ class DrillController(
     fun onDrawn(prompt: DrillPrompt) {
         val d = drill ?: return
         val ui = _ui.value
-        if (d.prompt !== prompt || ui.prompt !== prompt || ui.svg == null || ui.ready) return
+        if (d.prompt !== prompt || ui.prompt !== prompt || (prompt.clef != null && ui.svg == null) || ui.ready) return
         val now = clockMs()
         d.shown(now)
         _ui.update { it.copy(ready = true, remainingMs = d.remainingMs(now)) }
@@ -264,6 +271,8 @@ class DrillController(
         }
         feedbackJob?.cancel()
         _ui.update { it.copy(prompt = p, svg = null, ready = false, held = emptySet(), feedback = null, level = d.level) }
+        // A named prompt has nothing to engrave: it is ready once the UI shows it.
+        if (p.clef == null) return
         step =
             scope.launch {
                 val svg =

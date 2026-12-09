@@ -40,23 +40,29 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import com.caverock.androidsvg.RenderOptions
 import com.caverock.androidsvg.SVG
 import io.github.lingshf.pianocoach.input.ConnectionState
+import io.github.lingshf.pianocoach.practice.DrillController
 import io.github.lingshf.pianocoach.practice.DrillFeedback
 import io.github.lingshf.pianocoach.practice.DrillUi
 import kotlinx.coroutines.CancellationException
+import pianocoach.drill.DrillBank
 import pianocoach.drill.DrillLevels
 import pianocoach.drill.DrillNotation
 import pianocoach.drill.DrillPrompt
 import pianocoach.drill.DrillRecord
+import pianocoach.drill.KeyLevels
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -64,8 +70,11 @@ import kotlin.math.roundToInt
 private const val RIGHT_COLOR = "#2E9E48"
 private const val WRONG_COLOR = "#C0463E"
 
-/** "92 % · 1.4 s · Bass": a finished set on Home and in History. */
-fun drillLine(record: DrillRecord): String = "${record.accuracyPercent} % · ${seconds(record.medianMs)} · ${DrillLevels.name(record.endLevel)}"
+/** "92 % · 1.4 s · Bass": a finished set of [bank]'s drill on Home and in History. */
+fun drillLine(
+    record: DrillRecord,
+    bank: DrillBank = DrillLevels,
+): String = "${record.accuracyPercent} % · ${seconds(record.medianMs)} · ${bank.name(record.endLevel)}"
 
 private fun seconds(ms: Long?) = ms?.let { String.format(Locale.US, "%.1f s", it / 1000.0) } ?: "–"
 
@@ -81,15 +90,22 @@ fun drillCss(
         append(" { fill: $color; stroke: $color; color: $color; }\n")
     }
 
-/** The note reading drill, full screen like the practice screen (docs/ux.md "Note reading drill"). */
+/**
+ * A drill, full screen like the practice screen: note reading (docs/ux.md "Note reading drill") or,
+ * for [AppCore.keys], finding keys (docs/ux.md "Keyboard geography drill").
+ */
 @Composable
 fun DrillScreen(
     core: AppCore,
     connection: ConnectionState,
     wide: Boolean,
     compactHeight: Boolean,
+    drill: DrillController = core.drill,
 ) {
-    val ui by core.drill.ui.collectAsState()
+    val ui by drill.ui.collectAsState()
+    val bank = drill.bank
+    val keys = drill === core.keys
+    val again = if (keys) core::startKeys else core::startDrill
     val connected = connection is ConnectionState.Connected
     var keyboardChoice by rememberSaveable(connected) { mutableStateOf<Boolean?>(null) }
     val showKeyboard = keyboardChoice ?: !connected
@@ -101,11 +117,11 @@ fun DrillScreen(
             IconButton(onClick = core::back, modifier = Modifier.testTag("back")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("Note reading", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(if (keys) "Finding keys" else "Note reading", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             AssistChip(
                 onClick = {},
                 enabled = false,
-                label = { Text(DrillLevels.name(ui.level)) },
+                label = { Text(bank.name(ui.level)) },
                 modifier = Modifier.padding(horizontal = 4.dp).testTag("drillLevel"),
             )
             val (label, dot) = pianoStatus(connection)
@@ -124,11 +140,11 @@ fun DrillScreen(
                 modifier = Modifier.testTag("keyboardToggle"),
             ) { Icon(KeyboardIcon, contentDescription = if (showKeyboard) "Hide keyboard" else "Show keyboard") }
         }
-        ui.error?.let { Banner(it, "OK", core.drill::dismissError, tag = "drillError") }
+        ui.error?.let { Banner(it, "OK", drill::dismissError, tag = "drillError") }
         val summary = ui.summary
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             if (summary != null) {
-                DrillSummary(summary, onAgain = core::startDrill, onBack = core::back)
+                DrillSummary(summary, bank, onAgain = again, onBack = core::back)
             } else if (!ui.running) {
                 // The set stopped because its note could not be drawn; the banner above says so.
                 Column(
@@ -139,19 +155,23 @@ fun DrillScreen(
                     Text("This set stopped and was not kept.", style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(onClick = core::back, modifier = Modifier.testTag("drillStoppedBack")) { Text("Back") }
-                        Button(onClick = core::startDrill, modifier = Modifier.testTag("drillTryAgain")) { Text("Try again") }
+                        Button(onClick = again, modifier = Modifier.testTag("drillTryAgain")) { Text("Try again") }
                     }
                 }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DrillStaff(
-                        ui,
-                        onDrawn = core.drill::onDrawn,
-                        onFailed = core.drill::onDrawFailed,
-                        modifier = Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth(),
-                    )
+                    if (keys) {
+                        KeysPrompt(ui, onDrawn = drill::onDrawn)
+                    } else {
+                        DrillStaff(
+                            ui,
+                            onDrawn = drill::onDrawn,
+                            onFailed = drill::onDrawFailed,
+                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth(),
+                        )
+                    }
                     Text(
-                        ui.feedback?.playedName?.let { "You played $it" } ?: "",
+                        ui.feedback?.playedName?.let { "You played ${DrillPrompt.display(it)}" } ?: "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("drillPlayed"),
@@ -175,7 +195,7 @@ fun DrillScreen(
             }
         }
         if (showKeyboard && summary == null) {
-            val pitches = remember(ui.level) { DrillLevels.upTo(ui.level).flatMap { it.pitches } }
+            val pitches = remember(bank, ui.level) { bank.upTo(ui.level).flatMap { it.pitches } }
             PianoKeyboard(
                 range = keyboardRangeFor(pitches, if (wide) 4 else 2),
                 // The keys never give the answer away; they show only chord notes already held and a miss.
@@ -197,6 +217,42 @@ fun DrillScreen(
                         ).testTag("keyboard"),
             )
         }
+    }
+}
+
+/**
+ * A named prompt in large type ("F♯3", "Every E♭"), with "2 of 4" while an "Every" prompt is being
+ * found. Tells the drill once it is on screen ([onDrawn]): its keys and time count from then.
+ */
+@Composable
+private fun KeysPrompt(
+    ui: DrillUi,
+    onDrawn: (DrillPrompt) -> Unit,
+) {
+    val prompt = ui.prompt
+    LaunchedEffect(prompt) {
+        if (prompt == null) return@LaunchedEffect
+        withFrameNanos {}
+        onDrawn(prompt)
+    }
+    val color =
+        ui.feedback?.let { if (it.right) Color(RIGHT_COLOR.toColorInt()) else Color(WRONG_COLOR.toColorInt()) }
+            ?: MaterialTheme.colorScheme.onSurface
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            prompt?.display.orEmpty(),
+            style = MaterialTheme.typography.displayMedium,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("keysPrompt"),
+        )
+        val every = prompt?.takeIf { !it.together }
+        Text(
+            every?.let { "${ui.held.size} of ${it.notes.size}" } ?: "",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("keysFound"),
+        )
     }
 }
 
@@ -284,6 +340,7 @@ private fun render(
 @Composable
 private fun DrillSummary(
     record: DrillRecord,
+    bank: DrillBank,
     onAgain: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -293,12 +350,12 @@ private fun DrillSummary(
             SummaryRow("Answered", "${record.answered}")
             SummaryRow("Right at the first try", if (record.answered == 0) "–" else "${record.accuracyPercent} %")
             SummaryRow("Median time", seconds(record.medianMs))
-            SummaryRow("Level reached", DrillLevels.name(record.endLevel))
+            SummaryRow("Level reached", bank.name(record.endLevel))
             val missed = record.mostMissed(3)
             if (missed.isNotEmpty()) {
                 HorizontalDivider()
                 Text("Missed most", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(missed.joinToString("   ") { (note, n) -> "$note · $n" }, modifier = Modifier.testTag("drillMissed"))
+                Text(missed.joinToString("   ") { (note, n) -> "${DrillPrompt.display(note)} · $n" }, modifier = Modifier.testTag("drillMissed"))
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 OutlinedButton(onClick = onBack, modifier = Modifier.testTag("drillBack")) { Text("Back") }
@@ -319,21 +376,28 @@ private fun SummaryRow(
     }
 }
 
-/** Home's Note reading card: the last set and Start a set. */
+/** Home's Note reading card, or with [keys] its Finding keys card: the last set and Start a set. */
 @Composable
 fun DrillCard(
     last: DrillRecord?,
     onStart: () -> Unit,
+    keys: Boolean = false,
 ) {
-    Card(Modifier.fillMaxWidth().testTag("drillCard")) {
+    val tag = if (keys) "keys" else "drill"
+    Card(Modifier.fillMaxWidth().testTag("${tag}Card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Note reading", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                last?.let(::drillLine) ?: "One minute of single notes and chords to read and play.",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.testTag("drillLast"),
+                if (keys) "Finding keys" else "Note reading",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onStart, modifier = Modifier.testTag("startDrill")) { Text("Start a set") }
+            Text(
+                last?.let { drillLine(it, if (keys) KeyLevels else DrillLevels) }
+                    ?: if (keys) "One minute of keys to find by name, without a score." else "One minute of single notes and chords to read and play.",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.testTag("${tag}Last"),
+            )
+            OutlinedButton(onClick = onStart, modifier = Modifier.testTag(if (keys) "startKeys" else "startDrill")) { Text("Start a set") }
         }
     }
 }

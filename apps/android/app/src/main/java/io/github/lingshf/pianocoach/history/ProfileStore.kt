@@ -24,7 +24,10 @@ interface ProfileStore {
     /** The note reading sets of one profile (AN40); no other profile reads or writes them. */
     fun drills(id: String): DrillStore
 
-    /** Removes the history, the practice settings and the note reading sets of a deleted profile. */
+    /** The keyboard geography sets of one profile (AN41), kept apart from its note reading sets. */
+    fun keyDrills(id: String): DrillStore
+
+    /** Removes the history, the practice settings and the drill sets of a deleted profile. */
     suspend fun deleteHistory(id: String)
 }
 
@@ -51,10 +54,15 @@ class MemoryProfileStore(
 
     override fun drills(id: String) = drills.getOrPut(id) { MemoryDrillStore() }
 
+    val keyDrills = mutableMapOf<String, MemoryDrillStore>()
+
+    override fun keyDrills(id: String) = keyDrills.getOrPut(id) { MemoryDrillStore() }
+
     override suspend fun deleteHistory(id: String) {
         histories.remove(id)
         settings.remove(id)
         drills.remove(id)
+        keyDrills.remove(id)
     }
 }
 
@@ -66,8 +74,8 @@ class MemoryProfileStore(
  * - A list that cannot be read is set aside (`profiles.json.unreadable…`) and rebuilt from the
  *   history files on disk, so every profile's history stays reachable. A missing list with
  *   history files on disk (a rebuild whose write failed) is rebuilt the same way.
- * - Each profile's practice settings are in `settings-<id>.json` and its note reading sets in
- *   `drills-<id>.json`, both removed with its history.
+ * - Each profile's practice settings are in `settings-<id>.json`, its note reading sets in
+ *   `drills-<id>.json` and its keyboard geography sets in `keys-<id>.json`, all removed with its history.
  * - A history file is never removed because its profile is not listed; a deleted profile's file
  *   goes after the list without it is saved, so a failed save never loses a listed history.
  */
@@ -151,11 +159,19 @@ class FileProfileStore(
 
     private fun settingsFile(id: String) = File(dir, "settings-${historyFile(id).name.removePrefix("history-")}")
 
-    private val drillStores = mutableMapOf<String, FileDrillStore>()
+    /** By file: one store per drill file, so a deletion can retire the store a pending save writes through. */
+    private val drillStores = mutableMapOf<File, FileDrillStore>()
 
-    override fun drills(id: String): DrillStore = synchronized(drillStores) { drillStores.getOrPut(id) { FileDrillStore(drillsFile(id), io) } }
+    private fun drillStore(file: File): DrillStore = synchronized(drillStores) { drillStores.getOrPut(file) { FileDrillStore(file, io) } }
 
-    private fun drillsFile(id: String) = File(dir, "drills-${historyFile(id).name.removePrefix("history-")}")
+    override fun drills(id: String): DrillStore = drillStore(drillFile("drills", id))
+
+    override fun keyDrills(id: String): DrillStore = drillStore(drillFile("keys", id))
+
+    private fun drillFile(
+        prefix: String,
+        id: String,
+    ) = File(dir, "$prefix-${historyFile(id).name.removePrefix("history-")}")
 
     override suspend fun deleteHistory(id: String) {
         withContext(io) {
@@ -164,13 +180,15 @@ class FileProfileStore(
             // Settings are only conveniences: one left behind is harmless and never read by another profile.
             settingsFile(id).delete()
             // A drill save still on its way for this profile must not write the file again.
-            val drills = synchronized(drillStores) { drillStores.remove(id) }
-            if (drills == null) {
-                drillsFile(id).delete()
-            } else {
-                synchronized(drills.lock) {
-                    drills.retired = true
-                    drillsFile(id).delete()
+            for (file in listOf(drillFile("drills", id), drillFile("keys", id))) {
+                val store = synchronized(drillStores) { drillStores.remove(file) }
+                if (store == null) {
+                    file.delete()
+                } else {
+                    synchronized(store.lock) {
+                        store.retired = true
+                        file.delete()
+                    }
                 }
             }
         }

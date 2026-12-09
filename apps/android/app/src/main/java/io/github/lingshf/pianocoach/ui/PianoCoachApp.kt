@@ -67,6 +67,7 @@ fun PianoCoachScreen(
     val scanError by midi.scanError.collectAsState()
     val history by core.history.collectAsState()
     val drillSets by core.drill.sets.collectAsState()
+    val keySets by core.keys.sets.collectAsState()
 
     val context = LocalContext.current
     val licenseDocs = remember(context) { LicenseDocs(context.assets) }
@@ -142,6 +143,8 @@ fun PianoCoachScreen(
                         )
                     } else if (state.screen == Screen.DRILL) {
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
+                    } else if (state.screen == Screen.KEYS) {
+                        DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp, drill = core.keys)
                     } else if (state.screen == Screen.DETAIL) {
                         NavigationShell(state.detailBack, rail, core::navigate) { m ->
                             Column(m) {
@@ -202,7 +205,7 @@ fun PianoCoachScreen(
                                         HistoryOverview(history, onOpen = { id, t ->
                                             historyScore = id
                                             historyTitle = t
-                                        }, modifier = body, drills = drillSets)
+                                        }, modifier = body, drills = drillSets, keys = keySets)
                                     Screen.SETTINGS ->
                                         SettingsScreen(
                                             piano = { inputPanel(Modifier.fillMaxWidth()) },
@@ -224,6 +227,8 @@ fun PianoCoachScreen(
                                             modifier = body,
                                             lastDrill = drillSets.firstOrNull(),
                                             onStartDrill = core::startDrill,
+                                            lastKeys = keySets.firstOrNull(),
+                                            onStartKeys = core::startKeys,
                                         )
                                 }
                             }

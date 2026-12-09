@@ -181,7 +181,12 @@ class MidiInput(
     private val lifecycle = ConnectionLifecycle<OpenConnection>()
     private val gate get() = lifecycle.gate
 
-    private val deviceCallback =
+    // MidiManager keys its listeners by callback, so the legacy and the UMP registrations each need their own
+    // object; registering one object twice leaks a system listener that close() can no longer unregister.
+    private val deviceCallback = newDeviceCallback()
+    private val umpDeviceCallback = newDeviceCallback()
+
+    private fun newDeviceCallback() =
         object : MidiManager.DeviceCallback() {
             override fun onDeviceAdded(device: MidiDeviceInfo) = refreshAttached()
 
@@ -198,7 +203,7 @@ class MidiInput(
             @Suppress("DEPRECATION")
             it.registerDeviceCallback(deviceCallback, handler)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                it.registerDeviceCallback(MidiManager.TRANSPORT_UNIVERSAL_MIDI_PACKETS, { r -> handler.post(r) }, deviceCallback)
+                it.registerDeviceCallback(MidiManager.TRANSPORT_UNIVERSAL_MIDI_PACKETS, { r -> handler.post(r) }, umpDeviceCallback)
             }
             refreshAttached()
         }
@@ -467,6 +472,7 @@ class MidiInput(
         // Synchronously: quitSafely drops the delayed pairing/check timeouts that would clean up.
         ble.cancelAll()
         midi?.unregisterDeviceCallback(deviceCallback)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) midi?.unregisterDeviceCallback(umpDeviceCallback)
         handlerThread.quitSafely()
     }
 
