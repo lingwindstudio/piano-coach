@@ -249,22 +249,17 @@ public class ScoreImportTests
         Assert.Equal(expected, ScoreImport.StoredName(original, ["Ode.musicxml", "ODE 2.musicxml"]));
 
     [Fact]
-    public async Task OverwriteWaitsOutAProgramBrieflyReadingTheStoredScore()
+    public void OverwriteWaitsOutAProgramBrieflyReadingTheStoredScore()
     {
         var dir = Directory.CreateTempSubdirectory("pc-overwrite-").FullName;
         try
         {
             var path = Path.Combine(dir, "Ode.musicxml");
             File.WriteAllText(path, "old");
-            var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var released = Task.Run(async () =>
+            using (new BriefReader(path))
             {
-                await Task.Delay(300);
-                await reader.DisposeAsync();
-            });
-
-            ScoreImport.Overwrite(path, "new");
-            await released;
+                ScoreImport.Overwrite(path, "new");
+            }
 
             Assert.Equal("new", File.ReadAllText(path));
             Assert.Equal([path], Directory.GetFiles(dir));

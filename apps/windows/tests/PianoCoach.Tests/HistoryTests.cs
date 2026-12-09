@@ -28,15 +28,10 @@ public sealed class HistoryTests : IDisposable
     {
         using var store = new HistoryStore(HistoryPath);
         await store.UpdateAsync(_ => [Entry("first", 1)]);
-        var reader = new FileStream(HistoryPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var released = Task.Run(async () =>
+        using (new BriefReader(HistoryPath))
         {
-            await Task.Delay(300);
-            await reader.DisposeAsync();
-        });
-
-        await store.UpdateAsync(l => [.. l, Entry("second", 2)]);
-        await released;
+            await store.UpdateAsync(l => [.. l, Entry("second", 2)]);
+        }
 
         Assert.Equal(["first", "second"], PracticeHistory.Decode(File.ReadAllText(HistoryPath)).Select(e => e.Id).Order());
         Assert.Equal([HistoryPath], Directory.GetFiles(_dir));
