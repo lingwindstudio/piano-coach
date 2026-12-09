@@ -93,6 +93,9 @@ class EarController(
 
     /** Playing the phrase, or waiting to show the next one. */
     private var step: Job? = null
+
+    /** The app went to the background while a set was waiting for the profile's sets: its first phrase waits for Replay. */
+    private var startInterrupted = false
     private var engraving: Job? = null
     private var feedbackJob: Job? = null
 
@@ -158,23 +161,25 @@ class EarController(
                 if (token != storeToken) return@launch
                 if (loaded) {
                     step = null
-                    begin()
+                    begin(play = !startInterrupted)
                 } else {
                     _ui.update { EarUi(error = it.error ?: READ_ERROR) }
                 }
             }
     }
 
-    private fun begin() {
+    private fun begin(play: Boolean = true) {
+        startInterrupted = false
         val d = EarDrill(_sets.value.firstOrNull()?.endLevel ?: 1, random())
         drill = d
         _ui.value = EarUi(running = true, level = d.level, error = _ui.value.error)
-        showNext(d)
+        showNext(d, play)
     }
 
     /** Leaves the drill; a set still running keeps nothing, and a phrase playing stops. */
     fun stop() {
         drill = null
+        startInterrupted = false
         step?.cancel()
         engraving?.cancel()
         feedbackJob?.cancel()
@@ -196,12 +201,17 @@ class EarController(
 
     /**
      * The app went to the background: a phrase playing (or about to) stops and is not resumed by itself; the
-     * player taps Replay to hear it. An answer already open is left as it is.
+     * player taps Replay to hear it. An answer already open is left as it is. A set still waiting for the profile's
+     * sets keeps waiting, but its first phrase then waits for Replay too.
      */
     fun interrupt() {
-        val d = drill ?: return
         val s = step ?: return
         if (!s.isActive) return
+        val d = drill
+        if (d == null) {
+            startInterrupted = true
+            return
+        }
         s.cancel()
         step = null
         if (d.phrase == null) showNext(d, play = false) else _ui.update { it.copy(listening = false, interrupted = true, count = 0) }
