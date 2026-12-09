@@ -45,9 +45,22 @@ public static class PcWin {
   public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, out uint pid);
+  [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
+  // Keeps the display on and the session from locking for idleness while the run lasts (UI Automation is not user input).
+  public static void KeepAwake() { SetThreadExecutionState(0x80000003 /* CONTINUOUS | SYSTEM_REQUIRED | DISPLAY_REQUIRED */); }
+  // Real key presses and clicks go to the lock screen while the session is locked, so a step using them fails here, saying why.
+  public static void NeedDesktop() {
+    uint pid; ThreadOf(GetForegroundWindow(), out pid);
+    string name = null;
+    try { if (pid != 0) name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch (ArgumentException) { }
+    if (name == "LockApp") throw new InvalidOperationException("The Windows session is locked: this test sends real key presses and mouse clicks, so run it on an unlocked desktop.");
+  }
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   // A real key press and release (W17), delivered to the foreground window like typing.
   public static void Tap(char key, int holdMs) {
+    NeedDesktop();
     keybd_event((byte)key, 0, 0, UIntPtr.Zero);
     System.Threading.Thread.Sleep(holdMs);
     keybd_event((byte)key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
@@ -55,6 +68,7 @@ public static class PcWin {
   [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint mapType);
   // A letter key as an input method (Chinese Pinyin) hands it on: VK_PROCESSKEY with the physical key's scan code.
   public static void TapIme(char key, int holdMs) {
+    NeedDesktop();
     var scan = (byte)MapVirtualKeyW(key, 0 /* MAPVK_VK_TO_VSC */);
     keybd_event(0xE5, scan, 0, UIntPtr.Zero);
     System.Threading.Thread.Sleep(holdMs);
@@ -64,6 +78,7 @@ public static class PcWin {
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
   // A real left click at a screen point (physical pixels), like a user with a mouse.
   public static void ClickAt(int x, int y) {
+    NeedDesktop();
     SetCursorPos(x, y); System.Threading.Thread.Sleep(100);
     mouse_event(2 /* LEFTDOWN */, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
     mouse_event(4 /* LEFTUP */, 0, 0, 0, UIntPtr.Zero);
@@ -115,6 +130,8 @@ public static class PcWin {
 '@
 $AE = [System.Windows.Automation.AutomationElement]
 $PC = [System.Windows.Automation.PropertyCondition]
+[PcWin]::KeepAwake()
+[PcWin]::NeedDesktop()
 New-Item -ItemType Directory -Force $Shots | Out-Null
 
 function Wait-Until([scriptblock]$Condition, [int]$Seconds, [string]$What) {
