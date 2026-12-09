@@ -137,6 +137,9 @@ public static class Takes
     }
 
     /// <summary>The <see cref="Take"/> invariant: in time order from 0, values in range, every On closed by a later Off, the pedal up at the end.</summary>
+    /// <summary>The latest event time (about 74 hours): a standard MIDI file delta time has at most 4 bytes.</summary>
+    public const long MaxTimeMs = 0x0FFFFFFF;
+
     public static bool IsWellFormed(IReadOnlyList<TakeEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
@@ -145,7 +148,7 @@ public static class Takes
         var pedal = 0;
         foreach (var e in events)
         {
-            if (e.TimeMs < last)
+            if (e.TimeMs < last || e.TimeMs > MaxTimeMs)
             {
                 return false;
             }
