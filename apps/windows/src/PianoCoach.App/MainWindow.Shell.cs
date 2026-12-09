@@ -118,7 +118,7 @@ public sealed partial class MainWindow
             Screen.Records => "记录",
             Screen.Settings => "设置",
             Screen.Practice or Screen.Detail => PracticeTitle(),
-            Screen.Drill => "Note reading",
+            Screen.Drill => Track.Title,
             _ => "首页",
         };
         if (screen != Screen.Practice)

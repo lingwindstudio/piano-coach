@@ -330,8 +330,8 @@ public sealed partial class MainWindow : Window
                     Title = "Practice not saved",
                     Content = new TextBlock
                     {
-                        Text = (unsaved.Count > 1 ? $"{unsaved.Count} practices and note reading sets"
-                                : unsaved[0] is PendingDrillSave ? "This note reading set" : "This practice")
+                        Text = (unsaved.Count > 1 ? $"{unsaved.Count} practices and drill sets"
+                                : unsaved[0] is PendingDrillSave d ? $"This {TrackOf(d.Store)?.What ?? "drill"} set" : "This practice")
                             + $" could not be saved to {string.Join(" and ", unsaved.Select(OwnerOf).Distinct())}'s history. "
                             + string.Join(" ", unsaved.Select(u => u.Error).Distinct()),
                         TextWrapping = TextWrapping.Wrap,

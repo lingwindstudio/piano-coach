@@ -84,6 +84,9 @@ public sealed class NoteDrill
     /// <summary>The prompt on screen; null before the first, between answers and after the set.</summary>
     public DrillPrompt? Prompt { get; private set; }
 
+    /// <summary>How many keys of the open prompt are found: held down together, or found one at a time for an "Every" prompt.</summary>
+    public int Found => Prompt is null ? 0 : Prompt.Together ? _down.Count : _found.Count;
+
     /// <summary>How many prompts have been shown (the first is 1).</summary>
     public int Shown => _shown;
 
