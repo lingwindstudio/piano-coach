@@ -36,6 +36,11 @@ public sealed class ProfileStore(string dir) : IDisposable
 
     private IEnumerable<string> DrillPaths(string id) => [DrillPath(id), KeysPath(id)];
 
+    /// <summary>The folder of the profile's takes (<see cref="TakeStore"/>).</summary>
+    public string TakesDir(Profile profile) => TakesDir(profile.Id);
+
+    private string TakesDir(string id) => Path.Combine(Dir, $"takes-{id}");
+
     public Task<ProfileState> LoadAsync() => RunAsync(null);
 
     /// <summary>Adds a profile; throws <see cref="ArgumentException"/> if it is not allowed.</summary>
@@ -46,7 +51,7 @@ public sealed class ProfileStore(string dir) : IDisposable
     public Task<ProfileState> ChangeAsync(string id, string name, string avatar) =>
         RunAsync(list => Profiles.Change(list, id, name, avatar));
 
-    /// <summary>Deletes a profile, its practice history and its note reading and finding keys sets.</summary>
+    /// <summary>Deletes a profile, its practice history, its note reading and finding keys sets and its takes.</summary>
     public Task<ProfileState> DeleteAsync(string id) =>
         RunAsync(list => Profiles.Remove(list, id), deleted: id);
 
@@ -107,6 +112,8 @@ public sealed class ProfileStore(string dir) : IDisposable
                 {
                     DrillStore.Retire(drill);
                 }
+
+                TakeStore.Retire(TakesDir(id));
                 if (File.Exists(path))
                 {
                     File.Move(path, moved, overwrite: true);
@@ -122,6 +129,7 @@ public sealed class ProfileStore(string dir) : IDisposable
                     DrillStore.Unretire(drill);
                 }
 
+                TakeStore.Unretire(TakesDir(id));
                 throw;
             }
 
@@ -129,6 +137,8 @@ public sealed class ProfileStore(string dir) : IDisposable
             {
                 DrillStore.Purge(drill);
             }
+
+            TakeStore.Purge(TakesDir(id));
 
             try
             {
@@ -155,6 +165,11 @@ public sealed class ProfileStore(string dir) : IDisposable
         foreach (var path in list.SelectMany(p => DrillPaths(p.Id)))
         {
             DrillStore.Unretire(path);
+        }
+
+        foreach (var profile in list)
+        {
+            TakeStore.Unretire(TakesDir(profile.Id));
         }
 
         foreach (var path in list.Select(HistoryPath))
