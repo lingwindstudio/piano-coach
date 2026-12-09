@@ -35,6 +35,12 @@ class FileDrillStore(
     private val file: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : DrillStore {
+    /** Guards the file against a save landing after its profile was deleted. */
+    internal val lock = Any()
+
+    /** Set, under [lock], when the profile is deleted: no save writes the file again. */
+    internal var retired = false
+
     override suspend fun load(): List<DrillRecord> =
         withContext(io) {
             if (!file.exists()) return@withContext emptyList()
@@ -52,12 +58,15 @@ class FileDrillStore(
 
     override suspend fun save(sets: List<DrillRecord>) =
         withContext(io) {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(DrillFile.encode(sets))
-            if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) {
-                tmp.delete()
-                throw IOException("Could not save the note reading set")
+            synchronized(lock) {
+                if (retired) return@withContext
+                file.parentFile?.mkdirs()
+                val tmp = File(file.path + ".tmp")
+                tmp.writeText(DrillFile.encode(sets))
+                if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) {
+                    tmp.delete()
+                    throw IOException("Could not save the note reading set")
+                }
             }
         }
 }

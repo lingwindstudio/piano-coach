@@ -24,6 +24,20 @@ public sealed class HistoryTests : IDisposable
         new(id, score, "A", PracticeMode.Wait, "Both", null, 3, null, 3, 3, true, 1, 0, null, 60_000, T0.AddMinutes(minutes));
 
     [Fact]
+    public async Task ASaveWaitsOutAProgramBrieflyReadingTheHistory()
+    {
+        using var store = new HistoryStore(HistoryPath);
+        await store.UpdateAsync(_ => [Entry("first", 1)]);
+        using (new BriefReader(HistoryPath))
+        {
+            await store.UpdateAsync(l => [.. l, Entry("second", 2)]);
+        }
+
+        Assert.Equal(["first", "second"], PracticeHistory.Decode(File.ReadAllText(HistoryPath)).Select(e => e.Id).Order());
+        Assert.Equal([HistoryPath], Directory.GetFiles(_dir));
+    }
+
+    [Fact]
     public async Task AFailedPendingSaveKeepsTheReportAndARetrySavesItOnce()
     {
         Directory.CreateDirectory(HistoryPath); // every write to the history fails

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pianocoach.drill.DrillAnswer
 import pianocoach.drill.DrillFile
 import pianocoach.drill.DrillNotation
@@ -21,6 +23,7 @@ import pianocoach.drill.DrillRecord
 import pianocoach.drill.NoteDrill
 import pianocoach.input.KeyEvent
 import java.io.IOException
+import java.util.IdentityHashMap
 import kotlin.random.Random
 
 /** How the last key played on the open prompt went: tints its notes and, for a miss, names the key. */
@@ -35,9 +38,9 @@ data class DrillUi(
     val running: Boolean = false,
     val level: Int = 1,
     val prompt: DrillPrompt? = null,
-    /** The prompt engraved by Verovio; null while it engraves or where it cannot (the label is shown instead). */
+    /** The prompt engraved by Verovio; null while it engraves. */
     val svg: String? = null,
-    /** Keys are graded only once the prompt is on screen. */
+    /** Keys are graded, and the minute runs, only once the prompt is drawn on screen ([DrillController.onDrawn]). */
     val ready: Boolean = false,
     val answered: Int = 0,
     val rightFirstTry: Int = 0,
@@ -77,32 +80,70 @@ class DrillController(
     val sets: StateFlow<List<DrillRecord>> = _sets.asStateFlow()
 
     private var store: DrillStore? = null
+    private var storeId: String? = null
     private var storeToken = 0
+
+    /** Whether [_sets] holds everything in [store]: until then a finished set is saved only after reading it again. */
+    private var loaded = false
+
+    /** Per store: what is still to be saved and what was saved last, so saves never roll each other back. */
+    private class Saving {
+        val lock = Mutex()
+
+        /** Finished sets not yet written; kept through failed reads and writes until one succeeds. */
+        val pending = mutableListOf<DrillRecord>()
+
+        /** What this controller last wrote, or null before the first write. */
+        var committed: List<DrillRecord>? = null
+    }
+
+    private val saving = IdentityHashMap<DrillStore, Saving>()
+
+    /** Saves still on their way, by profile: [forget] cancels them when that profile is deleted. */
+    private val saves = mutableMapOf<String?, MutableSet<Job>>()
     private var drill: NoteDrill? = null
     private var ticker: Job? = null
     private var step: Job? = null
     private var feedbackJob: Job? = null
 
-    /** Shows [store]'s sets: the active profile's, or none when no profile is active. Stops a running set. */
-    fun setStore(store: DrillStore?) {
+    /**
+     * Shows [store]'s sets: profile [profileId]'s, or none when no profile is active. Stops a running set.
+     */
+    fun setStore(
+        store: DrillStore?,
+        profileId: String? = null,
+    ) {
         stop()
         this.store = store
+        storeId = profileId
+        loaded = false
         _sets.value = emptyList()
         val token = ++storeToken
         if (store == null) return
         scope.launch {
-            val loaded =
+            val read =
                 try {
                     store.load()
                 } catch (e: UnreadableHistoryException) {
-                    if (token == storeToken) _ui.update { it.copy(error = e.message) }
+                    if (token != storeToken) return@launch
+                    // A file moved aside leaves nothing to keep: from here on, empty is the truth.
+                    loaded = e.setAside
+                    _ui.update { it.copy(error = e.message) }
                     return@launch
                 } catch (e: IOException) {
                     if (token == storeToken) _ui.update { it.copy(error = "The note reading sets could not be read") }
                     return@launch
                 }
-            if (token == storeToken) _sets.value = loaded
+            if (token != storeToken) return@launch
+            loaded = true
+            // A set may have finished while reading: keep it alongside what was read.
+            _sets.value = merge(_sets.value, read)
         }
+    }
+
+    /** Profile [profileId] is being deleted: a save still on its way for it is dropped, not written. */
+    fun forget(profileId: String) {
+        saves.remove(profileId)?.forEach { it.cancel() }
     }
 
     /** Starts a set at the level the last one ended on, with its weak notes coming back more. */
@@ -111,12 +152,14 @@ class DrillController(
         val past = _sets.value
         val d = NoteDrill(past.firstOrNull()?.endLevel ?: 1, random(), DrillFile.weakNotes(past), setMs)
         drill = d
-        _ui.value = DrillUi(running = true, level = d.level, setMs = setMs, remainingMs = setMs)
+        _ui.value = DrillUi(running = true, level = d.level, setMs = setMs, remainingMs = setMs, error = _ui.value.error)
         showNext(d)
         ticker =
             scope.launch {
                 while (isActive && drill === d) {
                     delay(TICK_MS)
+                    // The minute starts once the first prompt is on screen.
+                    if (!d.started) continue
                     val now = clockMs()
                     if (d.isOver(now)) {
                         finish(d)
@@ -175,6 +218,22 @@ class DrillController(
         }
     }
 
+    /** The UI drew [prompt]'s engraving: keys count from now, and the first prompt starts the minute. */
+    fun onDrawn(prompt: DrillPrompt) {
+        val d = drill ?: return
+        val ui = _ui.value
+        if (d.prompt !== prompt || ui.prompt !== prompt || ui.svg == null || ui.ready) return
+        val now = clockMs()
+        d.shown(now)
+        _ui.update { it.copy(ready = true, remainingMs = d.remainingMs(now)) }
+    }
+
+    /** The UI could not draw [prompt]'s engraving: the set stops with a message rather than quizzing blind. */
+    fun onDrawFailed(prompt: DrillPrompt) {
+        val d = drill ?: return
+        if (d.prompt === prompt) cannotShow()
+    }
+
     /** Clears the summary after Back. */
     fun dismissSummary() {
         _ui.update { if (it.running) it else it.copy(summary = null) }
@@ -216,9 +275,18 @@ class DrillController(
                         null
                     }
                 if (drill !== d || d.prompt !== p) return@launch
-                d.shown(clockMs())
-                _ui.update { it.copy(svg = svg, ready = true) }
+                if (svg.isNullOrBlank()) {
+                    cannotShow()
+                    return@launch
+                }
+                // Not ready yet: the UI acknowledges with onDrawn once the engraving is on screen.
+                _ui.update { it.copy(svg = svg) }
             }
+    }
+
+    private fun cannotShow() {
+        stop()
+        _ui.update { it.copy(error = ENGRAVE_ERROR) }
     }
 
     private fun finish(d: NoteDrill) {
@@ -228,8 +296,7 @@ class DrillController(
         step?.cancel()
         feedbackJob?.cancel()
         val record = d.record(wallClockMs())
-        val all = (listOf(record) + _sets.value).take(MAX_SETS)
-        _sets.value = all
+        _sets.value = merge(listOf(record), _sets.value)
         _ui.update {
             it.copy(
                 running = false,
@@ -244,14 +311,40 @@ class DrillController(
         }
         val target = store ?: return
         val token = storeToken
-        scope.launch {
-            try {
-                target.save(all)
-            } catch (e: IOException) {
-                if (token == storeToken) _ui.update { it.copy(error = "This set could not be saved") }
+        val id = storeId
+        val state = saving.getOrPut(target) { Saving() }
+        state.pending += record
+        val job =
+            scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                try {
+                    // What is on file was never read: read it now so saving cannot overwrite it. Until
+                    // then the sets shown are only those finished here, and all of them are kept.
+                    val read = if (token == storeToken && loaded) emptyList() else target.load()
+                    state.lock.withLock {
+                        // Built here, not before the read: a save that committed meanwhile is kept.
+                        val shown = if (token == storeToken) _sets.value else emptyList()
+                        val sets = merge(merge(state.pending, read), merge(state.committed.orEmpty(), shown))
+                        target.save(sets)
+                        state.committed = sets
+                        state.pending.removeAll(sets)
+                        if (token == storeToken) {
+                            loaded = true
+                            _sets.value = merge(_sets.value, sets)
+                        }
+                    }
+                } catch (e: IOException) {
+                    if (token == storeToken) _ui.update { it.copy(error = SAVE_ERROR) }
+                }
             }
-        }
+        saves.getOrPut(id) { mutableSetOf() } += job
+        job.invokeOnCompletion { saves[id]?.remove(job) }
+        job.start()
     }
+
+    private fun merge(
+        a: List<DrillRecord>,
+        b: List<DrillRecord>,
+    ): List<DrillRecord> = (a + b).distinct().sortedByDescending { it.finishedAtMs }.take(MAX_SETS)
 
     companion object {
         const val TICK_MS = 200L
@@ -261,6 +354,9 @@ class DrillController(
 
         /** How long a miss stays tinted and named. */
         const val WRONG_MS = 1_000L
+
+        const val ENGRAVE_ERROR = "The note could not be drawn. Try again, or go back."
+        const val SAVE_ERROR = "This set could not be saved; the sets on this device were left as they were."
 
         /** Sets kept per profile. */
         const val MAX_SETS = 500
