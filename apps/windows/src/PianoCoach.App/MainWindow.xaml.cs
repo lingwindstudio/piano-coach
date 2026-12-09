@@ -765,8 +765,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        TurnOffRhythmFor(sender);
+        var rhythmOff = TurnOffRhythmFor(sender);
         RememberPieceSettings();
+        if (rhythmOff)
+        {
+            NewSession(); // P6: leaving rhythm starts again even mid-run, like the Rhythm only toggle
+            return;
+        }
 
         // R12.6, R13.5: a chunked or hands-in-turn session keeps its goal; a change waits for the next start like any other setting.
         if (ReferenceEquals(sender, GoalBox) && _session is { Finished: false, ChunkSteps: null, HandStages: null } && !_pendingSetup)

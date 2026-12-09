@@ -56,19 +56,25 @@ public sealed partial class MainWindow
         NewSession(); // even mid-run: a run is graded wholly one way
     }
 
-    /// <summary>Choosing wait mode or the tempo ladder turns rhythm off.</summary>
-    private void TurnOffRhythmFor(object sender)
+    /// <summary>
+    /// Choosing wait mode or the tempo ladder turns rhythm off; true when it did, so the caller starts practice again
+    /// at once, even mid-run, as turning it off directly does (a run is graded wholly one way).
+    /// </summary>
+    private bool TurnOffRhythmFor(object sender)
     {
         // ModeBox raises SelectionChanged while the XAML is still loading, before RhythmCheck exists.
-        if (RhythmCheck is null)
+        if (RhythmCheck is not { IsChecked: true })
         {
-            return;
+            return false;
         }
 
         if ((ReferenceEquals(sender, ModeBox) && !TempoMode) || (ReferenceEquals(sender, LadderCheck) && LadderCheck.IsChecked == true))
         {
             RhythmCheck.IsChecked = false;
+            return true;
         }
+
+        return false;
     }
 
     private void RefreshRhythm(bool finished)
