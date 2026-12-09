@@ -806,7 +806,7 @@ try {
     Wait-Until { (Text 'ProgressText') -like 'Pass 1 in progress*' } 15 'wait mode without hands in turn' | Out-Null
     $turned = Wait-Until { $h = @(Saved-History | Where-Object { $_.handsInTurn }); if ($h.Count -eq 1) { $h } } 15 'the stopped hands-in-turn session to be saved'
     $stages = @($turned[0].handsInTurn.stages | ForEach-Object { "$($_.hands):$($_.passes)/$($_.cleanPasses)" }) -join ','
-    Check ($turned[0].hands -eq 'Both' -and -not $turned[0].handsInTurn.completed -and $stages -eq 'right:1/1,left:1/1,both:0/0' -and $turned[0].passes -eq 2) "leaving it saves the stages reached with both hands: $stages"
+    Check ($turned[0].hands -eq 'Both' -and -not $turned[0].handsInTurn.completed -and $stages -eq 'right:1/1,left:1/1,both:0/0' -and $turned[0].passes -eq 2) "leaving it saves the stages reached with both hands: $stages $(if ($stages -ne 'right:1/1,left:1/1,both:0/0') { $turned | ConvertTo-Json -Depth 5 -Compress })"
     $kept = (Find 'HandsBox').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()[0].Current.Name
     Check ($kept -eq 'Right') "the hands choice is kept while hands in turn is on: $kept"
     Select-Item 'HandsBox' 'Both'
@@ -1201,7 +1201,7 @@ try {
         $playing = Wait-Until { if ((Text 'DemoButton') -eq 'Stop listening') { $true } } 30 "Clair de lune's demo to play ($round)"
         Start-Sleep -Seconds 2
         $proc.Refresh(); $alive = -not $proc.HasExited -and $proc.Responding
-        Check ($playing -eq $true -and $alive -and (Text 'LastResultText') -like 'Demo playing*') "Clair de lune's demo plays and the app answers ($round)"
+        Check ($playing -eq $true -and $alive -and (Text 'LastResultText') -like 'Playing the piece*') "Clair de lune's demo plays and the app answers ($round)"
         Click 'DemoButton'
         $stopped = Wait-Until { if ((Text 'DemoButton') -eq 'Listen') { $true } } 15 "Clair de lune's demo to stop ($round)"
         Check ($stopped -eq $true) "Clair de lune's demo stops ($round)"
