@@ -473,12 +473,17 @@ try {
     Check ($kept -and $takeFiles.Count -eq 1 -and ((Get-Content $takeFiles[0].FullName -Raw) -match '"kept":\s*true')) "Keep stars the take and saves it in the profile's takes ($($takeFiles.FullName -join ', '))"
     Click 'PracticeBack'
     $row = Wait-Until { $t = (Find-Once 'Take-0'); if ($t -and $t.Current.Name -like '★ *') { $t.Current.Name } } 15 'the kept take on the piece page'
-    Check ($row -like '* · whole piece · both hands · Wait · *' -and -not (Find-Once 'Take-1') -and -not (Find-Once 'DetailTakesEmpty')) "the piece page lists the one take under Takes: $row"
+    # Each of the 4 passes is a take, newest (the kept last pass) first.
+    Check ($row -like '* · whole piece · both hands · Wait · 100% · *' -and (Find-Once 'Take-3') -and -not (Find-Once 'Take-4') -and -not (Find-Once 'DetailTakesEmpty')) "the piece page lists the 4 passes under Takes, the kept one first: $row"
     Shot '12-takes' 800
     Click 'TakeExport-0'
     $mid = Wait-Until { Get-ChildItem $exportDir -Filter '*.mid' -ErrorAction SilentlyContinue | Select-Object -First 1 } 15 'the exported take'
     $head = [IO.File]::ReadAllBytes($mid.FullName)[0..3]
     Check ([Text.Encoding]::ASCII.GetString([byte[]]$head) -eq 'MThd') "Export writes the take as a MIDI file: $($mid.Name)"
+    # Close the Exported notice like a user, so the score is back where later steps click it.
+    $close = Find-Once 'Notice' | ForEach-Object { $_.FindFirst('Descendants', (New-Object $PC ($AE::NameProperty, 'Close'))) }
+    if ($close) { $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Wait-Until { -not (Find-Name 'Exported') } 10 'the Exported notice to close' | Out-Null
     Click 'TakeCompare-0'
     Wait-Until { if ((Text 'LastResultText') -eq 'Your take') { $true } } 15 'Compare to play the take' | Out-Null
     Wait-Until { if ((Text 'LastResultText') -eq 'Demo') { $true } } 120 'Compare to play the demo after the take' | Out-Null
