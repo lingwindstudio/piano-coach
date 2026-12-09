@@ -52,7 +52,17 @@ public sealed class DrillHistoryTests : IDisposable
             Assert.Equal(SaveOutcome.Failed, await save.TryAsync(TimeSpan.FromSeconds(10)));
             Assert.Null(save.State);
             Assert.True(saves.Any); // closing asks: retry or close anyway
+            IReadOnlyList<DrillRecord> stored = [Set("old", 1, endLevel: 1)]; // as read before
+            var counted = saves.WithUnsaved(drills, stored); // Home, 记录 and Again until closing retries it (M0 #289)
+            Assert.Equal(["new", "old"], DrillHistory.NewestFirst(counted).Select(s => s.Id));
+            Assert.Equal(2, DrillHistory.StartLevel(counted));
+            using (var other = new DrillStore(Path.Combine(_dir, "drill-b.json")))
+            {
+                Assert.Same(stored, saves.WithUnsaved(other, stored)); // not another profile's
+            }
+
             Assert.Same(save, Assert.Single(await saves.TryAllAsync(TimeSpan.FromSeconds(10))));
+            Assert.Equal(2, DrillHistory.StartLevel(saves.WithUnsaved(drills, stored)));
         }
 
         Assert.Empty(await saves.TryAllAsync(TimeSpan.FromSeconds(10))); // Retry

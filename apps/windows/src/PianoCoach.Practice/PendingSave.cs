@@ -115,6 +115,18 @@ public sealed class PendingSaves
         }
     }
 
+    /// <summary>
+    /// <paramref name="sets"/> as read from <paramref name="store"/> together with the finished sets still on their way
+    /// into it: a set counts (level, Home, 记录) from when it is finished, also while its write failed and waits for closing.
+    /// </summary>
+    public IReadOnlyList<DrillRecord> WithUnsaved(DrillStore store, IReadOnlyList<DrillRecord> sets)
+    {
+        lock (_lock)
+        {
+            return _saves.OfType<PendingDrillSave>().Where(s => s.Store == store).Aggregate(sets, (all, s) => DrillHistory.Add(all, s.Set));
+        }
+    }
+
     /// <summary>Tries every unwritten save at once within <paramref name="limit"/>; returns those still not saved (failed or busy).</summary>
     public async Task<IReadOnlyList<PendingWrite>> TryAllAsync(TimeSpan limit)
     {
