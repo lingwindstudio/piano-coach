@@ -42,6 +42,7 @@ public sealed class DemoPlan
             _actions.Add(new((Math.Min(n.OffMs, to) - from) / speed, DemoActionKind.NoteOff, n.Pitch, n.NoteIds));
         }
         var pedalDown = false;
+        var changedAtStart = false;
         foreach (var p in (pedals ?? []).OrderBy(p => p.AtMs))
         {
             if (p.AtMs < from)
@@ -50,10 +51,12 @@ public sealed class DemoPlan
             }
             else if (Inside(p.AtMs))
             {
+                changedAtStart |= p.AtMs == from;
                 _actions.Add(new((p.AtMs - from) / speed, p.Down ? DemoActionKind.SustainOn : DemoActionKind.SustainOff, 0, []));
             }
         }
-        if (pedalDown && from > 0)
+        // A pedal written exactly at the start already sets it there; the one held from before is not pressed again.
+        if (pedalDown && from > 0 && !changedAtStart)
         {
             _actions.Add(new(0, DemoActionKind.SustainOn, 0, []));
         }

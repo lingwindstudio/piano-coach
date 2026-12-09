@@ -123,6 +123,20 @@ public class ExpressionPlaybackTests
         Assert.Equal(["0 NoteOn 96", "0 SustainOn 90", "200 SustainOff 90", "300 SustainOn 90", "500 NoteOff 90", "500 End 90"], actions);
     }
 
+    [Theory]
+    [InlineData(false, "0 SustainOff")]
+    [InlineData(true, "0 SustainOn")]
+    public void APedalWrittenExactlyAtTheSectionStartWinsOverTheOneHeldIntoIt(bool down, string expected)
+    {
+        var notes = new[] { new PlaybackNote(1000, 1200, 60, 1, ["a"], 54), new PlaybackNote(1500, 1800, 62, 1, ["b"], 96) };
+        var pedals = new[] { new PedalMark(500, true), new PedalMark(1000, down) };
+        var plan = new DemoPlan(notes, pedals: pedals, span: (1000, 2000));
+
+        var sustain = plan.Due(double.MaxValue).Where(a => a.Kind is DemoActionKind.SustainOn or DemoActionKind.SustainOff)
+            .Select(a => $"{a.AtMs} {a.Kind}").ToList();
+        Assert.Equal([expected], sustain);
+    }
+
     [Fact]
     public async Task ThePlayerSendsVelocityAndPedalAndLeavesTheLiftToAllNotesOff()
     {
