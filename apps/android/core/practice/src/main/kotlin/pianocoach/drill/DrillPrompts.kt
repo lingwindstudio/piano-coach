@@ -56,33 +56,63 @@ data class DrillNote(
     }
 }
 
-/** One thing to read and play: a note or a chord on one clef. */
+/**
+ * One thing to find and play: a note or a chord on one [clef] to read (note reading), or keys
+ * named by [name] with no score (keyboard geography, [clef] null). [together]: the keys go down
+ * together, like a chord; otherwise each is found in turn, in any order.
+ */
 data class DrillPrompt(
-    val clef: Clef,
+    val clef: Clef?,
     val notes: List<DrillNote>,
+    val name: String? = null,
+    val together: Boolean = true,
 ) {
     init {
         require(notes.isNotEmpty())
+        require(clef != null || name != null) { "A prompt without a staff needs a name" }
     }
 
     val pitches: Set<Int> get() = notes.mapTo(mutableSetOf()) { it.midi }
 
-    /** "C4", or a chord low to high "C4 E4 G4"; what misses are counted by. */
-    val label: String get() = notes.sortedBy { it.midi }.joinToString(" ") { it.name }
+    /** "C4", a chord low to high "C4 E4 G4", or the [name]; what misses are counted by. */
+    val label: String get() = name ?: notes.sortedBy { it.midi }.joinToString(" ") { it.name }
 
     /** Unique within the drill: C4 on the treble clef is not C4 on the bass clef. */
-    val id: String get() = "${clef.name.lowercase()}:$label"
+    val id: String get() = "${clef?.name?.lowercase() ?: "keys"}:$label"
 
     val isChord: Boolean get() = notes.size > 1
+
+    /** [label] as shown: "F♯3", "Every B♭". */
+    val display: String get() = display(label)
+
+    companion object {
+        /** A stored label as shown, with ♯ and ♭. */
+        fun display(label: String): String = label.replace(Regex("([A-G])#"), "$1♯").replace(Regex("([A-G])b"), "$1♭")
+    }
 }
 
-/** The five levels; each adds to the notes of the levels before it (docs/ux.md "Note reading drill"). */
-object DrillLevels {
+/** A drill's levels: each adds to the prompts of the levels before it. */
+interface DrillBank {
+    val max: Int
+
+    fun name(level: Int): String
+
+    /** What [level] adds. */
+    fun newAt(level: Int): List<DrillPrompt>
+
+    /** Everything up to and including [level]. */
+    fun upTo(level: Int): List<DrillPrompt> = (1..level.coerceIn(1, max)).flatMap(::newAt)
+}
+
+/** The five note reading levels; each adds to the notes of the levels before it (docs/ux.md "Note reading drill"). */
+object DrillLevels : DrillBank {
     const val MAX = 5
+
+    override val max: Int get() = MAX
 
     val names = listOf("Treble", "Bass", "Ledger lines", "Accidentals", "Chords")
 
-    fun name(level: Int): String = names[level.coerceIn(1, MAX) - 1]
+    override fun name(level: Int): String = names[level.coerceIn(1, MAX) - 1]
 
     private fun naturals(
         from: String,
@@ -124,11 +154,73 @@ object DrillLevels {
 
     private val added = listOf(level1, level2, level3, level4, level5)
 
-    /** What [level] adds. */
-    fun newAt(level: Int): List<DrillPrompt> = added[level.coerceIn(1, MAX) - 1]
+    override fun newAt(level: Int): List<DrillPrompt> = added[level.coerceIn(1, MAX) - 1]
 
-    /** Everything up to and including [level]. */
-    fun upTo(level: Int): List<DrillPrompt> = added.take(level.coerceIn(1, MAX)).flatten()
+    override fun upTo(level: Int): List<DrillPrompt> = added.take(level.coerceIn(1, MAX)).flatten()
 
     fun isBlack(midi: Int) = Math.floorMod(midi, 12) in setOf(1, 3, 6, 8, 10)
+}
+
+/** The five keyboard geography levels (docs/ux.md "Keyboard geography drill"): keys found by name, no score. */
+object KeyLevels : DrillBank {
+    const val MAX = 5
+
+    override val max: Int get() = MAX
+
+    val names = listOf("Middle octave", "Black-key groups", "Naturals", "Sharps and flats", "Every octave")
+
+    override fun name(level: Int): String = names[level.coerceIn(1, MAX) - 1]
+
+    private fun named(note: DrillNote) = DrillPrompt(null, listOf(note), name = note.name)
+
+    private fun naturals(
+        from: String,
+        to: String,
+    ) = (DrillNote.parse(from)!!.diatonic..DrillNote.parse(to)!!.diatonic).map(DrillNote::natural)
+
+    private val level1 = naturals("C4", "B4").map(::named)
+
+    private val level2 =
+        (2..5).flatMap { octave ->
+            listOf(
+                DrillPrompt(null, listOf(DrillNote('C', 1, octave), DrillNote('D', 1, octave)), name = "Two black keys · octave $octave"),
+                DrillPrompt(
+                    null,
+                    listOf(DrillNote('F', 1, octave), DrillNote('G', 1, octave), DrillNote('A', 1, octave)),
+                    name = "Three black keys · octave $octave",
+                ),
+            )
+        }
+
+    private val level3 = naturals("C2", "C6").filter { it.name !in level1.map(DrillPrompt::label) }.map(::named)
+
+    /** Each black key from C♯2 to A♯5, once spelt as a sharp and once as a flat. */
+    private val level4 =
+        (2..5).flatMap { octave ->
+            listOf('C', 'D', 'F', 'G', 'A').flatMap { step ->
+                val sharp = DrillNote(step, 1, octave)
+                val flat = DrillNote(DrillNote.STEPS[DrillNote.STEPS.indexOf(step) + 1], -1, octave)
+                listOf(named(sharp), named(flat))
+            }
+        }
+
+    /** "Every F#": the keys of that name from C2 to C6, found one at a time. */
+    private val level5 =
+        DrillNote.STEPS
+            .flatMap { step -> listOf(-1, 0, 1).map { step to it } }
+            .filter { (step, alter) -> alter == 0 || DrillLevels.isBlack(DrillNote(step, alter, 4).midi) }
+            .map { (step, alter) ->
+                val keys = (2..6).map { DrillNote(step, alter, it) }.filter { it.midi in LOW..HIGH }
+                DrillPrompt(null, keys, name = "Every ${keys.first().name.dropLast(1)}", together = false)
+            }
+
+    private val added = listOf(level1, level2, level3, level4, level5)
+
+    override fun newAt(level: Int): List<DrillPrompt> = added[level.coerceIn(1, MAX) - 1]
+
+    override fun upTo(level: Int): List<DrillPrompt> = added.take(level.coerceIn(1, MAX)).flatten()
+
+    /** The keys the drill uses: C2 to C6. */
+    const val LOW = 36
+    const val HIGH = 84
 }
