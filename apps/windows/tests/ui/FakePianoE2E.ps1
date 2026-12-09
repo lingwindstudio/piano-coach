@@ -51,9 +51,11 @@ public static class PcWin {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, out uint pid);
   [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
-  // Keeps the display on and the session from locking for idleness while the run lasts (UI Automation is not user input).
+  // Asks Windows to keep the system and display from idle sleep while the run lasts (best effort: a failure is ignored). It does
+  // not stop a screen saver or policy lock; NeedDesktop catches those.
   public static void KeepAwake() { SetThreadExecutionState(0x80000003 /* CONTINUOUS | SYSTEM_REQUIRED | DISPLAY_REQUIRED */); }
   // Real key presses and clicks go to the lock screen while the session is locked, so a step using them fails here, saying why.
+  // A heuristic: it only recognizes the lock screen (LockApp) in front, not every secure desktop.
   public static void NeedDesktop() {
     uint pid; ThreadOf(GetForegroundWindow(), out pid);
     string name = null;
