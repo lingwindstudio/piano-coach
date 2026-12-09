@@ -1,0 +1,18 @@
+Salamander Grand Piano V3 - NOTICE
+
+The app's piano sound on the device speaker (demo playback, Listen and the on-screen keyboard) uses
+samples from "Salamander Grand Piano V3" by Alexander Holm, licensed under the Creative Commons
+Attribution 3.0 Unported license (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; full text in
+LICENSE-CC-BY-3.0.txt). Source: https://github.com/sfzinstruments/SalamanderGrandPiano
+(commit 3382bf9496bba2486f5ab0de55a264d1dfc38404). Neither the author nor the licensor endorses
+Piano Coach.
+
+Changes made to the original recordings (apps/apple/SoundFont/salamander_sf2.py):
+- kept 4 of the 16 velocity layers (v4, v8, v12, v16);
+- kept the 30 sampled notes (minor thirds from A0 to C8); each one also plays the semitone above and
+  below, pitch-shifted;
+- mixed the stereo recordings to mono and resampled them from 48 kHz to 22.05 kHz (below middle C) or
+  32 kHz (from middle C);
+- cut the leading silence, shortened each note to 2.5-9 seconds with a 0.4 s fade-out, and applied one
+  gain to all of them;
+- stored them as 16-bit PCM in one SoundFont 2 file (GrandPiano.sf2) with a 0.35 s release.

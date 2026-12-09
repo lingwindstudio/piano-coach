@@ -34,13 +34,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: swift format lint
         working-directory: apps/apple
-        run: swift format lint --strict --recursive --parallel App Input Playback Practice Score Tests UI UITests Package.swift
+        run: swift format lint --strict --recursive --parallel App AppTests Input Playback Practice Score Tests UI UITests Package.swift
       - name: ruff (fixture tools)
         run: |
           apt-get update -qq && apt-get install -y -qq python3-venv >/dev/null
           python3 -m venv /tmp/ruff && /tmp/ruff/bin/pip install -q ruff==0.17.*
-          /tmp/ruff/bin/ruff format --check fixtures/tools
-          /tmp/ruff/bin/ruff check fixtures/tools
+          /tmp/ruff/bin/ruff format --check fixtures/tools apps/apple/SoundFont
+          /tmp/ruff/bin/ruff check fixtures/tools apps/apple/SoundFont
 
   core-tests:
     name: Core tests (Linux)
@@ -91,6 +91,19 @@ jobs:
         if: steps.soundfont-cache.outputs.cache-hit != 'true'
         working-directory: apps/apple
         run: SoundFont/fetch-soundfont.sh SoundFont/build
+      - name: Cache grand piano SoundFont
+        id: grand-cache
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/SoundFont/grand
+          key: grand-piano-${{ hashFiles('apps/apple/SoundFont/salamander_sf2.py', 'apps/apple/SoundFont/SalamanderGrandPiano-*.txt') }}
+      - name: Build grand piano SoundFont (Salamander Grand Piano V3, CC BY 3.0)
+        if: steps.grand-cache.outputs.cache-hit != 'true'
+        working-directory: apps/apple
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sf2"
+          "$RUNNER_TEMP/sf2/bin/pip" install -q 'numpy==2.*' 'scipy==1.*' 'soundfile==0.13.*'
+          "$RUNNER_TEMP/sf2/bin/python" SoundFont/salamander_sf2.py "$RUNNER_TEMP/salamander" SoundFont/grand
       - name: Cache XcodeGen
         id: xcodegen-cache
         uses: actions/cache@v4
@@ -121,6 +134,10 @@ jobs:
           ls Payload/PianoCoach.app/Frameworks
           test -s Payload/PianoCoach.app/PianoSound/Piano.sf2
           test -s Payload/PianoCoach.app/PianoSound/LICENSE-CC0.txt
+          test -s Payload/PianoCoach.app/GrandPiano/GrandPiano.sf2
+          test -s Payload/PianoCoach.app/GrandPiano/NOTICE.txt
+          test -s Payload/PianoCoach.app/GrandPiano/LICENSE-CC-BY-3.0.txt
+          grep -q 'Salamander Grand Piano V3' Payload/PianoCoach.app/ThirdPartyNotices.txt
           grep -q 'expressed or implied by its publication or distribution.' Payload/PianoCoach.app/ThirdPartyNotices.txt
           grep -q 'OTHER DEALINGS IN THE FONT SOFTWARE.' Payload/PianoCoach.app/ThirdPartyNotices.txt
           test -s Payload/PianoCoach.app/VerovioData/COPYING.LESSER
@@ -165,6 +182,19 @@ jobs:
         if: steps.soundfont-cache.outputs.cache-hit != 'true'
         working-directory: apps/apple
         run: SoundFont/fetch-soundfont.sh SoundFont/build
+      - name: Cache grand piano SoundFont
+        id: grand-cache
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/SoundFont/grand
+          key: grand-piano-${{ hashFiles('apps/apple/SoundFont/salamander_sf2.py', 'apps/apple/SoundFont/SalamanderGrandPiano-*.txt') }}
+      - name: Build grand piano SoundFont (Salamander Grand Piano V3, CC BY 3.0)
+        if: steps.grand-cache.outputs.cache-hit != 'true'
+        working-directory: apps/apple
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sf2"
+          "$RUNNER_TEMP/sf2/bin/pip" install -q 'numpy==2.*' 'scipy==1.*' 'soundfile==0.13.*'
+          "$RUNNER_TEMP/sf2/bin/python" SoundFont/salamander_sf2.py "$RUNNER_TEMP/salamander" SoundFont/grand
       - name: Cache XcodeGen
         id: xcodegen-cache
         uses: actions/cache@v4
@@ -193,6 +223,7 @@ jobs:
           APP=DerivedData/Build/Products/Release-maccatalyst/PianoCoach.app
           ls "$APP/Contents/Frameworks"
           test -s "$APP/Contents/Resources/PianoSound/Piano.sf2"
+          test -s "$APP/Contents/Resources/GrandPiano/GrandPiano.sf2"
           test -s "$APP/Contents/Resources/VerovioData/COPYING.LESSER"
           grep -q 'expressed or implied by its publication or distribution.' "$APP/Contents/Resources/ThirdPartyNotices.txt"
           # Apple silicon only runs signed code: ad-hoc sign (no certificate or identity), frameworks first.
@@ -241,6 +272,19 @@ jobs:
         if: steps.soundfont-cache.outputs.cache-hit != 'true'
         working-directory: apps/apple
         run: SoundFont/fetch-soundfont.sh SoundFont/build
+      - name: Cache grand piano SoundFont
+        id: grand-cache
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/SoundFont/grand
+          key: grand-piano-${{ hashFiles('apps/apple/SoundFont/salamander_sf2.py', 'apps/apple/SoundFont/SalamanderGrandPiano-*.txt') }}
+      - name: Build grand piano SoundFont (Salamander Grand Piano V3, CC BY 3.0)
+        if: steps.grand-cache.outputs.cache-hit != 'true'
+        working-directory: apps/apple
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sf2"
+          "$RUNNER_TEMP/sf2/bin/pip" install -q 'numpy==2.*' 'scipy==1.*' 'soundfile==0.13.*'
+          "$RUNNER_TEMP/sf2/bin/python" SoundFont/salamander_sf2.py "$RUNNER_TEMP/salamander" SoundFont/grand
       - name: Cache XcodeGen
         id: xcodegen-cache
         uses: actions/cache@v4

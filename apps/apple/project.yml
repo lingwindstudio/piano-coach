@@ -89,6 +89,10 @@ targets:
       - path: SoundFont/build/PianoSound
         type: folder
         buildPhase: resources
+      # The grand piano (A35), built by SoundFont/salamander_sf2.py; PianoSound above is its fallback.
+      - path: SoundFont/grand/GrandPiano
+        type: folder
+        buildPhase: resources
       - path: Resources
         buildPhase: resources
     dependencies:
@@ -132,6 +136,24 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: "YES"
 
+  # Tests that need the app bundle and Apple's audio stack (the piano sound), hosted by the app.
+  PianoCoachTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: PianoCoach
+      # For the module search path of `@testable import PianoCoach`; the app embeds it.
+      - framework: Verovio/build/Verovio.framework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingshf.pianocoach.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PianoCoach.app/PianoCoach"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+
   # End-to-end tests on the iOS Simulator, driven by the fake piano.
   PianoCoachUITests:
     type: bundle.ui-testing
@@ -150,6 +172,7 @@ schemes:
     build:
       targets:
         PianoCoach: all
+        PianoCoachTests: [test]
         PianoCoachUITests: [test]
     test:
-      targets: [PianoCoachUITests]
+      targets: [PianoCoachTests, PianoCoachUITests]
