@@ -93,7 +93,8 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet format tests/PianoCoach.Tests/PianoCoach.Tests.csproj --verify-no-changes --verbosity minimal
-          dotnet format src/PianoCoach.App/PianoCoach.App.csproj --verify-no-changes --verbosity minimal
+          # Each src project: formatting a project does not check the projects it references.
+          foreach ($p in Get-ChildItem src/*/*.csproj) { dotnet format $p.FullName --verify-no-changes --verbosity minimal }
           dotnet build tests/PianoCoach.Tests -c Release
 
       - name: Core tests (shared fixtures + real Verovio)
