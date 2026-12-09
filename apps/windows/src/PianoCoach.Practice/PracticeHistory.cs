@@ -21,6 +21,7 @@ public sealed record TimingCounts(int OnTime, int Early, int Late, int Missed);
 /// <paramref name="Chunks"/> is set for a wait-mode session practised in chunks (R12.8).
 /// <paramref name="HandsInTurn"/> is set for a wait-mode session practised hands in turn (R13.7), saved with both hands.
 /// <paramref name="MeasureMistakes"/> are the wrong notes per written measure in ascending order (R10.2), empty for a session without one and null in entries saved before they were kept.
+/// <paramref name="Rhythm"/> marks a rhythm practice run (docs/ux.md "Rhythm practice"): a tempo entry that gives no stars and keeps no measure mistakes, since only the timing was graded.
 /// </summary>
 public sealed record HistoryEntry(
     string Id,
@@ -45,7 +46,8 @@ public sealed record HistoryEntry(
     IReadOnlyList<MeasureMistakes>? MeasureMistakes = null,
     LadderRecord? Ladder = null,
     ChunksRecord? Chunks = null,
-    HandsInTurnRecord? HandsInTurn = null);
+    HandsInTurnRecord? HandsInTurn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rhythm = false);
 
 /// <summary>Practice history rules (R4.4): finished reports only, newest first, at most <see cref="MaxEntries"/>; never uploaded.</summary>
 public static class PracticeHistory
@@ -89,6 +91,17 @@ public static class PracticeHistory
                 report.TotalEvents, report.CompletedEvents, report.FirstTryEvents, MistakeHotspots.Of(report.MeasureErrors))
             : null;
     }
+
+    /// <summary>
+    /// The entry for a finished rhythm practice <paramref name="report"/> (docs/ux.md "Rhythm practice"), or null if the run
+    /// has not finished: a tempo entry marked <see cref="HistoryEntry.Rhythm"/> with no measure mistakes (extra taps are
+    /// not wrong notes of the piece) and no stars (<see cref="Stars.For(HistoryEntry)"/>).
+    /// </summary>
+    public static HistoryEntry? FromRhythm(string id, string scoreId, string scoreTitle, string hands, Section? section, int tempoPercent,
+        TempoReport report, DateTimeOffset finishedAt) =>
+        FromTempo(id, scoreId, scoreTitle, hands, section, tempoPercent, report, finishedAt) is { } e
+            ? e with { MeasureMistakes = [], Rhythm = true }
+            : null;
 
     /// <summary>
     /// The entry for a tempo-ladder session (R11.7) with its finished <paramref name="passes"/>, or null if none finished.
@@ -179,7 +192,8 @@ public static class PracticeHistory
                 && e.Timing is { OnTime: >= 0, Early: >= 0, Late: >= 0, Missed: >= 0 })
         && (e.Ladder is null || IsValidLadder(e.Ladder, e))
         && (e.Chunks is null || IsValidChunks(e.Chunks, e))
-        && (e.HandsInTurn is null || (e.Chunks is null && IsValidHandsInTurn(e.HandsInTurn, e)));
+        && (e.HandsInTurn is null || (e.Chunks is null && IsValidHandsInTurn(e.HandsInTurn, e)))
+        && (!e.Rhythm || (e is { Mode: PracticeMode.Tempo, Ladder: null, Chunks: null, HandsInTurn: null } && e.MeasureMistakes is null or []));
 
     private static readonly string[] StageHands = [HandsInTurn.Right, HandsInTurn.Left, HandsInTurn.Both];
 

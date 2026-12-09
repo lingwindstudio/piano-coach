@@ -35,9 +35,14 @@ public static class Stars
         return accuracy >= 0.95 - Noise ? 3 : accuracy >= 0.8 - Noise ? 2 : accuracy >= 0.6 - Noise ? 1 : 0;
     }
 
-    /// <summary>Stars for a saved entry (only finished practices are saved, R4.4).</summary>
+    /// <summary>Stars for a saved entry (only finished practices are saved, R4.4); a rhythm run gives none.</summary>
     public static int For(HistoryEntry entry)
     {
+        if (entry.Rhythm)
+        {
+            return 0;
+        }
+
         if (entry.TotalEvents is { } total && entry.CompletedEvents is { } completed && entry.FirstTryEvents is { } firstTry)
         {
             return For(entry.Mode, total, completed, firstTry, entry.Passes, finished: true);

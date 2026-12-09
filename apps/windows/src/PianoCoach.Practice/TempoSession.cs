@@ -22,7 +22,8 @@ public sealed record TempoReport(
     IReadOnlyList<TempoGradeRecord> Grades,
     TempoTiming Timing,
     IReadOnlyList<TempoWrongNote> WrongNotes,
-    IReadOnlyList<MeasureErrors> MeasureErrors);
+    IReadOnlyList<MeasureErrors> MeasureErrors,
+    IReadOnlyList<int> WrongPerEvent);
 
 /// <summary>
 /// Tempo mode over one section, played once (spec/matching-rules.md R6, D7). Song time starts at <see cref="Start"/>,
@@ -271,7 +272,8 @@ public sealed class TempoSession
                 offsets.Count == 0 ? 0 : offsets.Average(),
                 offsets.Count == 0 ? 0 : offsets.Average(Math.Abs)),
             [.. _wrong],
-            [.. _wrongPerMeasure.Select(kv => new MeasureErrors(kv.Key, kv.Value))]);
+            [.. _wrongPerMeasure.Select(kv => new MeasureErrors(kv.Key, kv.Value))],
+            [.. _wrongPerEvent]);
     }
 
     private bool CloseWindows(double now)
