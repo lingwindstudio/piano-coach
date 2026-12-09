@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     private string OwnerOf(PendingWrite save) => save switch
     {
         PendingSave s => OwnerOf(s.Store),
-        PendingDrillSave d => _profileList.FirstOrDefault(p => _drillStores.TryGetValue(p.Id, out var s) && s == d.Store)?.Name ?? "Another profile",
+        PendingDrillSave d => _profileList.FirstOrDefault(p => DrillTracks.Any(t => t.Stores.TryGetValue(p.Id, out var s) && s == d.Store))?.Name ?? "Another profile",
         _ => "Another profile",
     };
 
@@ -54,7 +54,7 @@ public sealed partial class MainWindow
             store.Dispose();
         }
 
-        foreach (var store in _drillStores.Values)
+        foreach (var store in DrillTracks.SelectMany(t => t.Stores.Values))
         {
             store.Dispose();
         }
@@ -137,17 +137,11 @@ public sealed partial class MainWindow
             NewSession();
         }
 
-        if (switched)
-        {
-            _drillSets = [];
-            _drillSetsLoaded = false;
-        }
-
         RefreshToday();
         if (switched)
         {
             _ = LoadHistoryAsync();
-            _ = LoadDrillSetsAsync(p);
+            LoadDrillSets(p);
         }
     }
 
@@ -396,9 +390,12 @@ public sealed partial class MainWindow
                 store.Dispose();
             }
 
-            if (_drillStores.Remove(p.Id, out var drills))
+            foreach (var track in DrillTracks)
             {
-                drills.Dispose();
+                if (track.Stores.Remove(p.Id, out var drills))
+                {
+                    drills.Dispose();
+                }
             }
         };
 

@@ -44,6 +44,22 @@ public sealed partial class KeyboardView : UserControl
         _canvas.Invalidate();
     }
 
+    /// <summary>Whether each C is named with its octave ("C4"); finding keys never names the keys.</summary>
+    public bool ShowOctaveNames
+    {
+        get => _octaveNames;
+        set
+        {
+            if (_octaveNames != value)
+            {
+                _octaveNames = value;
+                _canvas.Invalidate();
+            }
+        }
+    }
+
+    private bool _octaveNames = true;
+
     /// <summary>A key was pressed on screen: a played note with velocity 64.</summary>
     public event Action<int>? NotePressed;
 
@@ -179,7 +195,7 @@ public sealed partial class KeyboardView : UserControl
                     ds.DrawText(letter.ToString(), new Rect(r.X, y, r.Width, 20), black ? Colors.White : Colors.RoyalBlue, format);
                 }
 
-                if (!black && pitch % 12 == 0)
+                if (_octaveNames && !black && pitch % 12 == 0)
                 {
                     ds.DrawText($"C{pitch / 12 - 1}", (float)r.X + 3, (float)(r.Bottom - 20), Colors.DimGray,
                         new Microsoft.Graphics.Canvas.Text.CanvasTextFormat { FontSize = 11 });

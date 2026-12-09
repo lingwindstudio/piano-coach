@@ -85,23 +85,29 @@ public sealed class DrillHistoryTests : IDisposable
         Assert.Throws<ArgumentException>(() => { _ = store.AddAsync(Set("bad", 1) with { EndLevel = DrillLevels.Max + 1 }); });
     }
 
-    [Fact]
-    public async Task DeletingAProfileDeletesItsSetsOnlyAndLaterSavesAreRefused()
+    // Note reading sets, and finding keys sets (W39) kept apart from them.
+    private static string PathOf(ProfileStore profiles, Profile p, bool keys) => keys ? profiles.KeysPath(p) : profiles.DrillPath(p);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletingAProfileDeletesItsSetsOnlyAndLaterSavesAreRefused(bool keys)
     {
         using var profiles = new ProfileStore(_dir);
         await profiles.LoadAsync();
         var mia = (await profiles.CreateAsync("Mia", "🐱")).Profiles[^1];
         var leo = (await profiles.CreateAsync("Leo", "🐼")).Profiles[^1];
-        using var miaSets = new DrillStore(profiles.DrillPath(mia));
-        using var leoSets = new DrillStore(profiles.DrillPath(leo));
+        Assert.NotEqual(profiles.DrillPath(mia), profiles.KeysPath(mia));
+        using var miaSets = new DrillStore(PathOf(profiles, mia, keys));
+        using var leoSets = new DrillStore(PathOf(profiles, leo, keys));
         await miaSets.AddAsync(Set("m1", 1));
         await leoSets.AddAsync(Set("l1", 1));
 
         await profiles.DeleteAsync(mia.Id);
 
-        Assert.False(File.Exists(profiles.DrillPath(mia)));
+        Assert.False(File.Exists(PathOf(profiles, mia, keys)));
         await Assert.ThrowsAsync<IOException>(() => miaSets.AddAsync(Set("late", 2)));
-        Assert.False(File.Exists(profiles.DrillPath(mia)));
+        Assert.False(File.Exists(PathOf(profiles, mia, keys)));
         Assert.Equal(["l1"], (await leoSets.LoadAsync()).Sets.Select(s => s.Id));
         await leoSets.AddAsync(Set("l2", 2));
     }
@@ -124,8 +130,10 @@ public sealed class DrillHistoryTests : IDisposable
         Assert.Equal(["after", "kept"], (await sets.LoadAsync()).Sets.Select(s => s.Id));
     }
 
-    [Fact]
-    public async Task ADeleteCutShortAfterTheSetsWereRetiredIsUndoneOnTheNextLoad()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeleteCutShortAfterTheSetsWereRetiredIsUndoneOnTheNextLoad(bool keys)
     {
         Profile mia;
         string path;
@@ -133,7 +141,7 @@ public sealed class DrillHistoryTests : IDisposable
         {
             await profiles.LoadAsync();
             mia = (await profiles.CreateAsync("Mia", "🐱")).Profiles[^1];
-            path = profiles.DrillPath(mia);
+            path = PathOf(profiles, mia, keys);
         }
 
         File.WriteAllBytes(path + ".retired", []); // the app stopped before the list was written

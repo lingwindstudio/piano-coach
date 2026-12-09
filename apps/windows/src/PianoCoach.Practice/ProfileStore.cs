@@ -29,6 +29,13 @@ public sealed class ProfileStore(string dir) : IDisposable
 
     private string DrillPath(string id) => Path.Combine(Dir, $"drill-{id}.json");
 
+    /// <summary>The profile's finding keys sets (<see cref="DrillStore"/>), apart from its note reading sets.</summary>
+    public string KeysPath(Profile profile) => KeysPath(profile.Id);
+
+    private string KeysPath(string id) => Path.Combine(Dir, $"keys-{id}.json");
+
+    private IEnumerable<string> DrillPaths(string id) => [DrillPath(id), KeysPath(id)];
+
     public Task<ProfileState> LoadAsync() => RunAsync(null);
 
     /// <summary>Adds a profile; throws <see cref="ArgumentException"/> if it is not allowed.</summary>
@@ -39,7 +46,7 @@ public sealed class ProfileStore(string dir) : IDisposable
     public Task<ProfileState> ChangeAsync(string id, string name, string avatar) =>
         RunAsync(list => Profiles.Change(list, id, name, avatar));
 
-    /// <summary>Deletes a profile, its practice history and its note reading sets.</summary>
+    /// <summary>Deletes a profile, its practice history and its note reading and finding keys sets.</summary>
     public Task<ProfileState> DeleteAsync(string id) =>
         RunAsync(list => Profiles.Remove(list, id), deleted: id);
 
@@ -96,7 +103,10 @@ public sealed class ProfileStore(string dir) : IDisposable
             File.WriteAllBytes(HistoryStore.RetiredPath(path), []);
             try
             {
-                DrillStore.Retire(DrillPath(id));
+                foreach (var drill in DrillPaths(id))
+                {
+                    DrillStore.Retire(drill);
+                }
                 if (File.Exists(path))
                 {
                     File.Move(path, moved, overwrite: true);
@@ -107,11 +117,19 @@ public sealed class ProfileStore(string dir) : IDisposable
             catch
             {
                 Restore(path);
-                DrillStore.Unretire(DrillPath(id));
+                foreach (var drill in DrillPaths(id))
+                {
+                    DrillStore.Unretire(drill);
+                }
+
                 throw;
             }
 
-            DrillStore.Purge(DrillPath(id));
+            foreach (var drill in DrillPaths(id))
+            {
+                DrillStore.Purge(drill);
+            }
+
             try
             {
                 if (File.Exists(moved))
@@ -134,7 +152,7 @@ public sealed class ProfileStore(string dir) : IDisposable
     /// <summary>A listed profile whose history is retired or moved aside is left from a delete that did not finish: undo it.</summary>
     private IReadOnlyList<Profile> Repair(IReadOnlyList<Profile> list)
     {
-        foreach (var path in list.Select(DrillPath))
+        foreach (var path in list.SelectMany(p => DrillPaths(p.Id)))
         {
             DrillStore.Unretire(path);
         }

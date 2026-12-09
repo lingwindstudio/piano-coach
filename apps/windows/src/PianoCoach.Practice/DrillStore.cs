@@ -63,7 +63,7 @@ public sealed class DrillStore(string path) : IDisposable
     /// Refuses saves to the sets of a profile being deleted (<see cref="ProfileStore"/>), holding their lock so a save
     /// already running finishes first; <see cref="Purge"/> then deletes them once the delete is committed.
     /// </summary>
-    internal static void Retire(string path) => LocalFile.Locked(MutexName(path), "The note reading sets are in use. Try again.", () =>
+    internal static void Retire(string path) => LocalFile.Locked(MutexName(path), "The drill sets are in use. Try again.", () =>
     {
         File.WriteAllBytes(HistoryStore.RetiredPath(path), []);
         return true;

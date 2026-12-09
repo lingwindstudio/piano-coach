@@ -24,6 +24,9 @@
        deleted (second click); after a restart (in the dark theme) the app starts on the picker.
    10. Note reading drill (W38): a set left early keeps nothing; "Fake piano, reads notes" answers a short set (one miss,
        then right) that climbs to Bass; Again starts at Bass; the summary, Home and 记录 show the saved set, which is the profile's only.
+   11. Finding keys (W39): "Fake piano, finds keys" answers a short set of named keys in large type (one miss, then right)
+       that climbs to Black-key groups; Again starts there; the summary, Home and 记录 show it apart from note reading, and
+       another profile has none.
   Saves a screenshot after each step to -Shots. Exits non-zero on the first failed check.
 .EXAMPLE
   pwsh apps/windows/tests/ui/FakePianoE2E.ps1 -App out/PianoCoach/PianoCoach.exe -Shots out/ui-shots
@@ -134,8 +137,8 @@ function Find-Once([string]$Id) {
 $PageOf = @{}
 foreach ($id in 'RefreshButton', 'DeviceBox', 'ConnectButton', 'DisconnectButton', 'DeviceStatus', 'MidiActivity', 'ManageProfilesButton', 'AboutButton') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'HistoryList', 'DeleteHistoryButton', 'ClearHistoryButton', 'HistoryStatus', 'RecordsSummary') { $PageOf[$id] = 'Records' }
-foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart') { $PageOf[$id] = 'Home' }
-foreach ($id in 'DrillRecords') { $PageOf[$id] = 'Records' }
+foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart') { $PageOf[$id] = 'Home' }
+foreach ($id in 'DrillRecords', 'KeysRecords') { $PageOf[$id] = 'Records' }
 foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', 'LibraryLevel', 'LibrarySort', 'LibraryAdd') { $PageOf[$id] = 'Library' }
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'NavHome', 'NavLibrary', 'NavRecords', 'NavSettings', 'ProfileButton', 'DevicePill') { $PageOf[$id] = 'Shell' }
@@ -1460,6 +1463,43 @@ try {
     Click 'ProfileButton'
     (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-Until { (Text 'ProfileButton') -eq 'Profile: Me' -and (Text 'DrillHome') -like 'Last set:*' } 15 "Me's last set again" | Out-Null
+
+    # W39 (docs/ux.md Keyboard geography drill): the fake piano that finds keys misses the first key once, then finds every
+    # key right: five in a row reach the black-key groups. The sets are kept apart from note reading.
+    $keysFile = Join-Path $historyDir 'keys-default.json'
+    Check ((Text 'KeysHome') -like 'One minute*') "Finding keys starts with no sets ($(Text 'KeysHome'))"
+    Select-Device 'Fake piano, finds keys (test)'
+    Click 'ConnectButton'
+    Click 'KeysStart'
+    $key = Wait-Until { $t = Text 'KeysPromptText'; if ($t -match '^Keys to find: [A-G]4$') { $t } } 15 'the first key to find'
+    Shot '14d-keys' 300
+    $level = Wait-Until { $t = Text 'DrillLevelText'; if ($t -eq 'Level 2 · Black-key groups') { $t } } 60 'finding keys to reach the black-key groups'
+    $summary = Wait-Until { $t = Text 'DrillSummary'; if ($t) { $t } } 60 'the end of the finding keys set'
+    Shot '14e-keys-summary' 800
+    Check ($summary -like '7 answered · 86 % right at the first try*' -and $summary -like '*Level reached: Black-key groups*' -and $summary -match 'Missed most: [A-G]4 · 1') "the set (first key $key) climbs to $level and its summary shows the miss: $($summary -replace "`n", ' / ')"
+    $sets = @(Wait-Until { if (Test-Path $keysFile) { $s = @((Get-Content $keysFile -Raw | ConvertFrom-Json).sets); if ($s.Count) { ,$s } } } 15 'the saved finding keys set')
+    Check ($sets.Count -eq 1 -and $sets[0].answered -eq 7 -and $sets[0].startLevel -eq 1 -and $sets[0].endLevel -eq 2) 'the finished set is saved to the profile''s keys file'
+    Check (@((Get-Content $drillFile -Raw | ConvertFrom-Json).sets).Count -eq 1) 'the note reading sets are untouched'
+    Click 'DrillAgain'
+    $again = Wait-Until { $t = Text 'KeysPromptText'; if ($t -like 'Keys to find: *') { $t } } 15 'the next finding keys prompt'
+    Check ((Text 'DrillLevelText') -eq 'Level 2 · Black-key groups') "Again starts at the level reached ($again)"
+    if ($again -like '*black keys*') {
+        $count = Text 'KeysCount'
+        Check ($count -match '^0 of [23]$') "a group shows how many keys are found ($count)"
+    }
+    Click 'PracticeBack'
+    $keysHome = Wait-Until { $t = Text 'KeysHome'; if ($t -like 'Last set: 86 % · * · Black-key groups') { $t } } 15 'the last finding keys set on Home'
+    Check ((Text 'DrillHome') -like 'Last set: 86 % · * · Bass') 'the note reading card still shows its own set'
+    $records = Wait-Until { $t = Text 'KeysRecords'; if ($t -like '*86 %*Black-key groups*7 answered') { $t } } 15 'the finding keys set in 记录'
+    Check ((Text 'DrillRecords') -notlike '*Black-key*') "记录 lists it under Finding keys only ($keysHome; $records)"
+    Click 'DisconnectButton'
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Mia' } 15 'Mia in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $miaKeys = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Mia') { $t = Text 'KeysHome'; if ($t -like 'One minute*') { $t } } } 15 "Mia's finding keys card"
+    Check ((Text 'KeysRecords') -eq 'No sets yet.') "another profile has none of the finding keys sets ($miaKeys)"
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { (Text 'ProfileButton') -eq 'Profile: Me' -and (Text 'KeysHome') -like 'Last set:*' } 15 "Me's finding keys set again" | Out-Null
 
     # M0 #55: a stopped practice (one completed pass, goal not reached) whose save fails is never lost silently. Me's history
     # file is replaced by a folder, so every write to it fails.

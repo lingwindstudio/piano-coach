@@ -113,14 +113,17 @@ public sealed class KeyDrillTests
         AnswerUntil(d, every);
         d.Drawn(1_000);
 
+        Assert.Equal(0, d.Found);
         Assert.IsType<DrillAnswer.ChordNote>(d.Played(42, 1_100));
         d.Released(42);
+        Assert.Equal(1, d.Found); // "1 of 4": a found key stays found
         Assert.IsType<DrillAnswer.Ignored>(d.Played(42, 1_200)); // found already: neither right nor a miss again
         Assert.Equal(new DrillAnswer.Wrong(43), d.Played(43, 1_300));
         Assert.Equal(new DrillAnswer.Wrong(44), d.Played(44, 1_350));
         Assert.IsType<DrillAnswer.ChordNote>(d.Played(78, 1_400));
         d.Released(78);
         Assert.IsType<DrillAnswer.ChordNote>(d.Played(54, 1_500)); // one at a time: nothing needs to stay down
+        Assert.Equal(3, d.Found);
         var right = Assert.IsType<DrillAnswer.Right>(d.Played(66, 1_900));
         Assert.Equal(900, right.ResponseMs);
         Assert.False(right.FirstTry);
@@ -136,9 +139,12 @@ public sealed class KeyDrillTests
         AnswerUntil(d, group);
 
         Assert.IsType<DrillAnswer.ChordNote>(d.Played(61, 0));
+        Assert.Equal(1, d.Found);
         d.Released(61);
+        Assert.Equal(0, d.Found); // a group counts the keys held
         Assert.IsType<DrillAnswer.ChordNote>(d.Played(63, 0)); // C#4 is up again: not together yet
         Assert.IsType<DrillAnswer.Right>(d.Played(61, 10));
+        Assert.Equal(0, d.Found);
     }
 
     [Fact]

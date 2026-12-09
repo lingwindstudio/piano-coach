@@ -233,6 +233,21 @@
                             Click="OnDrillStart" IsEnabled="False" />
                 </Grid>
             </Border>
+            <!-- The keyboard geography drill (docs/ux.md, P4). -->
+            <Border Style="{StaticResource PcCard}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="Finding keys" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="KeysHome" AutomationProperties.AutomationId="KeysHome" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <Button x:Name="KeysStart" AutomationProperties.AutomationId="KeysStart" AutomationProperties.Name="Start a finding keys set" Grid.Column="1"
+                            VerticalAlignment="Center" Content="Start a set" Click="OnDrillStart" IsEnabled="False" />
+                </Grid>
+            </Border>
             <TextBlock x:Name="HomeRecentHeading" Text="最近练习" Style="{ThemeResource BodyStrongTextBlockStyle}" />
             <StackPanel x:Name="HomeRecent" AutomationProperties.AutomationId="HomeRecent" Spacing="4" />
             <TextBlock x:Name="HomeSuggestHeading" Text="推荐下一首" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -325,6 +340,8 @@
                 </StackPanel>
                 <TextBlock Text="Note reading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="DrillRecords" AutomationProperties.AutomationId="DrillRecords" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <TextBlock Text="Finding keys" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="KeysRecords" AutomationProperties.AutomationId="KeysRecords" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </StackPanel>
         </Border>
         <Grid Grid.Row="1" ColumnSpacing="8">
@@ -549,7 +566,7 @@
         </Grid>
     </Grid>
 
-    <!-- The note reading drill (docs/ux.md): one prompt on a staff, the set's time and score; the summary at its end. -->
+    <!-- The drills (docs/ux.md): one prompt on a staff (note reading) or in large type (finding keys), the set's time and score; the summary at its end. -->
     <Grid x:Name="DrillPage" AutomationProperties.AutomationId="DrillPage" Visibility="Collapsed" Padding="8,0,8,0" RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -560,6 +577,11 @@
             <Grid>
                 <StackPanel x:Name="DrillPlaying" VerticalAlignment="Center" Spacing="8">
                     <local:DrillStaff x:Name="DrillStaff" AutomationProperties.AutomationId="DrillStaff" Height="260" Margin="16,0" />
+                    <StackPanel x:Name="KeysPrompt" Visibility="Collapsed" Height="260" VerticalAlignment="Center" Spacing="8">
+                        <TextBlock x:Name="KeysPromptText" AutomationProperties.AutomationId="KeysPromptText" HorizontalAlignment="Center" TextAlignment="Center"
+                                   FontSize="64" FontWeight="SemiBold" Foreground="Black" TextWrapping="Wrap" Margin="16,60,16,0" />
+                        <TextBlock x:Name="KeysCount" AutomationProperties.AutomationId="KeysCount" HorizontalAlignment="Center" FontSize="16" Foreground="DimGray" />
+                    </StackPanel>
                     <TextBlock x:Name="DrillPlayed" AutomationProperties.AutomationId="DrillPlayed" HorizontalAlignment="Center" FontSize="18" Foreground="#C42B1C" />
                 </StackPanel>
                 <StackPanel x:Name="DrillSummaryPanel" AutomationProperties.AutomationId="DrillSummaryPanel" Visibility="Collapsed" Spacing="16"
