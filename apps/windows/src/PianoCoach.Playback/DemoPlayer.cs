@@ -183,7 +183,9 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
     /// </summary>
     private void Play(DemoPlan plan, IDemoOutput output, Run run)
     {
-        var sounding = new HashSet<int>();
+        // Held activations per pitch: the same key down twice (a take's two channels, a unison) attacks again and is
+        // released by its last NoteOff, not its first.
+        var sounding = new Dictionary<int, int>();
         Exception? failure = null;
         try
         {
@@ -196,17 +198,26 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
                     {
                         break;
                     }
-                    if (action.Kind == DemoActionKind.NoteOn && sounding.Add(action.Pitch))
+                    if (action.Kind == DemoActionKind.NoteOn)
                     {
+                        sounding[action.Pitch] = sounding.GetValueOrDefault(action.Pitch) + 1;
                         output.NoteOn(action.Pitch, action.Velocity);
                     }
                     else if (action.Kind is DemoActionKind.SustainOn or DemoActionKind.SustainOff)
                     {
                         output.Sustain(action.Kind == DemoActionKind.SustainOn);
                     }
-                    else if (action.Kind == DemoActionKind.NoteOff && sounding.Remove(action.Pitch))
+                    else if (action.Kind == DemoActionKind.NoteOff && sounding.TryGetValue(action.Pitch, out var held))
                     {
-                        output.NoteOff(action.Pitch);
+                        if (held > 1)
+                        {
+                            sounding[action.Pitch] = held - 1;
+                        }
+                        else
+                        {
+                            sounding.Remove(action.Pitch);
+                            output.NoteOff(action.Pitch);
+                        }
                     }
                     post(() => Deliver(run.Revision, action));
                 }
@@ -219,7 +230,7 @@ public sealed class DemoPlayer(Func<Task<IDemoOutput>> openOutput, Action<Action
         }
         finally
         {
-            foreach (var pitch in sounding)
+            foreach (var pitch in sounding.Keys)
             {
                 try
                 {

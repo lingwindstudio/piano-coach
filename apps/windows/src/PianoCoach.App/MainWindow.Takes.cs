@@ -155,13 +155,9 @@ public sealed partial class MainWindow
         }
 
         var origin = started + (long)Math.Round(tempo.Due(first));
-        _takes.StartPass(origin);
+        _takes.StartPass(origin, CursorIndex(tempo.Events[first]));
         _takeOpen = true;
         _tempoCursor = first;
-        if (CursorIndex(tempo.Events[first]) is { } i)
-        {
-            _takes.Cursor(origin, i);
-        }
     }
 
     /// <summary>The tempo cursor moved on (a played or missed event).</summary>

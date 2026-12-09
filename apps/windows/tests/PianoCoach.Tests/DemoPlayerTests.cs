@@ -118,6 +118,79 @@ public class DemoPlayerTests
         Assert.True(player.Active);
     }
 
+    private sealed class VelocityOutput : IDemoOutput
+    {
+        private readonly List<string> _log = [];
+
+        public void NoteOn(int pitch) => NoteOn(pitch, 0);
+
+        public void NoteOn(int pitch, int velocity) => Add($"on{pitch}v{velocity}");
+
+        public void NoteOff(int pitch) => Add($"off{pitch}");
+
+        public void AllNotesOff() => Add("allOff");
+
+        private void Add(string entry)
+        {
+            lock (_log)
+            {
+                _log.Add(entry);
+            }
+        }
+
+        public string[] Log
+        {
+            get
+            {
+                lock (_log)
+                {
+                    return [.. _log];
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheSameKeyDownTwiceIsStruckAgainAndSoundsUntilItsLastRelease()
+    {
+        var output = new VelocityOutput();
+        using var player = new DemoPlayer(() => Task.FromResult<IDemoOutput>(output), a => a());
+        var stopped = 0;
+        player.Stopped += () => Interlocked.Increment(ref stopped);
+
+        // A take with one key down on two channels: on v60 @0, on v110 @30, off @60, off @120.
+        Assert.True(await player.StartAsync(DemoPlan.FromActions([
+            new(0, DemoActionKind.NoteOn, 60, [], 60),
+            new(30, DemoActionKind.NoteOn, 60, [], 110),
+            new(60, DemoActionKind.NoteOff, 60, []),
+            new(120, DemoActionKind.NoteOff, 60, []),
+        ])));
+        WaitUntil(() => Volatile.Read(ref stopped) == 1);
+
+        Assert.Equal(["on60v60", "on60v110", "off60", "allOff"], output.Log);
+    }
+
+    [Fact]
+    public async Task StopReleasesAKeyDownTwiceOnce()
+    {
+        var output = new VelocityOutput();
+        using var player = new DemoPlayer(() => Task.FromResult<IDemoOutput>(output), a => a());
+        var stopped = 0;
+        player.Stopped += () => Interlocked.Increment(ref stopped);
+
+        Assert.True(await player.StartAsync(DemoPlan.FromActions([
+            new(0, DemoActionKind.NoteOn, 60, [], 60),
+            new(0, DemoActionKind.NoteOn, 60, [], 70),
+            new(60_000, DemoActionKind.NoteOff, 60, []),
+            new(60_000, DemoActionKind.NoteOff, 60, []),
+        ])));
+        WaitUntil(() => output.Log.Length == 2);
+        player.Stop();
+        WaitUntil(() => Volatile.Read(ref stopped) == 1);
+
+        Assert.Equal(["on60v60", "on60v70", "off60", "allOff"], output.Log);
+    }
+
     private sealed class FailingOutput(bool failOn, bool failOff) : IDemoOutput
     {
         private int _offs;
