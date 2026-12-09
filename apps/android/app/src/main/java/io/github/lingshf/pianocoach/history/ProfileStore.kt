@@ -27,7 +27,10 @@ interface ProfileStore {
     /** The keyboard geography sets of one profile (AN41), kept apart from its note reading sets. */
     fun keyDrills(id: String): DrillStore
 
-    /** Removes the history, the practice settings and the drill sets of a deleted profile. */
+    /** The profile's recorded takes (AN42). */
+    fun takes(id: String): TakeStore
+
+    /** Removes the history, the practice settings, the drill sets and the takes of a deleted profile. */
     suspend fun deleteHistory(id: String)
 }
 
@@ -58,11 +61,16 @@ class MemoryProfileStore(
 
     override fun keyDrills(id: String) = keyDrills.getOrPut(id) { MemoryDrillStore() }
 
+    val takes = mutableMapOf<String, MemoryTakeStore>()
+
+    override fun takes(id: String) = takes.getOrPut(id) { MemoryTakeStore() }
+
     override suspend fun deleteHistory(id: String) {
         histories.remove(id)
         settings.remove(id)
         drills.remove(id)
         keyDrills.remove(id)
+        takes.remove(id)
     }
 }
 
@@ -75,7 +83,8 @@ class MemoryProfileStore(
  *   history files on disk, so every profile's history stays reachable. A missing list with
  *   history files on disk (a rebuild whose write failed) is rebuilt the same way.
  * - Each profile's practice settings are in `settings-<id>.json`, its note reading sets in
- *   `drills-<id>.json` and its keyboard geography sets in `keys-<id>.json`, all removed with its history.
+ *   `drills-<id>.json`, its keyboard geography sets in `keys-<id>.json` and its takes in the folder
+ *   `takes-<id>/`, all removed with its history.
  * - A history file is never removed because its profile is not listed; a deleted profile's file
  *   goes after the list without it is saved, so a failed save never loses a listed history.
  */
@@ -168,6 +177,13 @@ class FileProfileStore(
 
     override fun keyDrills(id: String): DrillStore = drillStore(drillFile("keys", id))
 
+    /** By folder, like [drillStores]. */
+    private val takeStores = mutableMapOf<File, FileTakeStore>()
+
+    private fun takeDir(id: String) = File(dir, "takes-${historyFile(id).name.removePrefix("history-").removeSuffix(".json")}")
+
+    override fun takes(id: String): TakeStore = takeDir(id).let { d -> synchronized(takeStores) { takeStores.getOrPut(d) { FileTakeStore(d, io) } } }
+
     private fun drillFile(
         prefix: String,
         id: String,
@@ -189,6 +205,17 @@ class FileProfileStore(
                         store.retired = true
                         file.delete()
                     }
+                }
+            }
+            // Likewise a take save on its way.
+            val takes = takeDir(id)
+            val store = synchronized(takeStores) { takeStores.remove(takes) }
+            if (store == null) {
+                takes.deleteRecursively()
+            } else {
+                synchronized(store.lock) {
+                    store.retired = true
+                    takes.deleteRecursively()
                 }
             }
         }

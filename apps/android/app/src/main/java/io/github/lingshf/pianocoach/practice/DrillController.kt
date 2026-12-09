@@ -222,6 +222,7 @@ class DrillController(
                 val together = _ui.value.prompt?.together != false
                 if (together && key.pitch in _ui.value.held) _ui.update { it.copy(held = it.held - key.pitch) }
             }
+            is KeyEvent.Pedal -> {}
         }
     }
 

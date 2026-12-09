@@ -51,6 +51,7 @@ fun ReportScreen(
     onMeasures: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    takeRow: @Composable () -> Unit = {},
 ) {
     val title =
         when {
@@ -58,7 +59,7 @@ fun ReportScreen(
             report.finished -> "Practice finished"
             else -> "Practice report"
         }
-    ReportFrame("report", title, Stars.of(report), bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose) {
+    ReportFrame("report", title, Stars.of(report), bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose, takeRow) {
         ReportBody(report)
     }
 }
@@ -75,6 +76,7 @@ fun TempoReportScreen(
     onMeasures: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    takeRow: @Composable () -> Unit = {},
 ) {
     val title =
         when {
@@ -83,7 +85,7 @@ fun TempoReportScreen(
             else -> "Tempo report"
         }
     val stars = ladder?.stars ?: Stars.of(report)
-    ReportFrame("tempoReport", title, stars, bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose) {
+    ReportFrame("tempoReport", title, stars, bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose, takeRow) {
         if (ladder != null) {
             Text(ladder.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ladderReached"))
             Text("Last pass", style = MaterialTheme.typography.labelLarge)
@@ -104,6 +106,7 @@ private fun ReportFrame(
     onMeasures: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    takeRow: @Composable () -> Unit,
     body: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -126,6 +129,7 @@ private fun ReportFrame(
                     ) {
                         StarsRow(stars, size = 40, animate = !reduceMotion())
                         BestNote(stars, bestBefore)
+                        takeRow()
                         if (hotspots.isNotEmpty()) {
                             Text("Most mistakes", style = MaterialTheme.typography.titleSmall)
                             Text(hotspotsLabel(hotspots), modifier = Modifier.testTag("worstMeasures"))

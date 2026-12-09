@@ -10,6 +10,11 @@ sealed interface KeyEvent {
 
     /** Note-off or velocity-0 note-on: only ends a note. */
     data class Released(override val pitch: Int, override val timeMs: Long) : KeyEvent
+
+    /** The sustain pedal (CC64) moved to [value] 0–127; never graded, only recorded in takes (P17). Its [pitch] is -1. */
+    data class Pedal(val value: Int, override val timeMs: Long) : KeyEvent {
+        override val pitch: Int get() = -1
+    }
 }
 
 /**
@@ -51,6 +56,7 @@ class Midi1Decoder {
                         when (status and 0xF0) {
                             0x90 -> out += if (data[1] > 0) KeyEvent.Played(data[0], data[1], timeMs) else KeyEvent.Released(data[0], timeMs)
                             0x80 -> out += KeyEvent.Released(data[0], timeMs)
+                            0xB0 -> if (data[0] == SUSTAIN) out += KeyEvent.Pedal(data[1], timeMs)
                         }
                     }
                 }
@@ -90,6 +96,7 @@ object UmpDecoder {
                     when (opcode) {
                         0x9 -> out += if (velocity > 0) KeyEvent.Played(note, velocity, timeMs) else KeyEvent.Released(note, timeMs)
                         0x8 -> out += KeyEvent.Released(note, timeMs)
+                        0xB -> if (note == SUSTAIN) out += KeyEvent.Pedal(velocity, timeMs)
                     }
                 }
                 0x4 ->
@@ -98,6 +105,8 @@ object UmpDecoder {
                         when (opcode) {
                             0x9 -> out += if (velocity16 > 0) KeyEvent.Played(note, maxOf(1, velocity16 ushr 9), timeMs) else KeyEvent.Released(note, timeMs)
                             0x8 -> out += KeyEvent.Released(note, timeMs)
+                            // MIDI 2.0 control change: a 32-bit value, scaled to 0-127.
+                            0xB -> if (note == SUSTAIN) out += KeyEvent.Pedal(words[i + 1] ushr 25, timeMs)
                         }
                     }
             }
@@ -115,3 +124,6 @@ object UmpDecoder {
         }
     }
 }
+
+/** The sustain pedal's control number (CC64). */
+private const val SUSTAIN = 64

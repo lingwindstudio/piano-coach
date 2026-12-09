@@ -66,6 +66,7 @@ fun PianoCoachScreen(
     val scanning by midi.scanning.collectAsState()
     val scanError by midi.scanError.collectAsState()
     val history by core.history.collectAsState()
+    val takes by core.takes.collectAsState()
     val drillSets by core.drill.sets.collectAsState()
     val keySets by core.keys.sets.collectAsState()
 
@@ -160,6 +161,8 @@ fun PianoCoachScreen(
                                     },
                                     wide = wide,
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    takes = takes,
+                                    onExportTake = { id -> core.exportTake(id)?.let { (name, bytes) -> shareMidi(context, name, bytes) } },
                                 )
                             }
                         }
@@ -272,6 +275,10 @@ fun PianoCoachScreen(
             if (state.report != null || state.tempoReport != null) {
                 val hotspots = remember(state.report, state.tempoReport, state.measures) { core.reportHotspots() }
                 val canPractise = remember(hotspots, state.report, state.hands, state.handsInTurn) { core.hotspotTarget(hotspots, core.reportHands()) != null }
+                val lastTake = takes.takes.firstOrNull { it.id == state.lastTakeId }
+                val takeRow = @Composable {
+                    ReportTakeRow(lastTake, { core.playTake(it) }, core::compareTake, { id, kept -> core.keepTake(id, kept) })
+                }
                 state.report?.let { r ->
                     ReportScreen(
                         r,
@@ -282,6 +289,7 @@ fun PianoCoachScreen(
                         core::practiseWorstMeasures,
                         core::reportBack,
                         core::dismissReport,
+                        takeRow,
                     )
                 }
                 state.tempoReport?.let { r ->
@@ -295,6 +303,7 @@ fun PianoCoachScreen(
                         core::practiseWorstMeasures,
                         core::reportBack,
                         core::dismissReport,
+                        takeRow,
                     )
                 }
             }
