@@ -31,27 +31,31 @@ object Rhythm {
         events.map { it.copy(pitches = listOf(PITCH), graces = emptyList(), ornaments = emptyList(), arpeggio = false) }
 
     /**
-     * The report per measure, in play order: each run of consecutive [events] in one measure is a row
-     * (so a repeated measure gets a row each time), with its graded events and the extra taps counted
-     * against its events (the kept wrong-note records).
+     * The report per measure, in play order: each run of consecutive [events] in one played measure (written
+     * measure and occurrence) is a row, so a repeated measure gets a row each time, even straight after itself,
+     * with its graded events and every extra tap counted against its events.
      */
     fun measures(
         events: List<ExpectedEvent>,
         report: TempoReport,
     ): List<RhythmMeasure> {
         val grades = report.grades.associateBy { it.event }
-        val extras = report.wrongNotes.groupingBy { it.event }.eachCount()
         val rows = ArrayList<RhythmMeasure>()
         var from = 0
         while (from < events.size) {
             var to = from
-            while (to + 1 < events.size && events[to + 1].measure == events[from].measure) to++
+            while (to + 1 < events.size &&
+                events[to + 1].measure == events[from].measure &&
+                events[to + 1].occurrence == events[from].occurrence
+            ) {
+                to++
+            }
             val range = from..to
             rows +=
                 RhythmMeasure(
                     measure = events[from].measure,
                     marks = range.mapNotNull { i -> grades[i]?.let { BeatMark(i, it.beat, it.grade, it.offsetMs) } },
-                    extraTaps = range.sumOf { extras[it] ?: 0 },
+                    extraTaps = range.sumOf { report.wrongPerEvent.getOrElse(it) { 0 } },
                 )
             from = to + 1
         }
