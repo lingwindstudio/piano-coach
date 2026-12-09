@@ -77,6 +77,10 @@ public sealed partial class MainWindow
             SectionCheck.IsChecked = s.SectionOn;
             MetronomeCheck.IsChecked = s.Metronome;
             LadderCheck.IsChecked = s.Ladder;
+            if (s.Ladder)
+            {
+                RhythmCheck.IsChecked = false; // P6: rhythm is not kept per piece; a piece's ladder turns it off
+            }
             ChunksCheck.IsChecked = s.Chunks;
             HandsInTurnCheck.IsChecked = s.HandsInTurn && !s.Chunks;
         }

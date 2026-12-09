@@ -164,13 +164,18 @@ public sealed class FakePiano(
     /// <summary>Offset of the early and late notes in <see cref="InTempo"/>, in milliseconds.</summary>
     public const int TempoOffsetMs = 175;
 
+    /// <summary>How long before the first event the extra tap of <see cref="InTempo"/> comes (more than any accept window).</summary>
+    public const int ExtraTapLeadMs = 400;
+
     /// <summary>
     /// A tempo-mode script (R6) for events due at <paramref name="dueMs"/> (milliseconds after the script starts) with
     /// pitches <paramref name="events"/>, played as <see cref="TempoPlan"/> says. A chord's notes are pressed 20 ms apart so
-    /// the latest one lands on the target time. <paramref name="wrongPitch"/> is played 120 ms before the second event.
+    /// the latest one lands on the target time. <paramref name="wrongPitch"/> is played 120 ms before the second event, or,
+    /// with <paramref name="extraBeforeStart"/> (rhythm practice, P6, where any key would take the second event), 400 ms
+    /// before the first, outside every window, so it is an extra tap.
     /// </summary>
     public static IReadOnlyList<FakeStep> InTempo(
-        IReadOnlyList<double> dueMs, IReadOnlyList<IReadOnlyList<int>> events, int wrongPitch, bool loseAtEnd = false)
+        IReadOnlyList<double> dueMs, IReadOnlyList<IReadOnlyList<int>> events, int wrongPitch, bool loseAtEnd = false, bool extraBeforeStart = false)
     {
         ArgumentNullException.ThrowIfNull(dueMs);
         ArgumentNullException.ThrowIfNull(events);
@@ -185,12 +190,21 @@ public sealed class FakePiano(
             }
         }
 
+        if (extraBeforeStart && events.Count > 0)
+        {
+            Press(dueMs[0] - ExtraTapLeadMs, [wrongPitch], 70);
+        }
+
         for (var i = 0; i < events.Count; i++)
         {
             switch (i)
             {
                 case 1:
-                    Press(dueMs[i] - 120, [wrongPitch], 70);
+                    if (!extraBeforeStart)
+                    {
+                        Press(dueMs[i] - 120, [wrongPitch], 70);
+                    }
+
                     Press(dueMs[i], events[i], 80);
                     break;
                 case 2: Press(dueMs[i] - TempoOffsetMs, events[i], 80); break;

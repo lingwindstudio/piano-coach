@@ -57,7 +57,8 @@ public sealed partial class MainWindow
     {
         var section = SectionCheck.IsChecked == true && !double.IsNaN(FromBox.Value) && !double.IsNaN(ToBox.Value)
             ? $"第 {FromBox.Value:0}–{ToBox.Value:0} 小节" : "整首";
-        var mode = ModeBox.SelectedIndex == 1 ? $"跟拍 {(double.IsNaN(TempoBox.Value) ? 100 : TempoBox.Value):0}%" : "等待";
+        var percent = $"{(double.IsNaN(TempoBox.Value) ? 100 : TempoBox.Value):0}%";
+        var mode = RhythmOn ? $"节奏 Rhythm {percent}" : ModeBox.SelectedIndex == 1 ? $"跟拍 {percent}" : "等待";
         return $"{(HandsInTurnOn ? "左右手轮流" : HandsName(HandsBox.SelectedItem as string))} · {section} · {mode}";
     }
 
@@ -78,9 +79,12 @@ public sealed partial class MainWindow
         var finished = _session?.Finished == true || (_tempo?.Finished == true && _ladder is null or { Finished: true });
         ReportOverlay.Visibility = Shown(finished && !_reportDismissed && !_demo.Active);
         RefreshReportTake(finished);
+        RefreshRhythm(finished);
         if (finished)
         {
-            ReportTitle.Text = _ladder is not null ? "阶梯完成 · Ladder finished" : _tempo is not null ? "跟拍完成 · Run complete" : "练习完成 · Practice complete";
+            ReportTitle.Text = _ladder is not null ? "阶梯完成 · Ladder finished"
+                : _tempo is not null ? (_rhythmRun ? "节奏练习完成 · Rhythm run finished" : "跟拍完成 · Run complete")
+                : "练习完成 · Practice complete";
             var (hotspots, section) = ReportHotspotsAndSection();
             ReportHotspotList.Text = HotspotText(hotspots);
             ReportHotspots.Visibility = Shown(hotspots.Count > 0);
@@ -101,6 +105,7 @@ public sealed partial class MainWindow
         if (_reportHotspots is not { } r || !ReferenceEquals(r.Report, owner))
         {
             var errors = _ladder is not null ? _ladderPasses.SelectMany(p => p.MeasureErrors) // R11.9: summed over the passes
+                : _tempo is not null && _rhythmRun ? [] // P6: extra taps are not mistakes in the piece's notes
                 : _session?.Report(Now).MeasureErrors ?? _tempo?.Report(Now).MeasureErrors ?? [];
             var hotspots = HotspotsOf(MistakeHotspots.Of(errors));
             r = (owner, hotspots, HotspotSection(hotspots, ReportedHands));

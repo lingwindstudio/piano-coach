@@ -165,9 +165,9 @@ foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', '
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'NavHome', 'NavLibrary', 'NavRecords', 'NavSettings', 'ProfileButton', 'DevicePill') { $PageOf[$id] = 'Shell' }
 foreach ($id in 'RestartButton', 'DemoButton', 'ProgressText', 'ReportText', 'LastResultText', 'KeyMapText', 'FollowButton', 'ScoreScroller',
-    'TempoInfo', 'StartButton', 'PauseButton', 'ScoreAttribution', 'VerovioNotices', 'PracticeChip', 'PracticeMore', 'KeyboardToggle', 'ViewMore') { $PageOf[$id] = 'Practice' }
+    'TempoInfo', 'ReportTitle', 'RhythmHint', 'StartButton', 'PauseButton', 'ScoreAttribution', 'VerovioNotices', 'PracticeChip', 'PracticeMore', 'KeyboardToggle', 'ViewMore') { $PageOf[$id] = 'Practice' }
 # docs/ux.md practice screen: the settings are in the summary chip's flyout, the score tools in the ⋯ menu, zoom in the view flyout.
-foreach ($id in 'ScoreBox', 'HandsBox', 'GoalBox', 'SpeedBox', 'ModeBox', 'TempoBox', 'MetronomeCheck', 'LadderCheck', 'ChunksCheck', 'HandsInTurnCheck', 'HandsInTurnBox', 'SectionCheck', 'FromBox', 'FromPassBox', 'ToBox',
+foreach ($id in 'ScoreBox', 'HandsBox', 'GoalBox', 'SpeedBox', 'ModeBox', 'TempoBox', 'MetronomeCheck', 'RhythmCheck', 'LadderCheck', 'ChunksCheck', 'HandsInTurnCheck', 'HandsInTurnBox', 'SectionCheck', 'FromBox', 'FromPassBox', 'ToBox',
     'SettingsDone', 'PendingNote') { $PageOf[$id] = 'PracticeSettings' }
 foreach ($id in 'ImportItem', 'OmrImportItem', 'QuickFixItem', 'DeleteScoreItem', 'FingeringOffItem', 'FingeringKeyItem', 'FingeringAllItem') { $PageOf[$id] = 'PracticeMenu' }
 foreach ($id in 'ZoomResetButton', 'ZoomInButton', 'ZoomOutButton') { $PageOf[$id] = 'PracticeView' }
@@ -1395,6 +1395,40 @@ try {
     Check (-not (Get-ChildItem $historyDir -Filter *.partial)) 'no partial history file is left'
     Show-History
     Shot '11-history-cleared'
+
+    # 8b. Rhythm practice (W41, P6, docs/ux.md "Rhythm practice"): any key taps the rhythm in tempo mode. The fake piano
+    #     taps once in the count-in (an extra tap), then on time, early, late and misses one event; the report grades each
+    #     beat per measure and the history keeps a Rhythm entry without stars.
+    (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*(80% of*ready*' } 15 'rhythm practice in tempo mode at 80%' | Out-Null
+    Check ((Text 'PracticeChip') -like '*Rhythm 80*') "the summary chip says rhythm practice: $(Text 'PracticeChip')"
+    Click 'RefreshButton' # the device list is empty after the restart above
+    Wait-Until { (Text 'DeviceStatus') -like 'Test mode*' } 15 'test-mode device list' | Out-Null
+    Select-Device 'Fake piano (test)'
+    Click 'ConnectButton'
+    Wait-Until { (Text 'ProgressText') -like '*· playing*' } 30 'the rhythm run to start after the count-in' | Out-Null
+    Check ((Text 'RhythmHint') -eq 'Tap the rhythm on any key') 'a rhythm run shows the tap hint'
+    Wait-Until { (Text 'ProgressText') -like '*· finished*' } 180 'the rhythm run to finish' | Out-Null
+    Check ((Text 'ReportTitle') -like '*Rhythm run finished*') "the report is titled as a rhythm run: $(Text 'ReportTitle')"
+    $report = Text 'ReportText'
+    Check ($report -match 'Timing\s+\d+ on time, 1 early, 1 late, 1 missed' -and $report -match 'Extra taps 1\b') "the rhythm report grades one early, one late and one missed beat and the extra tap`n$report"
+    $row0 = Wait-Until { Text 'RhythmRow0' } 15 'the first measure row of the rhythm report'
+    Check ($row0 -match '^m\d+(?: \([^)]*\))?: beat 1 on time [+-]\d+ ms.*; 1 extra tap$') "the first measure row shows each beat and the extra tap: $row0"
+    $marks = @(for ($i = 0; $e = Find-Once "RhythmRow$i"; $i++) { $e.Current.Name })
+    Check (@($marks | Where-Object { $_ -match ' early -\d+ ms' }).Count -ge 1 -and @($marks | Where-Object { $_ -match ' late \+\d+ ms' }).Count -ge 1 -and @($marks | Where-Object { $_ -match ' missed' }).Count -ge 1) "the measure rows show the early, late and missed beats: $($marks -join ' | ')"
+    Shot 'p6-rhythm-report' 800
+    $rhythmRow = Wait-Until { (History-Items) | Where-Object { $_ -like '* · Rhythm 80% · *' } } 15 'the rhythm run in the history'
+    Check ($rhythmRow -like '*, 1 extra, *' -and $rhythmRow -notlike '*★*' -and $rhythmRow -notlike '*☆*') "the history row is a Rhythm entry with its extra tap and no stars: $rhythmRow"
+    $savedRhythm = @(Saved-History)
+    Check ($savedRhythm.Count -eq 1 -and $savedRhythm[0].rhythm -eq $true -and $savedRhythm[0].mode -eq 'Tempo' -and -not $savedRhythm[0].measureMistakes) 'the rhythm run is saved as a tempo entry marked rhythm, with no measure mistakes'
+    Click 'DisconnectButton'
+    (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Wait-Until { (Text 'PracticeChip') -notlike '*Rhythm*' } 15 'rhythm practice off' | Out-Null
+    Select-Item 'ModeBox' 'Wait'
+    Wait-Until { (Text 'ProgressText') -notlike 'Tempo*' } 15 'wait mode again' | Out-Null
+    Click 'ClearHistoryButton'
+    Click 'PrimaryButton'
+    Wait-Until { (History-Items).Count -eq 0 -and (Saved-History).Count -eq 0 } 15 'the history to be cleared again' | Out-Null
 
     # 9. Profiles (W16, W23): plain named profiles, each with its own history and stars; everyone sees the same app.
     Click 'ManageProfilesButton'

@@ -85,8 +85,8 @@ public sealed partial class MainWindow
 
     // ---- Recording ----
 
-    /// <summary>Notes are recorded while a pass can be played: what <see cref="OnPlayed"/> grades, not a demo, a drill or a finished practice.</summary>
-    private bool Recording => _screen != Screen.Drill && !_demo.Active && !_selection.Loading
+    /// <summary>Notes are recorded while a pass can be played: what <see cref="OnPlayed"/> grades, not a demo, a drill, a rhythm run (P6) or a finished practice.</summary>
+    private bool Recording => _screen != Screen.Drill && !_demo.Active && !_selection.Loading && !(_tempo is not null && _rhythmRun)
         && (_tempo is { Started: true, Finished: false, Paused: false } || (_tempo is null && _session is { Finished: false, Paused: false }));
 
     /// <summary>A key went down, before it is graded.</summary>
@@ -149,9 +149,9 @@ public sealed partial class MainWindow
     {
         ResetTakePass();
         var first = tempo.NextEvent;
-        if (first < 0 || tempo.StartedAt is not { } started)
+        if (first < 0 || tempo.StartedAt is not { } started || _rhythmRun)
         {
-            return;
+            return; // P6: a rhythm run is not recorded as a take
         }
 
         var origin = started + (long)Math.Round(tempo.Due(first));

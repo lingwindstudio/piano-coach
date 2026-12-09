@@ -713,7 +713,7 @@ public sealed partial class MainWindow : Window
     private void SetLoading(bool loading)
     {
         foreach (var control in new Control[] { HandsBox, SectionCheck, FromBox, FromPassBox, ToBox, GoalBox, RestartButton, DemoButton, ModeBox, TempoBox,
-            MetronomeCheck, LadderCheck, ChunksCheck, HandsInTurnCheck })
+            MetronomeCheck, RhythmCheck, LadderCheck, ChunksCheck, HandsInTurnCheck })
         {
             control.IsEnabled = !loading;
         }
@@ -765,6 +765,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        TurnOffRhythmFor(sender);
         RememberPieceSettings();
 
         // R12.6, R13.5: a chunked or hands-in-turn session keeps its goal; a change waits for the next start like any other setting.
@@ -832,10 +833,17 @@ public sealed partial class MainWindow : Window
         _pendingSetup = false;
         _drawn.Clear();
         _takeIndex.Clear();
-        var events = new List<PracticeEvent>();
-        foreach (var ev in _score.Timeline.ExpectedEvents(SelectedHands))
+        _rhythmRun = RhythmOn;
+        var drawn = _score.Timeline.ExpectedEvents(SelectedHands);
+        IReadOnlyList<PracticeEvent> practice = [.. drawn.Select(ToPractice)];
+        if (_rhythmRun)
         {
-            var pe = ToPractice(ev);
+            practice = Rhythm.Events(practice);
+        }
+
+        var events = new List<PracticeEvent>();
+        foreach (var (ev, pe) in drawn.Zip(practice))
+        {
             _drawn[pe] = ev;
             _takeIndex[pe] = events.Count;
             events.Add(pe);
@@ -872,7 +880,7 @@ public sealed partial class MainWindow : Window
                 Notice.IsOpen = false;
             }
 
-            _log.Info($"Practice started: {(_selection.CurrentKey as ScoreEntry)?.Title ?? "score"}, {(TempoMode ? "tempo" : HandsInTurnOn ? "hands in turn" : "wait")} mode, hands {SelectedHands}, "
+            _log.Info($"Practice started: {(_selection.CurrentKey as ScoreEntry)?.Title ?? "score"}, {(_rhythmRun ? "rhythm" : TempoMode ? "tempo" : HandsInTurnOn ? "hands in turn" : "wait")} mode, hands {SelectedHands}, "
                 + $"{(section is null ? "whole piece" : $"measures {section.From}–{section.To}")}, input {_connectedDevice?.ToString() ?? "on-screen keyboard"}");
         }
         catch (ArgumentException ex)
@@ -1222,7 +1230,8 @@ public sealed partial class MainWindow : Window
             notes[id] = CurrentColor;
         }
 
-        foreach (var p in ev.Pitches)
+        // P6: a rhythm run takes any key, so no key is shown as expected.
+        foreach (var p in _rhythmRun ? Enumerable.Empty<int>() : ev.Pitches)
         {
             keys[p] = matched.Contains(p) ? MatchedKey : ExpectedKey;
         }
@@ -1345,11 +1354,12 @@ public sealed partial class MainWindow : Window
 
     private void OnTempoPlayed(TempoSession tempo, int pitch, long time)
     {
-        var result = tempo.Play(pitch, time);
+        var result = tempo.Play(_rhythmRun ? Rhythm.Pitch : pitch, time); // P6: any key is a tap
         RecordTempoCursor(tempo, time);
-        _lastWrong = result == TempoResult.Wrong ? pitch : null;
+        _lastWrong = result == TempoResult.Wrong && !_rhythmRun ? pitch : null;
         LastResultText.Text = result switch
         {
+            TempoResult.Wrong when _rhythmRun => "Extra tap",
             TempoResult.Wrong => $"Wrong note: {NoteName(pitch)}",
             TempoResult.OnTime or TempoResult.Early or TempoResult.Late when tempo.LastGrade is { } g =>
                 $"{GradeName(g.Grade)} ({g.OffsetMs:+0;-0;0} ms) · measure {g.Measure}, beat {g.Beat:0.##}",
@@ -1369,7 +1379,10 @@ public sealed partial class MainWindow : Window
     private void OnTempoFinished(TempoSession tempo)
     {
         _tempoTimer.Stop();
-        EndTakePass(_played.Watermark, SelectedHands, tempo.Section, tempo.TempoPercent, tempo.Report(_played.Watermark).Accuracy);
+        if (!_rhythmRun)
+        {
+            EndTakePass(_played.Watermark, SelectedHands, tempo.Section, tempo.TempoPercent, tempo.Report(_played.Watermark).Accuracy);
+        }
         if (_ladder is not null)
         {
             if (NextLadderPass(tempo))
@@ -1400,11 +1413,13 @@ public sealed partial class MainWindow : Window
             : "playing";
         var next = tempo.Finished ? -1 : tempo.NextEvent;
         ProgressText.Text = LadderProgress() + $"Tempo ♩ = {tempo.StartBpm * tempo.TempoPercent / 100:0.#} ({tempo.TempoPercent}% of {tempo.StartBpm:0.#}{(tempo.FollowsTempoMap ? ", follows the score's tempo changes" : "")}) · {state}" +
-            (next < 0 ? "" : $" · next: {MeasureLabel(tempo.Events[next])}, beat {tempo.Events[next].Beat:0.##}: {string.Join(" ", tempo.Events[next].Pitches.Select(NoteName))}") +
+            (next < 0 ? "" : $" · next: {MeasureLabel(tempo.Events[next])}, beat {tempo.Events[next].Beat:0.##}: " +
+                (_rhythmRun ? "tap" : string.Join(" ", tempo.Events[next].Pitches.Select(NoteName)))) +
             (tempo.Paused ? " · paused" : "");
         TempoInfo.Text = $"Count-in {tempo.CountInBeats} beats · metronome {(MetronomeCheck.IsChecked == true ? "on" : "off")} · " +
             $"{_metronome.Clicks} click{(_metronome.Clicks == 1 ? "" : "s")}{(MidiInputService.FakePianoEnabled ? " (silent in test mode)" : "")}";
-        ReportText.Text = _ladder is { Finished: true } ladder ? FormatLadderReport(ladder) : FormatTempoReport(tempo.Report(now));
+        ReportText.Text = _ladder is { Finished: true } ladder ? FormatLadderReport(ladder)
+            : _rhythmRun ? FormatRhythmReport(tempo.Report(now)) : FormatTempoReport(tempo.Report(now));
     }
 
     private static string GradeName(TempoGrade grade) => grade switch
@@ -1662,7 +1677,7 @@ public sealed partial class MainWindow : Window
                     .FirstOrDefault(p => p <= 108 && !pitches.Any(c => c.Contains(p)), 21);
                 // Due times count from the tempo start, so the piano times its script from that same instant.
                 return new FakePianoScript(
-                    FakePiano.InTempo([.. Enumerable.Range(0, pitches.Count).Select(tempo.Due)], pitches, wrongTempo, loseAtEnd),
+                    FakePiano.InTempo([.. Enumerable.Range(0, pitches.Count).Select(tempo.Due)], pitches, wrongTempo, loseAtEnd, extraBeforeStart: _rhythmRun),
                     new FakeOrigin(() => Now, tempo.StartedAt!.Value));
             }
         }
