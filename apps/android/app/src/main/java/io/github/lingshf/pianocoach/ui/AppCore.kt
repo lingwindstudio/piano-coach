@@ -60,6 +60,8 @@ import pianocoach.practice.PieceSettings
 import pianocoach.practice.PracticeHistory
 import pianocoach.practice.PracticeReport
 import pianocoach.practice.PracticeSession
+import pianocoach.practice.Rhythm
+import pianocoach.practice.RhythmMeasure
 import pianocoach.practice.Section
 import pianocoach.practice.Stars
 import pianocoach.practice.TempoLadder
@@ -197,6 +199,8 @@ data class AppUiState(
     val chunks: Boolean = false,
     /** Hands in turn (R13), wait mode only, never on with [chunks]; applies at the next start. */
     val handsInTurn: Boolean = false,
+    /** Rhythm only (ux.md "Rhythm practice"): tempo mode where any key is a tap; ladder, chunks and hands in turn off. */
+    val rhythm: Boolean = false,
     /** The running ladder session's progress (R11.6), else null. */
     val ladder: LadderStatus? = null,
     /** The finished ladder session shown with [tempoReport] (R11.7). */
@@ -456,6 +460,9 @@ class AppCore(
 
     /** The count-in and metronome clicks of the prepared tempo run (R14). */
     private var tempoPlan: MetronomePlan? = null
+
+    /** The events of the prepared tempo run when it is a rhythm run (ux.md "Rhythm practice"), else null. */
+    private var tempoRhythmEvents: List<ExpectedEvent>? = null
 
     /** A wait-mode count-in is due before the session's first pass (R14.5), once the practice screen shows. */
     private var waitCountInPending = false
@@ -1361,7 +1368,19 @@ class AppCore(
 
     /** The open report's hotspots: the measures where that session's wrong notes fell. */
     fun reportHotspots(): List<MeasureErrors> =
-        hotspots((_ui.value.report?.measureErrors ?: _ui.value.ladderReport?.measureErrors ?: _ui.value.tempoReport?.measureErrors).orEmpty())
+        // A rhythm report counts its extra taps in its beat rows instead.
+        if (_ui.value.report == null &&
+            tempoRhythmEvents != null
+        ) {
+            emptyList()
+        } else {
+            hotspots(
+                (
+                    _ui.value.report?.measureErrors ?: _ui.value.ladderReport?.measureErrors
+                        ?: _ui.value.tempoReport?.measureErrors
+                ).orEmpty(),
+            )
+        }
 
     /**
      * The report's "Practise these measures" (R10.7): the report session's hands (both when a hotspot
@@ -1473,7 +1492,7 @@ class AppCore(
         if (s.mode == PracticeMode.TEMPO) {
             practice.stop()
             val info = s.selected
-            if (s.tempoLadder && info != null) {
+            if (s.tempoLadder && !s.rhythm && info != null) {
                 val start = TempoLadder.startStep(slot?.entries.orEmpty(), historyId(info))
                 ladderRun = LadderRun(s.tempoPercent, start, info, s.hands, s.section)
             }
@@ -1524,8 +1543,33 @@ class AppCore(
 
     fun setMode(mode: PracticeMode) {
         if (mode == _ui.value.mode) return
-        _ui.update { it.copy(mode = mode) }
+        // Choosing wait mode turns rhythm practice off (ux.md "Rhythm practice").
+        _ui.update { it.copy(mode = mode, rhythm = it.rhythm && mode == PracticeMode.TEMPO) }
         restartPractice()
+    }
+
+    /**
+     * Rhythm only (ux.md "Rhythm practice"): on selects tempo mode and turns the tempo ladder, chunks and hands
+     * in turn off. A run already under way keeps going as it is; a run not started yet is prepared again.
+     */
+    fun setRhythm(on: Boolean) {
+        val before = _ui.value
+        if (on == before.rhythm) return
+        _ui.update {
+            if (on) {
+                it.copy(rhythm = true, mode = PracticeMode.TEMPO, tempoLadder = false, chunks = false, handsInTurn = false)
+            } else {
+                it.copy(rhythm = false)
+            }
+        }
+        rememberSettings()
+        if (before.mode != PracticeMode.TEMPO || tempo.view.value?.started != true) restartPractice()
+    }
+
+    /** The rhythm report's rows of the run shown, or null when it is not a rhythm run. */
+    fun rhythmRows(): List<RhythmMeasure>? {
+        val r = _ui.value.tempoReport ?: return null
+        return tempoRhythmEvents?.let { Rhythm.measures(it, r) }
     }
 
     /** Prepares a tempo run at the setting's tempo, or the ladder step's when a ladder session runs. */
@@ -1535,7 +1579,8 @@ class AppCore(
         first: ExpectedEvent,
         keepPrevious: Boolean = false,
     ) {
-        val all = score.events(s.hands)
+        val all = score.events(s.hands).let { if (s.rhythm) Rhythm.events(it) else it }
+        tempoRhythmEvents = all.takeIf { s.rhythm }
         val inSection = s.section?.select(all)?.takeIf { it.isNotEmpty() } ?: all.dropWhile { it.quarter < first.quarter - 1e-9 }.ifEmpty { listOf(first) }
         val ladder = ladderRun?.ladder
         tempo.prepare(
@@ -1665,7 +1710,7 @@ class AppCore(
 
     /** The tempo ladder setting (R11): a run already under way (even paused) keeps going as it is. */
     fun setTempoLadder(on: Boolean) {
-        _ui.update { it.copy(tempoLadder = on) }
+        _ui.update { it.copy(tempoLadder = on, rhythm = it.rhythm && !on) }
         rememberSettings()
         if (_ui.value.mode == PracticeMode.TEMPO && tempo.view.value?.started != true) restartPractice()
     }
@@ -1761,6 +1806,7 @@ class AppCore(
     private fun stopTempo() {
         stopTempoTicker()
         tempo.stop()
+        tempoRhythmEvents = null
     }
 
     private fun stopTempoTicker() {
@@ -1814,6 +1860,11 @@ class AppCore(
         if (_ui.value.demoPlaying) return
         if (_ui.value.mode == PracticeMode.TEMPO) {
             val v = tempo.view.value
+            if (tempoRhythmEvents != null) {
+                // Any key is a tap, played as the one rhythm pitch; a rhythm run is not recorded as a take.
+                tempo.onKey(if (key is KeyEvent.Played) key.copy(pitch = Rhythm.PITCH) else key)
+                return
+            }
             recordKey(key, v != null && v.started && !v.paused && !v.finished)
             tempo.onKey(key)
         } else {
@@ -2301,18 +2352,21 @@ class AppCore(
         val s = _ui.value
         val info = s.selected ?: return null
         val slot = slot ?: return null
+        val save = if (tempoRhythmEvents != null) PracticeHistory::rhythmEntry else PracticeHistory::tempoEntry
         val entry =
-            PracticeHistory.tempoEntry(
-                id = id ?: UUID.randomUUID().toString(),
-                scoreId = historyId(info),
-                scoreTitle = info.title,
-                hands = s.hands,
-                section = s.section,
-                tempoPercent = tempoPercent,
-                report = report,
-                finishedAtMs = slot.entries.firstOrNull { it.id == id }?.finishedAtMs ?: wallClockMs(),
+            save(
+                id ?: UUID.randomUUID().toString(),
+                historyId(info),
+                info.title,
+                s.hands,
+                s.section,
+                tempoPercent,
+                report,
+                slot.entries.firstOrNull { it.id == id }?.finishedAtMs ?: wallClockMs(),
             ) ?: return null
-        if (id == null) _ui.update { it.copy(bestBefore = PracticeHistory.bestStars(slot.entries, entry.scoreId)) }
+        // A rhythm run gives no stars, so it has no best to beat.
+        if (id == null) _ui.update { it.copy(bestBefore = if (entry.rhythm) null else it.bestBefore) }
+        if (id == null && !entry.rhythm) _ui.update { it.copy(bestBefore = PracticeHistory.bestStars(slot.entries, entry.scoreId)) }
         slot.entries = PracticeHistory.add(slot.entries, entry)
         slot.publish()
         saveHistory(slot)
@@ -2514,6 +2568,8 @@ class AppCore(
                 section = section,
                 tempoPercent = saved.tempoPercent,
                 tempoLadder = saved.tempoLadder,
+                // A piece kept with the tempo ladder on leaves rhythm practice, which never runs a ladder.
+                rhythm = it.rhythm && !saved.tempoLadder,
                 chunks = saved.chunks,
                 handsInTurn = saved.handsInTurn,
                 metronome = saved.metronome,

@@ -118,7 +118,9 @@ fun HistoryScreen(
                                 Text("${dateFormat.format(Date(e.finishedAtMs))} · ${sectionLabel(e.section)} · ${handsLabel(e.hands)}")
                                 val t = e.timing
                                 val result =
-                                    if (e.tempoPercent != null && t != null) {
+                                    if (e.rhythm && t != null) {
+                                        "Rhythm ${e.tempoPercent}% · on time ${t.onTime} · early ${t.early} · late ${t.late} · missed ${t.missed}"
+                                    } else if (e.tempoPercent != null && t != null) {
                                         "Tempo ${e.tempoPercent}% · on time ${t.onTime} · early ${t.early} · late ${t.late} · missed ${t.missed}"
                                     } else {
                                         "Wait · ${e.passes} ${if (e.passes == 1) "pass" else "passes"} · " +

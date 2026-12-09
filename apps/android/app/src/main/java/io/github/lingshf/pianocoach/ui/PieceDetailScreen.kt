@@ -330,6 +330,14 @@ fun PracticeSettingsCard(
                     Text("Metronome", Modifier.weight(1f))
                     Switch(checked = state.metronome, onCheckedChange = core::setMetronome, modifier = Modifier.testTag("$tagPrefix-metronome"))
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Rhythm only", Modifier.weight(1f))
+                    Switch(
+                        checked = tempoMode && state.rhythm,
+                        onCheckedChange = core::setRhythm,
+                        modifier = Modifier.testTag("$tagPrefix-rhythm"),
+                    )
+                }
                 if (tempoMode) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Tempo ladder", Modifier.weight(1f))

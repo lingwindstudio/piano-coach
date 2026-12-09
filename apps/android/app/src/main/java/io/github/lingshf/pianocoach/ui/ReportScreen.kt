@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pianocoach.practice.MeasureErrors
 import pianocoach.practice.PracticeReport
+import pianocoach.practice.RhythmMeasure
 import pianocoach.practice.Stars
 import pianocoach.practice.TempoReport
 
@@ -77,20 +78,23 @@ fun TempoReportScreen(
     onBack: () -> Unit,
     onClose: () -> Unit,
     takeRow: @Composable () -> Unit = {},
+    rhythm: List<RhythmMeasure>? = null,
 ) {
     val title =
         when {
+            rhythm != null -> if (report.finished) "Rhythm run finished" else "Rhythm report"
             ladder != null -> "Tempo ladder finished"
             report.finished -> "Tempo run finished"
             else -> "Tempo report"
         }
-    val stars = ladder?.stars ?: Stars.of(report)
+    // A rhythm run gives no stars (ux.md "Rhythm practice").
+    val stars = if (rhythm != null) null else ladder?.stars ?: Stars.of(report)
     ReportFrame("tempoReport", title, stars, bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose, takeRow) {
         if (ladder != null) {
             Text(ladder.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ladderReached"))
             Text("Last pass", style = MaterialTheme.typography.labelLarge)
         }
-        TempoReportBody(report)
+        if (rhythm != null) RhythmReportBody(report, rhythm) else TempoReportBody(report)
     }
 }
 
@@ -98,7 +102,7 @@ fun TempoReportScreen(
 private fun ReportFrame(
     tag: String,
     title: String,
-    stars: Int,
+    stars: Int?,
     bestBefore: Int?,
     hotspots: List<MeasureErrors>,
     canPractiseHotspots: Boolean,
@@ -127,8 +131,10 @@ private fun ReportFrame(
                             .padding(horizontal = 24.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        StarsRow(stars, size = 40, animate = !reduceMotion())
-                        BestNote(stars, bestBefore)
+                        if (stars != null) {
+                            StarsRow(stars, size = 40, animate = !reduceMotion())
+                            BestNote(stars, bestBefore)
+                        }
                         takeRow()
                         if (hotspots.isNotEmpty()) {
                             Text("Most mistakes", style = MaterialTheme.typography.titleSmall)

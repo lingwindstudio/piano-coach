@@ -108,6 +108,7 @@ fun practiceShortcut(event: KeyEvent): PracticeShortcut? {
 fun settingsSummary(state: AppUiState): String {
     val hands =
         when {
+            state.mode == PracticeMode.TEMPO && state.rhythm -> "Rhythm"
             state.mode == PracticeMode.WAIT && state.handsInTurn -> "In turn"
             state.hands == HandSelection.RIGHT -> "Right"
             state.hands == HandSelection.LEFT -> "Left"
@@ -150,8 +151,9 @@ internal fun PracticeScreen(
         }
     val allPitches = remember(state.pitches) { state.pitches.values.toSet() }
     val demoPitches = state.demoHighlight.mapNotNull { state.pitches[it] }.toSet()
+    val rhythm = tempoMode && state.rhythm
     val wrong =
-        if (state.demoPlaying) {
+        if (state.demoPlaying || rhythm) {
             null
         } else if (tempoMode) {
             tempoView?.takeIf { it.lastResult == TempoResult.WRONG }?.lastPlayed
@@ -231,6 +233,7 @@ internal fun PracticeScreen(
             state.demoPlaying,
             state.demoOnPiano,
             Modifier.weight(1f).padding(horizontal = 8.dp),
+            rhythm = rhythm,
             ladder = state.ladder,
             countIn = state.countIn,
             playing = state.playing,
@@ -277,6 +280,14 @@ internal fun PracticeScreen(
             }
         }
         PracticeBanners(core, state, connection, onReconnect = onReconnect ?: { sheet = PracticeSheet.PIANO })
+        if (rhythm) {
+            Text(
+                "Tap the rhythm on any key",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("rhythmHint"),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth().testTag("practiceScore")) {
             ScoreView(
                 state.pages,
@@ -311,8 +322,15 @@ internal fun PracticeScreen(
         if (showKeyboard) {
             PianoKeyboard(
                 range = keyboardRangeFor(allPitches, if (wide) 4 else 2),
-                expected = if (state.demoPlaying) demoPitches else current?.pitches?.toSet().orEmpty(),
-                matched = matchedPitches,
+                expected =
+                    if (state.demoPlaying) {
+                        demoPitches
+                    } else if (rhythm) {
+                        emptySet()
+                    } else {
+                        current?.pitches?.toSet().orEmpty()
+                    },
+                matched = if (rhythm) emptySet() else matchedPitches,
                 wrong = wrong,
                 onKey = core::onScreenKey,
                 modifier =
