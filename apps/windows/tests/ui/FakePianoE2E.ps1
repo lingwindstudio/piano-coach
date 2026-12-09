@@ -23,7 +23,7 @@
        only; switching back shows none of its sessions; Profiles shows each profile's practice; a profile is renamed and
        deleted (second click); after a restart (in the dark theme) the app starts on the picker.
    10. Note reading drill (W38): a set left early keeps nothing; "Fake piano, reads notes" answers a short set (one miss,
-       then right) that climbs to Bass; the summary, Home and 记录 show the saved set, which is the profile's only.
+       then right) that climbs to Bass; Again starts at Bass; the summary, Home and 记录 show the saved set, which is the profile's only.
   Saves a screenshot after each step to -Shots. Exits non-zero on the first failed check.
 .EXAMPLE
   pwsh apps/windows/tests/ui/FakePianoE2E.ps1 -App out/PianoCoach/PianoCoach.exe -Shots out/ui-shots
@@ -1444,7 +1444,11 @@ try {
     Check ($summary -like '7 answered · 86 % right at the first try*' -and $summary -like '*Level reached: Bass*' -and $summary -match 'Missed most: [A-G][#b]?\d · 1') "the set climbs to $level and its summary shows the miss: $($summary -replace "`n", ' / ')"
     $sets = @(Wait-Until { if (Test-Path $drillFile) { $s = @((Get-Content $drillFile -Raw | ConvertFrom-Json).sets); if ($s.Count) { ,$s } } } 15 'the saved set')
     Check ($sets.Count -eq 1 -and $sets[0].answered -eq 7 -and $sets[0].rightFirstTry -eq 6 -and $sets[0].startLevel -eq 1 -and $sets[0].endLevel -eq 2) 'the finished set is saved to the profile''s drill file'
-    Click 'DrillBack'
+    # Again starts where the set ended, and a prompt is answered only once it is drawn (M0 #287 R1, R3).
+    Click 'DrillAgain'
+    $again = Wait-Until { $t = Text 'DrillStaff'; if ($t -like 'Note to play: *') { $t } } 15 'the next set''s first prompt'
+    Check ((Text 'DrillLevelText') -eq 'Level 2 · Bass') "Again starts at the level reached ($again)"
+    Click 'PracticeBack'
     $drillHome = Wait-Until { $t = Text 'DrillHome'; if ($t -like 'Last set: 86 % · * · Bass') { $t } } 15 'the last set on Home'
     $records = Wait-Until { $t = Text 'DrillRecords'; if ($t -like '*86 %*Bass*7 answered') { $t } } 15 'the set in 记录'
     Check $true "Home and 记录 show the set ($drillHome; $records)"

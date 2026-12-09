@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.Graphics.Canvas.Svg;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
@@ -29,6 +30,8 @@ public sealed partial class DrillStaff : UserControl
     private int _notes;
     private Color? _tint;
     private int _generation;
+    private TaskCompletionSource<DrillShown>? _drawn;
+    private string _name = "";
 
     public DrillStaff()
     {
@@ -38,38 +41,65 @@ public sealed partial class DrillStaff : UserControl
         AutomationProperties.SetName(this, "Note to play: none");
     }
 
-    /// <summary>Raised with the reason when a prompt cannot be engraved.</summary>
+    /// <summary>
+    /// Raised with the reason when the prompt already drawn cannot be drawn again (its SVG reloaded after the graphics
+    /// device was reset); a prompt being shown reports its failure from <see cref="ShowAsync"/> instead.
+    /// </summary>
     public event EventHandler<string>? RenderFailed;
 
-    /// <summary>Shows <paramref name="prompt"/> (nothing if null), laid out by <paramref name="render"/>.</summary>
-    public async Task ShowAsync(DrillPrompt? prompt, Func<string, int, Task<IReadOnlyList<SvgForDirect2D.Page>>> render)
+    /// <summary>Why the last <see cref="ShowAsync"/> that returned <see cref="DrillShown.Failed"/> failed.</summary>
+    public string Failure { get; private set; } = "";
+
+    /// <summary>
+    /// Shows <paramref name="prompt"/> (nothing if null), laid out by <paramref name="render"/>. The prompt before it goes at
+    /// once; the task ends when this one is on screen (its first draw), when it cannot be engraved or drawn, or when a
+    /// later call replaced it. The automation name says the prompt only once it is drawn.
+    /// </summary>
+    public async Task<DrillShown> ShowAsync(DrillPrompt? prompt, Func<string, int, Task<IReadOnlyList<SvgForDirect2D.Page>>> render)
     {
         var generation = ++_generation;
+        _drawn?.TrySetResult(DrillShown.Replaced);
+        _drawn = null;
         _tint = null;
+        SetPage(null, 0);
+        AutomationProperties.SetName(this, "Note to play: none");
         if (prompt is null)
         {
-            SetPage(null, 0);
-            AutomationProperties.SetName(this, "Note to play: none");
-            return;
+            return DrillShown.Drawn;
         }
 
-        AutomationProperties.SetName(this, $"Note to play: {(prompt.Clef == Clef.Treble ? "treble" : "bass")} {prompt.Label}");
+        IReadOnlyList<SvgForDirect2D.Page> pages;
         try
         {
-            var pages = await render(DrillScore.MusicXml(prompt), PageWidth);
-            if (generation == _generation)
-            {
-                SetPage(pages.Count > 0 ? pages[0] : null, prompt.Notes.Count);
-            }
+            pages = await render(DrillScore.MusicXml(prompt), PageWidth);
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or ObjectDisposedException)
         {
-            if (generation == _generation)
-            {
-                SetPage(null, 0);
-                RenderFailed?.Invoke(this, ex.Message);
-            }
+            return generation == _generation ? Fail(ex.Message) : DrillShown.Replaced;
         }
+
+        if (generation != _generation)
+        {
+            return DrillShown.Replaced;
+        }
+
+        if (pages is not [{ Width: > 0, Height: > 0 } page, ..])
+        {
+            return Fail("Verovio engraved no page for this note.");
+        }
+
+        var drawn = new TaskCompletionSource<DrillShown>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _drawn = drawn;
+        _name = $"Note to play: {(prompt.Clef == Clef.Treble ? "treble" : "bass")} {prompt.Label}";
+        SetPage(page, prompt.Notes.Count);
+        return await drawn.Task;
+    }
+
+    private DrillShown Fail(string reason)
+    {
+        SetPage(null, 0);
+        Failure = reason;
+        return DrillShown.Failed;
     }
 
     /// <summary>Colours the prompt's notes, or back to black.</summary>
@@ -140,20 +170,60 @@ public sealed partial class DrillStaff : UserControl
             return;
         }
 
-        if (_document is null)
+        try
         {
-            _document = CanvasSvgDocument.LoadFromXml(sender, page.Svg);
-            ApplyTint(_document);
+            if (_document is null)
+            {
+                _document = CanvasSvgDocument.LoadFromXml(sender, page.Svg);
+                ApplyTint(_document);
+            }
+
+            var scale = (float)Math.Min(MaxScale, Math.Min(sender.ActualWidth / _crop.Width, sender.ActualHeight / _crop.Height));
+            var x = (float)((sender.ActualWidth - _crop.Width * scale) / 2 - _crop.X * scale);
+            var y = (float)((sender.ActualHeight - _crop.Height * scale) / 2 - _crop.Y * scale);
+            var ds = args.DrawingSession;
+            ds.Transform = Matrix3x2.CreateScale(scale) * Matrix3x2.CreateTranslation(x, y);
+            ds.DrawSvg(_document, new Size(page.Width, page.Height));
+            ds.Transform = Matrix3x2.Identity;
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or COMException && !sender.Device.IsDeviceLost(ex.HResult))
+        {
+            // A lost device is left to the canvas, which recreates it and draws again.
+            _page = null;
+            _document = null;
+            if (_drawn is { } pending)
+            {
+                _drawn = null;
+                Failure = ex.Message;
+                pending.TrySetResult(DrillShown.Failed);
+            }
+            else
+            {
+                RenderFailed?.Invoke(this, ex.Message);
+            }
+
+            return;
         }
 
-        var scale = (float)Math.Min(MaxScale, Math.Min(sender.ActualWidth / _crop.Width, sender.ActualHeight / _crop.Height));
-        var x = (float)((sender.ActualWidth - _crop.Width * scale) / 2 - _crop.X * scale);
-        var y = (float)((sender.ActualHeight - _crop.Height * scale) / 2 - _crop.Y * scale);
-        var ds = args.DrawingSession;
-        ds.Transform = Matrix3x2.CreateScale(scale) * Matrix3x2.CreateTranslation(x, y);
-        ds.DrawSvg(_document, new Size(page.Width, page.Height));
-        ds.Transform = Matrix3x2.Identity;
+        if (_drawn is { } shown)
+        {
+            _drawn = null;
+            AutomationProperties.SetName(this, _name);
+            shown.TrySetResult(DrillShown.Drawn);
+        }
     }
-
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+}
+
+/// <summary>How <see cref="DrillStaff.ShowAsync"/> ended.</summary>
+public enum DrillShown
+{
+    /// <summary>The prompt is on screen (or, for none, the staff is empty).</summary>
+    Drawn,
+
+    /// <summary>It could not be engraved or drawn; <see cref="DrillStaff.Failure"/> says why.</summary>
+    Failed,
+
+    /// <summary>A later prompt (or none) replaced it before it was drawn.</summary>
+    Replaced,
 }

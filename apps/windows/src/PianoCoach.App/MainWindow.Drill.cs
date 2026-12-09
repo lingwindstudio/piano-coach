@@ -21,6 +21,9 @@ public sealed partial class MainWindow
 
     private readonly Dictionary<string, DrillStore> _drillStores = [];
     private IReadOnlyList<DrillRecord> _drillSets = [];
+
+    // Finished sets still being saved, with their profile's id: they count (level, Home, 记录) until the save ends.
+    private readonly List<(string Profile, PendingDrillSave Save)> _drillSaving = [];
     private bool _drillSetsLoaded;
     private NoteDrill? _drill;
     private int _drillGeneration;
@@ -54,11 +57,7 @@ public sealed partial class MainWindow
         _drillTimer = DispatcherQueue.CreateTimer();
         _drillTimer.Interval = TimeSpan.FromMilliseconds(100);
         _drillTimer.Tick += (_, _) => _log.Guard("Drill tick", OnDrillTick, ReportFailure);
-        DrillStaff.RenderFailed += (_, reason) =>
-        {
-            _log.Info($"Drill prompt not engraved: {reason}");
-            Show(InfoBarSeverity.Error, "The note could not be drawn", reason);
-        };
+        DrillStaff.RenderFailed += (_, reason) => StopUndrawableDrill(reason);
         _input.FakeDrillScript = FakeDrillScript;
         RefreshDrillSets();
     }
@@ -93,10 +92,14 @@ public sealed partial class MainWindow
         RefreshDrillSets();
     }
 
+    /// <summary>The current profile's sets: those read or saved, and those finished and still being saved.</summary>
+    private IReadOnlyList<DrillRecord> DrillSets => _drillSaving.Where(s => s.Profile == _profile?.Id)
+        .Aggregate(_drillSets, (sets, s) => DrillHistory.Add(sets, s.Save.Set));
+
     /// <summary>The Home card's last set and the sets in 记录, newest first.</summary>
     private void RefreshDrillSets()
     {
-        var sets = DrillHistory.NewestFirst(_drillSets).ToList();
+        var sets = DrillHistory.NewestFirst(DrillSets).ToList();
         DrillHome.Text = sets.Count > 0 ? $"Last set: {DrillHistory.Brief(sets[0])}" : "One minute of notes to read and play.";
         DrillStart.IsEnabled = _drillSetsLoaded;
         DrillRecords.Text = sets.Count == 0 ? "No sets yet."
@@ -109,7 +112,7 @@ public sealed partial class MainWindow
 
     private void StartDrill()
     {
-        var level = DrillHistory.StartLevel(_drillSets);
+        var level = DrillHistory.StartLevel(DrillSets);
         _drill = new NoteDrill(level, DrillSeed is { } seed ? new Random(seed) : null, DrillSetMs);
         _drillGeneration++;
         _log.Info($"Note reading set started at level {level}");
@@ -122,17 +125,21 @@ public sealed partial class MainWindow
             ShowScreen(Screen.Drill);
         }
 
-        _drillTimer?.Start();
-        ShowDrillPrompt();
+        ShowDrillPrompt(); // the minute starts when its first prompt is drawn
     }
 
-    private void ShowDrillPrompt()
+    /// <summary>
+    /// Shows the next prompt. It is answered (keys count, its time runs) only once it is drawn; the set stops, unsaved, if
+    /// it cannot be.
+    /// </summary>
+    private async void ShowDrillPrompt()
     {
         if (_drill is not { } d)
         {
             return;
         }
 
+        Volatile.Write(ref _drillOpen, 0);
         if (d.Next(Now) is not { } prompt)
         {
             FinishDrill();
@@ -140,10 +147,29 @@ public sealed partial class MainWindow
         }
 
         _drillTint++;
-        _ = DrillStaff.ShowAsync(prompt, RenderDrill);
         DrillPlayed.Text = "";
-        Volatile.Write(ref _drillOpen, d.Shown);
         UpdateDrillStats();
+        var generation = _drillGeneration;
+        var shown = await DrillStaff.ShowAsync(prompt, RenderDrill);
+        if (_closed || generation != _drillGeneration || _drill != d || d.Prompt != prompt)
+        {
+            return;
+        }
+
+        _log.Guard("Drill prompt", () =>
+        {
+            if (shown == DrillShown.Failed)
+            {
+                StopUndrawableDrill(DrillStaff.Failure);
+            }
+            else if (shown == DrillShown.Drawn)
+            {
+                Advance(); // keys that went down before it was drawn do not answer it
+                d.Drawn(Now);
+                Volatile.Write(ref _drillOpen, d.Shown);
+                _drillTimer?.Start();
+            }
+        }, ReportFailure);
     }
 
     private Task<IReadOnlyList<SvgForDirect2D.Page>> RenderDrill(string xml, int width) =>
@@ -163,9 +189,9 @@ public sealed partial class MainWindow
     /// <summary>A key went down on the drill screen (piano, computer keyboard or on-screen keys).</summary>
     private void OnDrillPlayed(int pitch, long time)
     {
-        if (_drill is not { } d)
+        if (_drill is not { } d || Volatile.Read(ref _drillOpen) != d.Shown)
         {
-            return;
+            return; // no prompt drawn to answer
         }
 
         switch (d.Played(pitch, time))
@@ -259,35 +285,59 @@ public sealed partial class MainWindow
             }.Where(l => l.Length > 0));
         if (_profile is { } p && DrillHistory.IsValid(set))
         {
-            _ = SaveDrillSetAsync(p, set);
+            // Closing waits for it (or asks), and until it is written it counts already: Again starts where it ended.
+            var save = _pendingSaves.Add(new PendingDrillSave(DrillStoreOf(p), set));
+            _drillSaving.Add((p.Id, save));
+            RefreshDrillSets();
+            _ = SaveDrillSetAsync(p, save);
         }
     }
 
-    private async Task SaveDrillSetAsync(Profile p, DrillRecord set)
+    private async Task SaveDrillSetAsync(Profile p, PendingDrillSave save)
     {
-        try
+        var outcome = await save.TryAsync(Timeout.InfiniteTimeSpan);
+        if (_closed)
         {
-            var state = await DrillStoreOf(p).AddAsync(set);
-            if (_closed || _profile?.Id != p.Id)
-            {
-                return;
-            }
+            return;
+        }
 
+        _drillSaving.RemoveAll(s => s.Save == save);
+        if (outcome == SaveOutcome.Saved && save.State is { } state && _profile?.Id == p.Id)
+        {
             _drillSets = state.Sets;
             _drillSetsLoaded = true;
-            RefreshDrillSets();
             if (state.SetAsideAs is { } aside)
             {
                 Show(InfoBarSeverity.Warning, "The note reading sets could not be read", $"They were kept as {aside} in {HistoryDir}; this set starts a new list.");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        else if (outcome != SaveOutcome.Saved)
         {
-            if (!_closed)
-            {
-                Show(InfoBarSeverity.Error, "The note reading set was not saved", ex.Message);
-            }
+            Show(InfoBarSeverity.Error, _profile?.Id == p.Id ? "The note reading set was not saved" : $"{p.Name}: the note reading set was not saved",
+                save.Error ?? "");
         }
+
+        RefreshDrillSets();
+    }
+
+    /// <summary>A prompt could not be engraved or drawn: the set stops there and nothing of it is kept.</summary>
+    private void StopUndrawableDrill(string reason)
+    {
+        if (_drill is null)
+        {
+            return;
+        }
+
+        _log.Info($"Note reading set stopped, a prompt could not be drawn: {reason}; nothing kept");
+        _drillTimer?.Stop();
+        _drill = null;
+        _drillGeneration++;
+        Volatile.Write(ref _drillOpen, 0);
+        _ = DrillStaff.ShowAsync(null, RenderDrill);
+        DrillPlaying.Visibility = Visibility.Collapsed;
+        DrillSummaryPanel.Visibility = Visibility.Visible;
+        DrillTime.Value = 0;
+        DrillSummary.Text = $"The note could not be drawn, so this set was stopped and not saved.\n{reason}";
     }
 
     /// <summary>Leaving the drill screen: an unfinished set is dropped, nothing of it kept.</summary>
@@ -312,7 +362,7 @@ public sealed partial class MainWindow
     /// </summary>
     private FakePianoScript FakeDrillScript()
     {
-        var plan = DrillRehearsal.Plan(new NoteDrill(DrillHistory.StartLevel(_drillSets), new Random(DrillSeed ?? 1)), 7, new HashSet<int> { 1 });
+        var plan = DrillRehearsal.Plan(new NoteDrill(DrillHistory.StartLevel(DrillSets), new Random(DrillSeed ?? 1)), 7, new HashSet<int> { 1 });
         var steps = new List<FakeStep>();
         var waits = new List<int>();
         foreach (var turn in plan)

@@ -8,34 +8,36 @@ public enum SaveOutcome
 }
 
 /// <summary>
-/// A practice report on its way into a history that must not be lost silently (R4.4: a stopped practice on close or on a
-/// profile switch). <see cref="TryAsync"/> waits a bounded time; after a failure or a timeout the report is kept, and trying
-/// again first waits for a write that is still running, then writes again. The entry keeps its id, so it is saved once.
+/// A write that must not be lost silently: a practice report (R4.4: a stopped practice on close or on a profile switch) or a
+/// finished note reading set. <see cref="TryAsync"/> waits a bounded time; after a failure or a timeout the record is kept,
+/// and trying again first waits for a write that is still running, then writes again. The record keeps its id, so it is
+/// saved once.
 /// </summary>
-public sealed class PendingSave(HistoryStore store, HistoryEntry entry)
+public abstract class PendingWrite
 {
     private Task? _write;
-
-    public HistoryStore Store { get; } = store;
-
-    public HistoryEntry Entry { get; } = entry;
 
     /// <summary>Why the last try failed, or null.</summary>
     public string? Error { get; private set; }
 
     public bool Saved => _write is { IsCompletedSuccessfully: true };
 
+    /// <summary>What <see cref="Error"/> says when the write is still waiting at the limit.</summary>
+    protected abstract string Busy { get; }
+
+    protected abstract Task WriteAsync();
+
     public async Task<SaveOutcome> TryAsync(TimeSpan limit)
     {
         if (_write is null || _write.IsFaulted || _write.IsCanceled)
         {
-            _write = Store.UpdateAsync(list => PracticeHistory.Add(list, Entry));
+            _write = WriteAsync();
         }
 
         var write = _write;
         if (await Task.WhenAny(write, Task.Delay(limit)).ConfigureAwait(false) != write)
         {
-            Error = "The history file is still busy (another Piano Coach window may be using it).";
+            Error = Busy;
             return SaveOutcome.TimedOut;
         }
 
@@ -53,16 +55,44 @@ public sealed class PendingSave(HistoryStore store, HistoryEntry entry)
     }
 }
 
+/// <summary>A practice report on its way into a history.</summary>
+public sealed class PendingSave(HistoryStore store, HistoryEntry entry) : PendingWrite
+{
+    public HistoryStore Store { get; } = store;
+
+    public HistoryEntry Entry { get; } = entry;
+
+    protected override string Busy => "The history file is still busy (another Piano Coach window may be using it).";
+
+    protected override Task WriteAsync() => Store.UpdateAsync(list => PracticeHistory.Add(list, Entry));
+}
+
+/// <summary>A finished note reading set on its way into its profile's sets.</summary>
+public sealed class PendingDrillSave(DrillStore store, DrillRecord set) : PendingWrite
+{
+    public DrillStore Store { get; } = store;
+
+    public DrillRecord Set { get; } = set;
+
+    /// <summary>The sets as saved, once the write went through.</summary>
+    public DrillState? State { get; private set; }
+
+    protected override string Busy => "The note reading sets are still busy (another Piano Coach window may be using them).";
+
+    protected override async Task WriteAsync() => State = await Store.AddAsync(Set).ConfigureAwait(false);
+}
+
 /// <summary>
-/// Every stopped-practice save of this window that is not known to be written yet: those started when the player left a
-/// practice (restart, another score, another profile) and the one made on close. Closing waits for all of them (R4.4).
+/// Every save of this window that is not known to be written yet: the stopped practices (those started when the player
+/// left a practice, and the one made on close) and the finished note reading sets. Closing waits for all of them (R4.4).
 /// </summary>
 public sealed class PendingSaves
 {
     private readonly Lock _lock = new();
-    private readonly List<PendingSave> _saves = [];
+    private readonly List<PendingWrite> _saves = [];
 
-    public PendingSave Add(PendingSave save)
+    public T Add<T>(T save)
+        where T : PendingWrite
     {
         lock (_lock)
         {
@@ -86,9 +116,9 @@ public sealed class PendingSaves
     }
 
     /// <summary>Tries every unwritten save at once within <paramref name="limit"/>; returns those still not saved (failed or busy).</summary>
-    public async Task<IReadOnlyList<PendingSave>> TryAllAsync(TimeSpan limit)
+    public async Task<IReadOnlyList<PendingWrite>> TryAllAsync(TimeSpan limit)
     {
-        PendingSave[] open;
+        PendingWrite[] open;
         lock (_lock)
         {
             _saves.RemoveAll(s => s.Saved);
