@@ -209,9 +209,10 @@ class FakePianoJourneyTest {
         rig.close()
     }
 
-    /** Lets the panel's performance run for [ms] of the compose test clock while the app keeps up. */
+    /** Lets the panel's performance (it runs in the app's scope) play for [ms] while the screen keeps up. */
     private fun FakePianoRig.runFor(ms: Long) {
         repeat((ms / 50).toInt()) {
+            scope.advanceTimeBy(50)
             compose.mainClock.advanceTimeBy(50)
             settle()
         }
