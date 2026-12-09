@@ -48,14 +48,29 @@ public sealed class ScoreDocument
     }
 
     /// <summary>
-    /// Lays <paramref name="musicXml"/> out again <paramref name="pageWidth"/> units wide: the systems reflow, element ids
-    /// stay those of <see cref="Load"/> (same seed, same input), so the timeline's note ids still find their notes.
+    /// Lays <paramref name="musicXml"/> out again <paramref name="pageWidth"/> units wide: the systems reflow, note ids
+    /// stay those of <see cref="Load"/> (they are the MusicXML's), so the timeline's note ids still find their notes.
+    /// Verovio's generated ids (measures) are seeded per thread, so another load may name the measures afresh: given the
+    /// timeline's <paramref name="measureIds"/>, the drawn measures (one box per measure, in document order) take them back.
     /// </summary>
-    public static IReadOnlyList<SvgForDirect2D.Page> Render(VerovioToolkit toolkit, string musicXml, int pageWidth, int scale = Scale)
+    public static IReadOnlyList<SvgForDirect2D.Page> Render(VerovioToolkit toolkit, string musicXml, int pageWidth, int scale = Scale, IReadOnlyList<string>? measureIds = null)
     {
         SetLayout(toolkit, pageWidth, scale);
         toolkit.LoadData(VerovioToolkit.StaffCountsUpFront(musicXml));
-        return RenderPages(toolkit, musicXml);
+        var pages = RenderPages(toolkit, musicXml);
+        return measureIds is null ? pages : WithMeasureIds(pages, measureIds);
+    }
+
+    /// <summary>The pages with their measure boxes named <paramref name="measureIds"/> in order; as they are if the counts differ.</summary>
+    public static IReadOnlyList<SvgForDirect2D.Page> WithMeasureIds(IReadOnlyList<SvgForDirect2D.Page> pages, IReadOnlyList<string> measureIds)
+    {
+        if (pages.Sum(p => p.Measures?.Count ?? 0) != measureIds.Count)
+        {
+            return pages;
+        }
+
+        var next = 0;
+        return [.. pages.Select(p => p.Measures is not { } boxes ? p : p with { Measures = [.. boxes.Select(b => b with { Id = measureIds[next++] })] })];
     }
 
     private static List<SvgForDirect2D.Page> RenderPages(VerovioToolkit toolkit, string musicXml)

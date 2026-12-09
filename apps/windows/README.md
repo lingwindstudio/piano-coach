@@ -42,7 +42,7 @@ bar shows the piano status pill (click: a popover with the status, **Connect** f
 device…**) and the profile (click: switch). Opening a piece from 首页 or 曲库 shows its **detail page**: both titles,
 composer, level, key, metre and length, best stars, attribution, a preview of the score's first two systems (laid out
 for the page width), the practice settings card (the same settings as
-the practice chip), **开始练习 · Start**, **听示范 · Listen** (practice with the demo playing) and **⋯** (quick fix,
+the practice chip), **开始练习 · Start**, **听示范 · Listen** (practice with the demo playing; tapped while the piece loads, it plays once the piece has loaded unless practice was left first) and **⋯** (quick fix,
 MuseScore, Audiveris, save as, delete). Back from practice or its report returns to the detail page. 曲库's **+**
 imports a MusicXML score or one from an image/PDF. Practice takes the whole window with a
 back arrow; a practice left running stays as **回到练习** in the top bar. Fluent styling with Mica, no emoji in labels.
@@ -51,14 +51,14 @@ The computer keyboard plays notes only on the practice screen.
 The **practice screen** gives the score at least 75 % of a 1280×800 window with at most 8 persistent controls. The
 slim top bar has the back arrow, the title, a **settings chip** ("右手 · 第 5–12 小节 · 等待"; opening it pauses the
 practice and Done resumes it), the piano dot and **⋯** (import, from image/PDF, quick fix, delete). The bottom
-transport has Start/Pause, Restart, the progress line, Demo, the keyboard toggle and **⋯** (zoom). The on-screen
+transport has Start/Pause, Restart, the progress line, Listen, the keyboard toggle and **⋯** (zoom). The on-screen
 keyboard folds away when a piano connects and comes back when it disconnects; a lost piano pauses the practice and
 the notice offers **重新连接 · Reconnect**. At the end a report overlays the score (stars, errors by measure,
 **Most mistakes**: up to 3 measures as "m. 7 · 3", tinted on the score until practice starts). **Practise these
 measures** (spec R10) practises them with the neighbouring measure that has notes for the hands on each side, or the
 worst one when that spans more than 8, at the current tempo and settings (both hands when a hotspot has no notes for the chosen hands). 记录 · History lists the current piece's
 most-missed measures summed over the profile's sessions, with the same button. Shortcuts: Space start/pause, R restart,
-D demo, H hands, [ and ] section start/end at the current measure, Esc back (letters are left to the computer
+D listen, H hands, [ and ] section start/end at the current measure, Esc back (letters are left to the computer
 keyboard while it is the input). Settings changed mid-pass keep the pass: the goal changes in place, other settings
 start with the next pass (the flyout says so). A demo that ends while the settings are open keeps the practice paused
 until they close. Without a piano the on-screen keyboard takes some space (score ≥ 60 % at 1280×800); one click on
@@ -110,14 +110,16 @@ its toggle hides it (≥ 75 %).
    the right hand, then the left, then both. A one-hand stage moves on quietly after min(2, goal) clean passes in a row
    and the other hand is not played; both hands need the goal. While it is on, Hands shows "In turn" and keeps the choice.
    The progress text shows "Right hand · 1 of 3 · Pass 2 …"; the session is saved with both hands and the stages reached.
-5. **Demo** plays the selected hands at the chosen speed and highlights notes in orange. It never counts as a pass;
+5. **Listen** (the demo; P2, W34) plays the selected hands at the chosen speed and highlights notes in orange; with a
+   section chosen it plays only that section, from its first to its last played measure with a note of those hands,
+   and **Stop listening** stops it. It never counts as a pass;
    practice input is ignored while it plays. With a piano connected the demo plays on the piano itself
    (USB MIDI out, or a write to the Bluetooth MIDI characteristic) and the PC stays silent; with none it plays on the
    PC (D8, spec R7). Stop, switching or disconnecting the device, losing it and closing the app release held notes
    and send All Notes Off (CC 123). When the piano is lost or disconnected mid-demo, Windows stops the demo (it does
    not continue on the PC; R7 lets each platform choose). The demo is never silent: if the piano's MIDI out cannot be
    opened or the piano refuses MIDI from this PC when you connect, the app says so and the demo plays on the PC. If
-   writes start failing while a demo plays on the piano, that demo stops with a notice and the next **Demo** plays on
+   writes start failing while a demo plays on the piano, that demo stops with a notice and the next **Listen** plays on
    the PC; it does not continue by itself. Either way the PC plays the demo until you reconnect the piano (D8, R7.1). If releasing the notes cannot be confirmed, a warning says so. There is no demo pause on Windows.
    The demo plays in performance order (repeats and jumps expanded). A tie whose start was skipped by a repeat or
    jump sounds its tied note at its own onset.

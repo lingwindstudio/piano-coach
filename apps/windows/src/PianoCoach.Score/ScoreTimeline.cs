@@ -301,6 +301,30 @@ public sealed class ScoreTimeline
         return result;
     }
 
+    /// <summary>
+    /// Listen (P2, R7): the performance milliseconds from the start of played measure <paramref name="from"/> to the end
+    /// of played measure <paramref name="to"/> at or after it, on the clock of <see cref="PerformancePlaybackNotes"/>;
+    /// null if either is not played.
+    /// </summary>
+    public (double FromMs, double ToMs)? PlayedSpanMs((int Measure, int Occurrence) from, (int Measure, int Occurrence) to)
+    {
+        var played = PlayedMeasures();
+        var i = played.ToList().FindIndex(m => (m.Measure, m.Occurrence) == from);
+        var j = i < 0 ? -1 : played.ToList().FindIndex(i, m => (m.Measure, m.Occurrence) == to);
+        if (j < 0)
+        {
+            return null;
+        }
+        if (Performance is { } p)
+        {
+            return (QuarterToMs(p.TempoMap, played[i].Quarter), QuarterToMs(p.TempoMap, played[j].Quarter + played[j].Length));
+        }
+
+        // Without performance order the marks are the same drawn measures in the same order.
+        var marks = PerformanceMeasureMarks();
+        return j < marks.Count ? (marks[i].OnMs, marks[j].EndMs) : null;
+    }
+
     private static long OffsetKey(double quarters) => (long)Math.Round(quarters * 10000);
 
     private List<ExpectedEvent> WrittenEvents(Hands hands)

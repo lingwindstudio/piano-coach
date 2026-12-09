@@ -113,6 +113,17 @@ public class ExpressionPlaybackTests
     }
 
     [Fact]
+    public void ListeningToASectionKeepsItsDynamicsAndThePedalHeldIntoIt()
+    {
+        var notes = new[] { new PlaybackNote(0, 900, 60, 1, ["a"], 40), new PlaybackNote(1000, 1500, 62, 1, ["b"], 96) };
+        var pedals = new[] { new PedalMark(500, true), new PedalMark(1200, false), new PedalMark(1300, true), new PedalMark(2500, false) };
+        var plan = new DemoPlan(notes, pedals: pedals, span: (1000, 2000));
+
+        var actions = plan.Due(double.MaxValue).Select(a => $"{a.AtMs} {a.Kind} {a.Velocity}").ToList();
+        Assert.Equal(["0 NoteOn 96", "0 SustainOn 90", "200 SustainOff 90", "300 SustainOn 90", "500 NoteOff 90", "500 End 90"], actions);
+    }
+
+    [Fact]
     public async Task ThePlayerSendsVelocityAndPedalAndLeavesTheLiftToAllNotesOff()
     {
         var output = new Recording();

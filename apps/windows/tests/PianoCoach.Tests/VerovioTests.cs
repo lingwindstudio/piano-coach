@@ -59,6 +59,10 @@ public class VerovioTests
 
         var off = ScoreDocument.Load(tk, Fingering.Decorate(xml, marks, FingeringDisplay.Off));
         Assert.DoesNotContain(XDocument.Parse(off.Pages[0].Svg).Descendants(s + "g"), g => ((string?)g.Attribute("class"))?.Contains("fing") == true);
+
+        // Turning fingering off draws the score again without it: the demo still follows the score's measures.
+        var redrawn = ScoreDocument.Render(tk, Fingering.Decorate(xml, marks, FingeringDisplay.Off), 2100, measureIds: doc.Timeline.MeasureIds);
+        Assert.Equal(doc.Timeline.MeasureIds, redrawn.SelectMany(p => p.Measures!).Select(box => box.Id));
     }
 
     [Theory]
@@ -141,18 +145,23 @@ public class VerovioTests
         using var tk = new VerovioToolkit(Path.Combine(Dir!, "data"));
         var xml = File.ReadAllText(Path.Combine(FixtureTests.FixturesDir, "complex", "scores", "chopin-nocturne-op9-no2.musicxml"));
         var doc = ScoreDocument.Load(tk, xml, ScoreDocument.PageWidthFor(1600));
-        var narrow = ScoreDocument.Render(tk, xml, ScoreDocument.PageWidthFor(600));
+        // The app lays out again on a pool thread: the elements keep their ids there too.
+        IReadOnlyList<SvgForDirect2D.Page> narrow = [];
+        var thread = new Thread(() => narrow = ScoreDocument.Render(tk, xml, ScoreDocument.PageWidthFor(600)));
+        thread.Start();
+        thread.Join();
         // A page PageWidthFor(px) wide is px SVG pixels wide (Verovio's units * scale / 100).
         Assert.Equal(1600, doc.Pages[0].Width, 0);
         Assert.Equal(600, narrow[0].Width, 0);
         static int Systems(IReadOnlyList<SvgForDirect2D.Page> pages) => pages.Sum(p => p.Systems!.Count);
         Assert.True(Systems(narrow) > Systems(doc.Pages) * 2, $"{Systems(narrow)} narrow vs {Systems(doc.Pages)} wide systems");
-        // Every note the timeline plays is found (by id) in both layouts.
+        // Every note the timeline plays, and every measure the demo follows, is found (by id) in both layouts.
         var ids = doc.Timeline.PlaybackNotes().SelectMany(n => n.NoteIds).Distinct().ToList();
         foreach (var pages in new[] { doc.Pages, narrow })
         {
             var drawn = pages.SelectMany(p => p.MeasureOfNote!.Keys).ToHashSet();
             Assert.All(ids, id => Assert.Contains(id, drawn));
+            Assert.Equal(doc.Timeline.MeasureIds, pages.SelectMany(p => p.Measures!).Select(box => box.Id));
             // Each system's extent holds its staves and stays inside the page.
             Assert.All(pages.SelectMany(p => p.Systems!), s => Assert.True(0 <= s.Top && s.Top <= s.StaffTop && s.StaffBottom <= s.Bottom && s.Bottom <= 1, s.ToString()));
         }

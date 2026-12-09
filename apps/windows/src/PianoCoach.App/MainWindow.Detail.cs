@@ -105,7 +105,7 @@ public sealed partial class MainWindow
     {
         var loaded = _score is { } score && _loader is { } loader && ScoreBox.SelectedItem is not null && Equals(_selection.CurrentKey, ScoreBox.SelectedItem)
             && (_scoreXml ?? score.MusicXml) is { } xml
-            ? (Func<int, Task<IReadOnlyList<SvgForDirect2D.Page>>>)(width => loader.RenderAsync(xml, width)) : null;
+            ? (Func<int, Task<IReadOnlyList<SvgForDirect2D.Page>>>)(width => loader.RenderAsync(xml, width, score.Timeline.MeasureIds)) : null;
         if (!ReferenceEquals(_previewOf, loaded is null ? null : _score))
         {
             _previewOf = loaded is null ? null : _score;
@@ -139,11 +139,19 @@ public sealed partial class MainWindow
         OpenPractice();
     }
 
-    /// <summary>Listen: the practice screen with the demo of the selected hands, which follows the score.</summary>
+    /// <summary>
+    /// Listen (P2): the practice screen playing the selected hands of the section, with the score following. While the
+    /// piece still loads the shown score may be another one, so Listen waits for it (dropped if practice is left first).
+    /// </summary>
     private void OnDetailListen(object sender, RoutedEventArgs e)
     {
         OpenPractice();
-        if (!_demo.Active)
+        if (_selection.Loading)
+        {
+            _pendingListen = ScoreBox.SelectedItem as ScoreEntry;
+            _log.Info("Listen waits for the piece to load");
+        }
+        else if (!_demo.Active)
         {
             OnDemo(DemoListen, e);
         }

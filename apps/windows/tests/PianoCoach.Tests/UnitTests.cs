@@ -160,6 +160,36 @@ public class UnitTests
     }
 
     [Fact]
+    public void ListenPlaysOnlyTheSectionFromItsStart()
+    {
+        // P2/R7: notes and followed measures starting in the span play from its start; a note held past it is released there.
+        PlaybackNote[] notes = [new(0, 1000, 60, 1, ["a"]), new(1000, 3000, 62, 1, ["b"]), new(1500, 1800, 48, 2, ["c"]), new(2000, 2500, 64, 1, ["d"])];
+        MeasureMark[] marks = [new(0, "m1", 1000), new(1000, "m2", 2000), new(2000, "m3", 3000)];
+        var plan = new PianoCoach.Playback.DemoPlan(notes, speed: 0.5, hands: Hands.Right, measures: marks, span: (1000, 2000));
+
+        var actions = plan.Due(double.MaxValue);
+        Assert.Equal(
+            [(0.0, "Measure", "m2"), (0.0, "NoteOn", "b"), (2000.0, "NoteOff", "b"), (2000.0, "End", "")],
+            actions.Select(a => (a.AtMs, a.Kind.ToString(), a.NoteIds.Count > 0 ? a.NoteIds[0] : "")).OrderBy(a => a.AtMs).ThenBy(a => a.Item2 == "End"));
+        Assert.Equal(2000, plan.DurationMs);
+    }
+
+    [Fact]
+    public void PlayedSpanCoversTheSectionsMeasures()
+    {
+        var timeline = FixtureTests.LoadTimeline("twinkle");
+        var marks = timeline.PerformanceMeasureMarks();
+        Assert.Equal((marks[1].OnMs, marks[2].EndMs), timeline.PlayedSpanMs((2, 1), (3, 1)));
+        Assert.Equal((marks[1].OnMs, marks[1].EndMs), timeline.PlayedSpanMs((2, 1), (2, 1)));
+        Assert.Null(timeline.PlayedSpanMs((3, 1), (2, 1)));
+        Assert.Null(timeline.PlayedSpanMs((2, 2), (3, 1)));
+
+        var section = new PianoCoach.Playback.DemoPlan(timeline.PlaybackNotes(), hands: Hands.Right, measures: marks, span: timeline.PlayedSpanMs((2, 1), (3, 1)));
+        var expected = timeline.ExpectedEvents(Hands.Right).Where(e => e.Measure is 2 or 3).Sum(e => e.Pitches.Count);
+        Assert.Equal(expected, section.Due(double.MaxValue).Count(a => a.Kind == PianoCoach.Playback.DemoActionKind.NoteOn));
+    }
+
+    [Fact]
     public void SvgNormalizerFlattensVerovioOutput()
     {
         const string svg = """

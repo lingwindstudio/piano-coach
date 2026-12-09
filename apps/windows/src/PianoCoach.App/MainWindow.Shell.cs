@@ -97,6 +97,7 @@ public sealed partial class MainWindow
         UpdateIme();
         if (screen != Screen.Practice)
         {
+            _pendingListen = null;
             SettingsFlyout.Hide();
             PracticeMoreMenu.Hide();
             ViewFlyout.Hide();

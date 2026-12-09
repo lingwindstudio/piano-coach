@@ -42,6 +42,8 @@ public sealed partial class MainWindow : Window
 
     // Test mode reports why a demo stopped and how much of it played (diagnoses short demo-out counts in the UIA run).
     private string _demoStoppedBy = "end";
+    // Listen tapped on the piece's page while it loads plays once it has loaded, if practice is still open (P2).
+    private ScoreEntry? _pendingListen;
     private int _demoPlayed;
     private int _demoLengthMs;
     private long _demoStartedAt;
@@ -613,6 +615,12 @@ public sealed partial class MainWindow : Window
                 _log.Info($"Loaded score \"{entry.Title}\"");
                 CommitScore(_selection.Current!);
                 WatchSelected();
+                var listen = Equals(_pendingListen, entry);
+                _pendingListen = null;
+                if (listen && _screen == Screen.Practice && !_demo.Active)
+                {
+                    OnDemo(DemoListen, new RoutedEventArgs());
+                }
             }
         }
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or ObjectDisposedException or ScoreImportException)
@@ -632,7 +640,7 @@ public sealed partial class MainWindow : Window
         var loader = _loader!;
         _score = score;
         UseFingeringOf(score);
-        Score.SetPages(_score.Pages, width => loader.RenderAsync(score.MusicXml, width));
+        Score.SetPages(_score.Pages, width => loader.RenderAsync(score.MusicXml, width, score.Timeline.MeasureIds));
         RefreshPreview();
         var attribution = (_selection.CurrentKey as ScoreEntry)?.Attribution;
         ScoreAttribution.Text = attribution ?? "";
@@ -771,6 +779,12 @@ public sealed partial class MainWindow : Window
 
     private const string NothingToPractice = "Nothing to practice";
 
+    /// <summary>The section chosen in the settings, or null for the whole piece.</summary>
+    private Section? ChosenSection() =>
+        SectionCheck.IsChecked == true && !double.IsNaN(FromBox.Value) && !double.IsNaN(ToBox.Value)
+            ? new Section((int)FromBox.Value, (int)ToBox.Value, double.IsNaN(FromPassBox.Value) ? 1 : (int)FromPassBox.Value)
+            : null;
+
     private static PracticeEvent ToPractice(ExpectedEvent ev) =>
         new(ev.Measure, ev.Beat, ev.Pitches, ev.Quarter, ev.Occurrence, ev.Graces, ev.Ornaments, ev.Arpeggio);
 
@@ -805,9 +819,7 @@ public sealed partial class MainWindow : Window
             _drawn[pe] = ev;
             events.Add(pe);
         }
-        var section = SectionCheck.IsChecked == true && !double.IsNaN(FromBox.Value) && !double.IsNaN(ToBox.Value)
-            ? new Section((int)FromBox.Value, (int)ToBox.Value, double.IsNaN(FromPassBox.Value) ? 1 : (int)FromPassBox.Value)
-            : null;
+        var section = ChosenSection();
         var goal = double.IsNaN(GoalBox.Value) ? PracticeSession.DefaultGoal : (int)GoalBox.Value;
         RememberSetup(section, goal);
         ReadClickTrack();
@@ -1411,13 +1423,26 @@ public sealed partial class MainWindow : Window
         if (_demo.Active)
         {
             _log.Info($"Demo stopped: {DemoSource(sender)}");
-            _demoStoppedBy = "Stop demo button";
+            _demoStoppedBy = "Stop listening button";
             _demo.Stop();
             return;
         }
         if (_score is null)
         {
             return;
+        }
+        // Listen (P2, D8/R7): the selected hands of the chosen section, from the section's first to its last played
+        // measure with a note of those hands, like the practice of it.
+        (double FromMs, double ToMs)? span = null;
+        if (ChosenSection() is { } section)
+        {
+            var events = section.Select([.. _score.Timeline.ExpectedEvents(SelectedHands).Select(ToPractice)]);
+            span = events.Count == 0 ? null : _score.Timeline.PlayedSpanMs((events[0].Measure, events[0].Occurrence), (events[^1].Measure, events[^1].Occurrence));
+            if (span is null)
+            {
+                Show(InfoBarSeverity.Warning, "Nothing to listen to", "The selected hands play no notes in this section.");
+                return;
+            }
         }
         // With a piano connected the demo plays on it and nothing sounds on the PC; otherwise on the PC. A piano whose MIDI
         // in is unavailable or failed never leaves the demo silent: it plays on the PC, and the app says why (D8).
@@ -1433,7 +1458,7 @@ public sealed partial class MainWindow : Window
         DemoPlan plan;
         try
         {
-            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), _score.Timeline.PerformancePedals());
+            plan = new DemoPlan(_score.Timeline.PerformancePlaybackNotes(), speed, SelectedHands, _score.Timeline.PerformanceMeasureMarks(), _score.Timeline.PerformancePedals(), span);
         }
         catch (Exception ex)
         {
@@ -1453,19 +1478,19 @@ public sealed partial class MainWindow : Window
         _demoPiano = pianoOut is null ? null : _input.Connected;
         var where = _demoPiano is { } p ? $"on {p.Name}" : MidiInputService.FakePianoEnabled ? "on this PC (silent in test mode)" : "on this PC";
         // A demo pauses the practice; the log says what started it (an unasked-for demo looks like a stall).
-        _log.Info($"Demo started: {DemoSource(sender)}");
+        _log.Info($"Demo started: {DemoSource(sender)}" + (span is { } s ? $", {s.FromMs:0}–{s.ToMs:0} ms" : ""));
         var start = _demo.StartAsync(plan, pianoOut is null ? null : new PianoDemoOutput(pianoOut));
-        SetDemoLabel("Cancel demo", stop: true);
+        SetDemoLabel("Cancel listening", stop: true);
         _reportDismissed = true;
-        LastResultText.Text = "Starting the demo… Practice waits until it stops.";
+        LastResultText.Text = "Starting to play… Practice waits until it stops.";
         HoldForDemo();
         Refresh();
         try
         {
             if (await start && _demo.Active)
             {
-                SetDemoLabel("Stop demo", stop: true);
-                LastResultText.Text = $"Demo playing {where}. Practice waits until it stops.";
+                SetDemoLabel("Stop listening", stop: true);
+                LastResultText.Text = $"Playing {(span is null ? "the piece" : "the section")} {where}. Practice waits until it stops.";
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
@@ -1510,7 +1535,7 @@ public sealed partial class MainWindow : Window
         _demoFollowId = null;
         _demoNotes.Clear();
         _demoPitches.Clear();
-        SetDemoLabel("Demo", stop: false);
+        SetDemoLabel("Listen", stop: false);
         LastResultText.Text = "";
         ReleaseFromDemo();
         Refresh();
@@ -1885,7 +1910,7 @@ public sealed partial class MainWindow : Window
         _connectedOut = null;
         _connectedOutFault = $"it stopped accepting MIDI ({error.Message})";
         Show(InfoBarSeverity.Error, "Piano MIDI out failed",
-            $"{device} stopped accepting MIDI: {error.Message}. The demo stopped; press Demo again to play it on this PC. Reconnect the piano to play the demo on it again.");
+            $"{device} stopped accepting MIDI: {error.Message}. The demo stopped; press Listen again to play it on this PC. Reconnect the piano to play the demo on it again.");
     }
 
     /// <summary>After a connect closed the previous link: report its release and stop treating it as the current out.</summary>

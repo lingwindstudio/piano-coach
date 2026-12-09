@@ -495,11 +495,11 @@
                     <TextBlock x:Name="TempoInfo" AutomationProperties.AutomationId="TempoInfo" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
-            <Button x:Name="DemoButton" AutomationProperties.AutomationId="DemoButton" AutomationProperties.Name="Demo" Grid.Column="3" VerticalAlignment="Center" Click="OnDemo" Height="36"
-                    ToolTipService.ToolTip="Listen: play the selected hands (D)">
+            <Button x:Name="DemoButton" AutomationProperties.AutomationId="DemoButton" AutomationProperties.Name="Listen" Grid.Column="3" VerticalAlignment="Center" Click="OnDemo" Height="36"
+                    ToolTipService.ToolTip="Listen: play the selected hands of the section (D)">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon x:Name="DemoIcon" Glyph="&#xE767;" FontSize="14" />
-                    <TextBlock x:Name="DemoText" Text="Demo" />
+                    <TextBlock x:Name="DemoText" Text="Listen" />
                 </StackPanel>
             </Button>
             <ToggleButton x:Name="KeyboardToggle" AutomationProperties.AutomationId="KeyboardToggle" AutomationProperties.Name="On-screen keyboard" Grid.Column="4"
