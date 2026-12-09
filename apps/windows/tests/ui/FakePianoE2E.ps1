@@ -1422,7 +1422,23 @@ try {
     $savedRhythm = @(Saved-History)
     Check ($savedRhythm.Count -eq 1 -and $savedRhythm[0].rhythm -eq $true -and $savedRhythm[0].mode -eq 'Tempo' -and -not $savedRhythm[0].measureMistakes) 'the rhythm run is saved as a tempo entry marked rhythm, with no measure mistakes'
     Click 'DisconnectButton'
+    # M0 review of #318: choosing wait mode or the ladder mid-run turns rhythm off and starts again at once, as the toggle does.
     (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*ready*tap*' } 15 'a fresh rhythm run' | Out-Null
+    Click 'StartButton'
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*· [cp]*' } 15 'the rhythm run to start counting in' | Out-Null
+    Select-Item 'ModeBox' 'Wait'
+    $waitAgain = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Pass 1*') { $t } } 15 'wait mode at once after a started rhythm run'
+    Check ($waitAgain -notlike '*tap*' -and -not (Find-Once 'RhythmHint') -and (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off') "choosing wait mode mid-run leaves rhythm and starts a wait session at once: $waitAgain"
+    (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*ready*tap*' } 15 'rhythm practice again' | Out-Null
+    Click 'StartButton'
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*· [cp]*' } 15 'the second rhythm run to start counting in' | Out-Null
+    (Find 'LadderCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $ladderAgain = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Pass 1 · 48 % · step 1 of 5 · Tempo*ready*') { $t } } 15 'the ladder at once after a started rhythm run'
+    Check ($ladderAgain -notlike '*tap*' -and -not (Find-Once 'RhythmHint') -and (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off') "turning the ladder on mid-run leaves rhythm and starts the ladder at once: $ladderAgain"
+    (Find 'LadderCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Wait-Until { (Text 'PracticeChip') -notlike '*Rhythm*' } 15 'rhythm practice off' | Out-Null
     Select-Item 'ModeBox' 'Wait'
     Wait-Until { (Text 'ProgressText') -notlike 'Tempo*' } 15 'wait mode again' | Out-Null
