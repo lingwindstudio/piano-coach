@@ -247,4 +247,53 @@ public class ScoreImportTests
     [InlineData("...", "Score.musicxml")]
     public void StoredNameIsSafeAndUnique(string original, string expected) =>
         Assert.Equal(expected, ScoreImport.StoredName(original, ["Ode.musicxml", "ODE 2.musicxml"]));
+
+    [Fact]
+    public async Task OverwriteWaitsOutAProgramBrieflyReadingTheStoredScore()
+    {
+        var dir = Directory.CreateTempSubdirectory("pc-overwrite-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "Ode.musicxml");
+            File.WriteAllText(path, "old");
+            var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var released = Task.Run(async () =>
+            {
+                await Task.Delay(300);
+                await reader.DisposeAsync();
+            });
+
+            ScoreImport.Overwrite(path, "new");
+            await released;
+
+            Assert.Equal("new", File.ReadAllText(path));
+            Assert.Equal([path], Directory.GetFiles(dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void OverwriteFailsAndLeavesNoPartialWhenTheStoredScoreStaysOpen()
+    {
+        var dir = Directory.CreateTempSubdirectory("pc-overwrite-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "Ode.musicxml");
+            File.WriteAllText(path, "old");
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                Assert.Throws<UnauthorizedAccessException>(() => ScoreImport.Overwrite(path, "new", TimeSpan.FromMilliseconds(200)));
+            }
+
+            Assert.Equal("old", File.ReadAllText(path));
+            Assert.Equal([path], Directory.GetFiles(dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 }
