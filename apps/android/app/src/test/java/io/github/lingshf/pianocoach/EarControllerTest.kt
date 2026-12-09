@@ -441,6 +441,46 @@ class EarControllerTest {
             assertTrue(heard.isEmpty())
         }
 
+    @Test
+    fun goingToTheBackgroundWhileTheSetsAreReadKeepsTheFirstPhraseForReplay() =
+        runTest {
+            val read = CompletableDeferred<List<EarRecord>>()
+            val store =
+                object : EarStore {
+                    override suspend fun load(): List<EarRecord> = read.await()
+
+                    override suspend fun save(sets: List<EarRecord>) {}
+                }
+            val c = controller()
+            c.setStore(store, "k1")
+            c.start()
+            runCurrent()
+            c.interrupt()
+            read.complete(listOf(EarRecord(1, 10, 10, 0, 175, 4, 5)))
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertEquals(5, c.ui.value.level)
+            assertNotNull(c.ui.value.phrase)
+            assertTrue(c.ui.value.interrupted)
+            assertTrue(heard.isEmpty())
+            c.replay()
+            hear()
+            assertEquals(
+                c.ui.value.phrase!!
+                    .pitches,
+                heard.last(),
+            )
+            assertEquals(0, c.ui.value.replays)
+
+            // Stopping clears it: the next set plays its first phrase by itself.
+            c.stop()
+            heard.clear()
+            c.start()
+            hear()
+            assertFalse(c.ui.value.interrupted)
+            assertEquals(1, heard.size)
+        }
+
     /** This device's sound, keeping which notes are still sounding. */
     private class SoundingSynth : Synth {
         val on = mutableListOf<Int>()
