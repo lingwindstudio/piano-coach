@@ -154,6 +154,44 @@ note reading drill and shares its rules unless stated here; it never touches a p
   the sets are kept apart from note reading; an E2E with the fake piano that plays right and wrong answers, finishes a
   set and finds it on Home and in History for that profile only.
 
+## Play it back
+
+Backlog P7. An ear drill: the app plays a short phrase and the player plays it back on the piano. It works like the
+note reading drill and shares its rules unless stated here; it never touches a piece's history or stars.
+
+- **Entry.** A **Play it back** card on Home, under Finding keys, shows the last set ("8/10 · Level 3") and
+  **Start a set**.
+- **Screen.** The note reading screen with the staff replaced by a large status line: "Listen…" while the phrase plays,
+  then "Your turn" with "Starts on E4" under it and a quiet "2 of 4" counting the notes played right so far. Buttons
+  **Replay** and **Show notes**. The top bar title is "Play it back".
+- **The phrase.** 2 to 5 naturals in quarter notes at 90 bpm, played through the demo output (D8): the connected piano
+  when usable, else this device. The first note is always named ("Starts on E4"). Levels add range and leaps:
+  1. *Two notes*: C4–G4, the second a step from the first or the same.
+  2. *Three notes*: C4–G4, steps and thirds.
+  3. *Three notes*: C4–C5, any interval up to a fifth.
+  4. *Four notes*: C4–C5, any interval up to an octave.
+  5. *Five notes*: A3–E5, any interval up to an octave.
+  A phrase is never the same as the one before. A missed phrase comes back once within the next three.
+- **Answering.** Graded by pitch sequence, octave included; timing, velocity and releases are not graded. Each key
+  pressed must be the phrase's next note. A wrong key is a miss: its key tints the error colour for a moment, a label
+  names it ("You played F4"), the count goes back to 0 and the player starts again from the first note. Keys pressed
+  while the phrase plays are ignored. **Replay** plays the phrase again and starts the answer again; it is not a miss.
+  **Show notes** engraves the phrase with Verovio on one treble or bass staff, no time signature, and counts as a miss;
+  the notes stay shown until the phrase is played right. Each phrase counts at most one miss. When every note has been
+  played in order, the notes tint the accent colour briefly and the next phrase follows. Response time runs from the
+  end of the phrase to the last right note.
+- **Adapting.** Three phrases in a row right at the first try raise the level (up to 5); two misses among the last
+  four lower it (down to 1). A set starts at the level the profile's last set ended on, else level 1.
+- **The set.** Ten phrases, not a minute. Leaving early keeps nothing. The summary shows the phrases right at the first
+  try ("8/10"), replays used, median response time and the level at the start and end, with **Again** and **Back**.
+  There are no stars.
+- **Saved per profile.** Kept apart from the other drills: when, right at the first try, replays, median response
+  time, the level at the start and end. History lists the sets under **Play it back**. Deleting a profile deletes them.
+- **Acceptance.** Unit tests for the level contents, phrase choice, answering (wrong key restarts, keys during
+  playback ignored, replay and show notes), adapting and the summary; an E2E with the fake piano that hears the phrase
+  on the demo output, plays right and wrong answers, finishes a set and finds it on Home and in History for that
+  profile only.
+
 ## Rhythm practice
 
 Backlog P6. Tempo mode with the pitches taken away: the player taps the rhythm of the selected hands on any one key,
