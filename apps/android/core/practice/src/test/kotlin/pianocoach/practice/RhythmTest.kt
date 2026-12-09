@@ -3,6 +3,7 @@ package pianocoach.practice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pianocoach.score.ExpectedEvent
+import pianocoach.score.HandSelection
 
 class RhythmTest {
     // 120 bpm, no count-in: event i is due at quarter × 500 ms.
@@ -74,6 +75,27 @@ class RhythmTest {
             ),
             Rhythm.measures(events, r),
         )
+    }
+
+    @Test
+    fun aRhythmRunIsSavedWithoutStarsMistakesOrASectionBest() {
+        val (_, s) = session()
+        listOf(0L, 500L, 1000L, 1500L, 2100L, 2500L, 3000L, 3500L).forEach { s.tap(it) }
+        val report = s.report(4000)
+        assertEquals(1, report.wrongNoteCount)
+        val entry = PracticeHistory.rhythmEntry("r", "song", "Song", HandSelection.RIGHT, null, 80, report, 1_000)!!
+        assertEquals(true, entry.rhythm)
+        assertEquals(0, entry.stars)
+        assertEquals(null, entry.measureMistakes)
+        assertEquals(80, entry.tempoPercent)
+        assertEquals(TimingCounts(7, 0, 0, 0), entry.timing)
+        assertEquals(listOf(entry), PracticeHistory.decode(PracticeHistory.encode(listOf(entry))))
+
+        val tempo = PracticeHistory.tempoEntry("t", "song", "Song", HandSelection.RIGHT, null, 80, report, 2_000)!!
+        assertEquals(false, PracticeHistory.decode(PracticeHistory.encode(listOf(tempo))).single().rhythm)
+        assertEquals(listOf("t"), PracticeHistory.bestBySection(listOf(entry, tempo), "song").map { it.best.id })
+        assertEquals(listOf(MeasureErrors(2, 1)), Hotspots.cumulative(listOf(entry, tempo), "song"))
+        assertEquals(null, PracticeHistory.rhythmEntry("u", "song", "Song", HandSelection.RIGHT, null, 80, session().second.report(0), 0))
     }
 
     @Test

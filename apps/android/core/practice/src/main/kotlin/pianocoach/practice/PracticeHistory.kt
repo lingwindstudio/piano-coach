@@ -56,6 +56,8 @@ data class HistoryEntry(
     val chunks: ChunksRecord? = null,
     /** Set for a hands-in-turn session (R13.7), saved with both hands; counts cover every pass of every stage. */
     val handsInTurn: HandsRecord? = null,
+    /** A rhythm practice run (ux.md "Rhythm practice"): no stars, no measure mistakes, not a section best. */
+    val rhythm: Boolean = false,
 ) {
     val tempo: Boolean get() = tempoPercent != null
 }
@@ -146,6 +148,23 @@ object PracticeHistory {
     }
 
     /**
+     * The entry for a finished rhythm practice [report] (ux.md "Rhythm practice"): a tempo entry marked
+     * [HistoryEntry.rhythm] with no stars and no measure mistakes, since only the timing was graded.
+     */
+    fun rhythmEntry(
+        id: String,
+        scoreId: String,
+        scoreTitle: String,
+        hands: HandSelection,
+        section: Section?,
+        tempoPercent: Int,
+        report: TempoReport,
+        finishedAtMs: Long,
+    ): HistoryEntry? =
+        tempoEntry(id, scoreId, scoreTitle, hands, section, tempoPercent, report, finishedAtMs)
+            ?.copy(stars = 0, measureMistakes = null, rhythm = true)
+
+    /**
      * A tempo ladder session (R11.7) over its finished [passes]: counts, timing and measure errors summed,
      * stars by R9 tempo mode over all passes together; null before the first finished pass.
      */
@@ -215,7 +234,7 @@ object PracticeHistory {
     ): List<HistoryEntry> = newestFirst(entries.filter { it.scoreId == scoreId })
 
     /**
-     * Best accuracy per section and hand selection of one score, whole score first, then by the
+     * Best accuracy per section and hand selection of one score (rhythm runs left out), whole score first, then by the
      * first measure. On equal accuracy the earlier session is the best.
      */
     fun bestBySection(
@@ -223,7 +242,7 @@ object PracticeHistory {
         scoreId: String,
     ): List<SectionBest> =
         entries
-            .filter { it.scoreId == scoreId }
+            .filter { it.scoreId == scoreId && !it.rhythm }
             .groupBy { it.section to it.hands }
             .map { (key, group) ->
                 val best = group.sortedWith(compareByDescending<HistoryEntry> { it.accuracy }.thenBy { it.finishedAtMs }).first()
@@ -307,6 +326,7 @@ object PracticeHistory {
                     e.ladder?.let { "ladder" to ladderJson(it) },
                     e.chunks?.let { "chunks" to chunksJson(it) },
                     e.handsInTurn?.let { "handsInTurn" to handsJson(it) },
+                    ("rhythm" to JsonPrimitive(true)).takeIf { e.rhythm },
                 ),
         )
 
@@ -345,6 +365,7 @@ object PracticeHistory {
             ladder = o["ladder"]?.takeIf { it != JsonNull }?.let { ladderFromJson(it.jsonObject) },
             chunks = o["chunks"]?.takeIf { it != JsonNull }?.let { chunksFromJson(it.jsonObject) },
             handsInTurn = o["handsInTurn"]?.takeIf { it != JsonNull }?.let { handsFromJson(it.jsonObject) },
+            rhythm = o["rhythm"]?.jsonPrimitive?.boolean ?: false,
         )
     }
 
