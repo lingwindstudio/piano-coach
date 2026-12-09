@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import io.github.lingshf.pianocoach.input.ConnectionState
 import io.github.lingshf.pianocoach.score.LibraryAssets
 import io.github.lingshf.pianocoach.score.ScoreInfo
+import pianocoach.drill.DrillRecord
 import pianocoach.practice.HistoryEntry
 import pianocoach.practice.PracticeDays
 import pianocoach.profile.Profile
@@ -379,6 +380,8 @@ fun HomeScreen(
     onOpen: (ScoreInfo) -> Unit = onPractise,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
+    lastDrill: DrillRecord? = null,
+    onStartDrill: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
     val recent = remember(scores, history) { recentPieces(scores, history) }
@@ -428,6 +431,7 @@ fun HomeScreen(
                 }
             }
         }
+        onStartDrill?.let { DrillCard(lastDrill, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)
             Card(Modifier.fillMaxWidth()) {
@@ -459,13 +463,14 @@ fun HistoryOverview(
     onOpen: (scoreId: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
+    drills: List<DrillRecord> = emptyList(),
 ) {
     val pieces =
         remember(history) {
             history.groupBy { it.scoreId }.values.sortedByDescending { e -> e.maxOf { it.finishedAtMs } }
         }
     val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    if (pieces.isEmpty()) {
+    if (pieces.isEmpty() && drills.isEmpty()) {
         Box(modifier.padding(24.dp).testTag("historyOverview")) {
             Text("No practice yet. Sessions you finish or stop are kept here.")
         }
@@ -495,8 +500,30 @@ fun HistoryOverview(
             }
             HorizontalDivider()
         }
+        if (drills.isNotEmpty()) {
+            item(key = "drillHeader") {
+                Text("Note reading", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            }
+            items(drills.take(DRILLS_SHOWN)) { set ->
+                val day = Instant.ofEpochMilli(set.finishedAtMs).atZone(zone).toLocalDate()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 6.dp)
+                        .testTag("historyDrill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(date.format(day), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("${set.answered} · ${drillLine(set)}", style = MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
+
+private const val DRILLS_SHOWN = 50
 
 /** A titled group on the settings screen. */
 @Composable
