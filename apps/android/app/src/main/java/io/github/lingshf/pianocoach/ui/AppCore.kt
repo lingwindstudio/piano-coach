@@ -2328,12 +2328,13 @@ class AppCore(
     private fun playsOnDevice(reason: String) = "The demo plays on this device: $reason. Reconnect the piano to play it there."
 
     /**
-     * The app left the screen: a demo stops and releases its notes (AN14), and a Listen queued for
-     * a loading piece never starts by itself.
+     * The app left the screen: a demo stops and releases its notes (AN14), a Play it back phrase stops and waits
+     * for Replay, and a Listen queued for a loading piece never starts by itself.
      */
     fun onBackground() {
         pendingListen = null
         stopDemo()
+        ear.interrupt()
     }
 
     private fun endDemo() {

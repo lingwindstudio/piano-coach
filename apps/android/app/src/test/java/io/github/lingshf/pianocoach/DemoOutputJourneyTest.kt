@@ -11,6 +11,7 @@ import io.github.lingshf.pianocoach.input.FakeStep
 import io.github.lingshf.pianocoach.input.OutMessage
 import io.github.lingshf.pianocoach.input.SourceKind
 import io.github.lingshf.pianocoach.playback.DemoSchedule
+import io.github.lingshf.pianocoach.practice.EarController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -180,6 +181,48 @@ class DemoOutputJourneyTest {
         rig.finishDemo()
         assertEquals("an unplugged piano hears nothing", count, rig.piano.received.value.size)
         assertEquals(schedule.flatMap { it.on }, onPiano + rig.synth.played)
+        rig.close()
+    }
+
+    @Test
+    fun aPlayItBackPhraseStopsOnThePianoInTheBackgroundAndWaitsForReplay() {
+        val rig = rig(connected = true)
+        rig.core.startEar()
+        rig.settle()
+        rig.scope.advanceTimeBy(EarController.LEAD_MS + 100)
+        rig.settle()
+        val before = rig.piano.received.value
+        assertTrue("a phrase note is sounding on the piano", before.sounding().isNotEmpty())
+
+        rig.core.onBackground()
+        rig.settle()
+        // Released as R7 does it: MidiNoteOut sends Sustain Off then All Notes Off (MidiNoteOutTest).
+        assertEquals(
+            OutMessage(OutMessage.Type.ALL_OFF),
+            rig.piano.received.value
+                .last(),
+        )
+        assertEquals(
+            emptySet<Int>(),
+            rig.piano.received.value
+                .sounding(),
+        )
+        val count = rig.piano.received.value.size
+        rig.scope.advanceTimeBy(10_000)
+        rig.settle()
+        assertEquals("nothing plays again by itself", count, rig.piano.received.value.size)
+        compose.onNodeWithTag("earStatus").assertTextContains("Tap Replay to hear it")
+
+        compose.onNodeWithTag("earReplay").performClick()
+        rig.settle()
+        rig.scope.advanceTimeBy(100)
+        rig.settle()
+        assertTrue(
+            rig.piano.received.value
+                .drop(count)
+                .ons()
+                .isNotEmpty(),
+        )
         rig.close()
     }
 
