@@ -168,9 +168,10 @@ struct FakeScriptRunnerTests {
         let task = Task.detached {
             await runner.run(Self.notes, clock: ContinuousClock(), send: log.add) { _ in }
         }
-        // Hold the main thread until both notes are sent (or 5 s pass): a runner that needs the main actor
-        // cannot send while it is held (checked by starting it on the main actor: fails at 5 s). The old
-        // 450 ms budget also failed on Windows from task-pool start-up stalls (sends at 0.6-1.2 s).
+        // Hold the main thread until both notes are sent (or 30 s pass): a runner that needs the main actor
+        // cannot send while it is held (checked by starting it on the main actor: fails at the deadline).
+        // Short budgets failed from task-pool stalls, not the main thread: 450 ms on Windows (sends at
+        // 0.6-1.2 s) and 5 s on the Linux runner with parallel suites (sends at 6.7-8.4 s).
         let sentWhileHeld = Self.hold { log.all.count == Self.notes.steps.count }
         await task.value
         let sent = log.all.map { $0.1 - begin }
@@ -178,9 +179,9 @@ struct FakeScriptRunnerTests {
         #expect(sentWhileHeld, "sent at \(sent), after the main thread was let go")
     }
 
-    /// Holds the main thread, like a UI-test snapshot, until `done` or 5 s; whether `done` became true while it was held.
+    /// Holds the main thread, like a UI-test snapshot, until `done` or 30 s; whether `done` became true while it was held.
     @MainActor static func hold(_ done: () -> Bool) -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         while !done() {
             guard ContinuousClock.now < deadline else { return false }
             Thread.sleep(forTimeInterval: 0.005)

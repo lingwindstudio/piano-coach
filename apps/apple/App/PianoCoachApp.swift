@@ -27,6 +27,7 @@ struct PianoCoachApp: App {
                 .environment(profiles)
                 .environment(library)
                 .environment(profiles.practiceSettings)
+                .environment(profiles.drills)
                 .environment(fingering)
                 .task(id: settings.fakePianoEnabled) {
                     fakePiano.onTopologyChange = midi.refresh
@@ -88,6 +89,15 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(profiles.practiceSettings.error ?? "")
+        }
+        .alert(
+            "Note reading",
+            isPresented: Binding(
+                get: { profiles.drills.error != nil }, set: { if !$0 { profiles.drills.error = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(profiles.drills.error ?? "")
         }
         .tint(Style.accent)
         .preferredColorScheme(appearance.colorScheme)

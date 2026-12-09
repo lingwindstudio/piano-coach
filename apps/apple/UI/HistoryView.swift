@@ -5,9 +5,11 @@ import SwiftUI
 struct HistoryView: View {
     @Environment(HistoryModel.self) private var history
     @Environment(ProfileModel.self) private var profiles
+    @Environment(DrillSetsStore.self) private var drills
     @State private var confirmClear = false
 
     var body: some View {
+        let sets = drills.sets(profileId: profiles.current?.id)
         List {
             Section {
                 ForEach(history.entries) { entry in
@@ -30,9 +32,16 @@ struct HistoryView: View {
                     Text("Kept on this device only. Never uploaded, synced or backed up.")
                 }
             }
+            if !sets.isEmpty {
+                Section("Note reading") {
+                    ForEach(sets, id: \.finishedAtMs) { set in
+                        DrillRow(record: set)
+                    }
+                }
+            }
         }
         .overlay {
-            if history.entries.isEmpty {
+            if history.entries.isEmpty && sets.isEmpty {
                 ContentUnavailableView(
                     "No sessions yet", systemImage: "clock",
                     description: Text("Finished practice sessions appear here. They stay on this device."))
@@ -147,5 +156,27 @@ private struct HistoryRow: View {
             return [ladder.summary, String(localized: "\(passes) passes"), played, timing, wrong]
                 .joined(separator: " · ")
         }
+    }
+}
+
+/// A note reading set (A36): when, how many and how well, and the level it ended on.
+private struct DrillRow: View {
+    let record: DrillRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Note reading").font(.headline)
+                Spacer()
+                Text(Date(timeIntervalSince1970: Double(record.finishedAtMs) / 1000), format: .dateTime)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Text("\(record.answered) answered · \(record.summaryLine)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("drillEntry")
     }
 }

@@ -1,0 +1,59 @@
+import Foundation
+import Observation
+import Practice
+
+/// Each profile's note reading sets (docs/ux.md "Note reading drill", A36), saved in its `drills-<id>.json` beside
+/// its history and like it kept off device backups. `DrillSetsLedger` reads a profile's file when the profile is
+/// chosen, keeps sets finished meanwhile, never writes over a file it could not read and writes nothing for a
+/// profile being deleted.
+@MainActor
+@Observable
+final class DrillSetsStore {
+    /// Shown once, e.g. when the saved sets could not be read or saved.
+    var error: String?
+
+    /// Bumped on every change, so views reading the sets update.
+    private var revision = 0
+    @ObservationIgnored private let ledger: DrillSetsLedger
+
+    init(file: @escaping @Sendable (String) -> DrillSetsFile) {
+        ledger = DrillSetsLedger(file: file)
+        ledger.onChange = { [weak self] in self?.revision += 1 }
+        ledger.onProblem = { [weak self] problem in self?.error = Self.message(problem) }
+    }
+
+    /// The profile's sets, newest first.
+    func sets(profileId: String?) -> [DrillRecord] {
+        _ = revision
+        guard let profileId else { return [] }
+        return ledger.sets(profileId: profileId)
+    }
+
+    func add(_ record: DrillRecord, profileId: String) {
+        ledger.add(record, profileId: profileId)
+    }
+
+    /// Reads the profile's saved sets; `ProfileModel` calls it when the profile is chosen, the drill before a set.
+    func load(_ profileId: String) async {
+        await ledger.load(profileId)
+    }
+
+    /// Deletes a profile with `delete`; nothing is written for it meanwhile, and its sets are kept and written
+    /// again if `delete` throws (`DrillSetsLedger.deleting`).
+    func deleting<T: Sendable>(profileId: String, _ delete: @MainActor () async throws -> T) async throws -> T {
+        try await ledger.deleting(profileId: profileId, delete)
+    }
+
+    private static func message(_ problem: DrillSetsLedger.Problem) -> String {
+        switch problem {
+        case .setAside(let keptAs):
+            String(localized: "Your note reading sets could not be read. They were kept as \(keptAs) and start again.")
+        case .unreadable:
+            String(
+                localized:
+                    "Your note reading sets could not be read. New sets are kept and saved once they can be read.")
+        case .saveFailed(let reason):
+            String(localized: "Could not save your note reading set: \(reason)")
+        }
+    }
+}
