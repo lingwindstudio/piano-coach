@@ -1185,7 +1185,9 @@ class AppCore(
 
     /**
      * Plays a Play it back phrase through the demo output (D8): the connected piano when usable, else this device.
-     * Returns why nothing could sound, or null once it has played. Cancelled, it lets go of the note sounding.
+     * Returns why it could not play (the first failure), or null once it has played. However it ends (played, failed
+     * or cancelled) the output is released as R7 does, Sustain Off then All Notes Off, and notes that may still sound
+     * on the piano are reported as for the demo.
      */
     private suspend fun playPhrase(pitches: List<Int>): String? {
         stopDemo()
@@ -1197,22 +1199,25 @@ class AppCore(
         val out: Synth = piano?.notes ?: synth
         if (piano == null) synth.start()?.let { return it }
         val beat = EarDrill.BEAT_MS.toLong()
-        var sounding: Int? = null
+        var failed: String? = null
         try {
             withContext(demoContext) {
                 for (pitch in pitches) {
                     out.noteOn(pitch, PHRASE_VELOCITY)
-                    sounding = pitch
+                    failed = piano?.notes?.failure?.value
+                    if (failed != null) break
                     delay(beat * 9 / 10)
                     out.noteOff(pitch)
-                    sounding = null
+                    failed = piano?.notes?.failure?.value
+                    if (failed != null) break
                     delay(beat - beat * 9 / 10)
                 }
             }
         } finally {
-            sounding?.let(out::noteOff)
+            out.allNotesOff()
+            piano?.let(::checkRelease)
         }
-        return piano?.notes?.failure?.value
+        return failed ?: piano?.notes?.failure?.value
     }
 
     /** Back from the practice screen or a piece's detail to where it was opened, else Home. */
