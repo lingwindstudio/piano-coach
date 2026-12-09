@@ -33,6 +33,8 @@ data class EarUi(
     val total: Int = EarDrill.PHRASES,
     /** "Listen…": the phrase is playing and keys are ignored. */
     val listening: Boolean = false,
+    /** The app went to the background before the phrase had played: it waits for Replay, keys are ignored. */
+    val interrupted: Boolean = false,
     /** Notes of the phrase played right so far. */
     val count: Int = 0,
     /** Show notes was used: the phrase is shown until it is played right. */
@@ -182,14 +184,27 @@ class EarController(
         _ui.update { EarUi(error = it.error) }
     }
 
-    /** Replay: the phrase plays again and the answer starts again; not a miss. */
+    /** Replay: the phrase plays again and the answer starts again; not a miss. After [interrupt] it is not counted. */
     fun replay() {
         val d = drill ?: return
         if (d.phrase == null || _ui.value.listening) return
-        d.replay()
+        if (!_ui.value.interrupted) d.replay()
         feedbackJob?.cancel()
-        _ui.update { it.copy(replays = d.replays, feedback = null) }
+        _ui.update { it.copy(replays = d.replays, feedback = null, interrupted = false) }
         listen(d, 0)
+    }
+
+    /**
+     * The app went to the background: a phrase playing (or about to) stops and is not resumed by itself; the
+     * player taps Replay to hear it. An answer already open is left as it is.
+     */
+    fun interrupt() {
+        val d = drill ?: return
+        val s = step ?: return
+        if (!s.isActive) return
+        s.cancel()
+        step = null
+        if (d.phrase == null) showNext(d, play = false) else _ui.update { it.copy(listening = false, interrupted = true, count = 0) }
     }
 
     /** Show notes: the phrase is engraved and stays shown until it is played right; a miss. */
@@ -264,7 +279,10 @@ class EarController(
             }
     }
 
-    private fun showNext(d: EarDrill) {
+    private fun showNext(
+        d: EarDrill,
+        play: Boolean = true,
+    ) {
         val p = d.next()
         if (p == null) {
             finish(d)
@@ -273,9 +291,19 @@ class EarController(
         feedbackJob?.cancel()
         engraving?.cancel()
         _ui.update {
-            it.copy(phrase = p, number = d.answered + 1, listening = true, count = 0, notesShown = false, svg = null, feedback = null, level = d.level)
+            it.copy(
+                phrase = p,
+                number = d.answered + 1,
+                listening = play,
+                interrupted = !play,
+                count = 0,
+                notesShown = false,
+                svg = null,
+                feedback = null,
+                level = d.level,
+            )
         }
-        listen(d, LEAD_MS)
+        if (play) listen(d, LEAD_MS)
     }
 
     /** Plays the open phrase after [leadMs]; the answer opens once it has finished playing. */

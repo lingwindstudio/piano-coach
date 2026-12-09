@@ -152,6 +152,60 @@ class EarControllerTest {
         }
 
     @Test
+    fun goingToTheBackgroundStopsThePhraseUntilReplay() =
+        runTest {
+            val c = controller()
+            c.start()
+            advanceTimeBy(EarController.LEAD_MS + 100)
+            runCurrent()
+            val first = checkNotNull(c.ui.value.phrase)
+            assertEquals(1, heard.size)
+
+            // Mid-phrase: it stops, does not come back by itself, and keys are not answers.
+            c.interrupt()
+            assertTrue(c.ui.value.running)
+            assertFalse(c.ui.value.listening)
+            assertTrue(c.ui.value.interrupted)
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertEquals(1, heard.size)
+            c.tap(first.pitches[0])
+            assertEquals(0, c.ui.value.count)
+            assertNull(c.ui.value.feedback)
+
+            // Replay plays it from the start; it is not counted as a replay.
+            c.replay()
+            assertTrue(c.ui.value.listening)
+            assertFalse(c.ui.value.interrupted)
+            advanceTimeBy(PLAY_MS + 1)
+            runCurrent()
+            assertEquals(listOf(first.pitches, first.pitches), heard)
+            assertEquals(0, c.ui.value.replays)
+
+            // With the answer open nothing is playing: it stays open.
+            c.interrupt()
+            assertFalse(c.ui.value.interrupted)
+            first.pitches.forEach { c.tap(it) }
+            assertEquals(1, c.ui.value.answered)
+            assertEquals(1, c.ui.value.rightFirstTry)
+
+            // Before the next phrase plays: it is shown, waiting for Replay.
+            c.interrupt()
+            assertEquals(2, c.ui.value.number)
+            assertTrue(c.ui.value.interrupted)
+            assertFalse(c.ui.value.listening)
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertEquals(2, heard.size)
+            c.replay()
+            advanceTimeBy(PLAY_MS + 1)
+            runCurrent()
+            assertEquals(3, heard.size)
+            assertEquals(checkNotNull(c.ui.value.phrase).pitches, heard.last())
+            assertEquals(0, c.ui.value.replays)
+        }
+
+    @Test
     fun aPhraseThatCannotPlayStopsTheSetAndKeepsNothing() =
         runTest {
             val store = MemoryEarStore()

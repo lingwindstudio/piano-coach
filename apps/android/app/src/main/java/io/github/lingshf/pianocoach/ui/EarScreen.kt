@@ -189,7 +189,11 @@ private fun EarPrompt(
             modifier = Modifier.testTag("earNumber"),
         )
         Text(
-            if (ui.listening) "Listen…" else "Your turn",
+            when {
+                ui.listening -> "Listen…"
+                ui.interrupted -> "Tap Replay to hear it"
+                else -> "Your turn"
+            },
             style = MaterialTheme.typography.displaySmall,
             color = color,
             textAlign = TextAlign.Center,
@@ -201,7 +205,7 @@ private fun EarPrompt(
             modifier = Modifier.testTag("earFirst"),
         )
         Text(
-            phrase?.takeIf { !ui.listening }?.let { "${ui.count} of ${it.notes.size}" }.orEmpty(),
+            phrase?.takeIf { !ui.listening && !ui.interrupted }?.let { "${ui.count} of ${it.notes.size}" }.orEmpty(),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("earCount"),
