@@ -64,12 +64,11 @@ public sealed class TakeRecorder<T>(Action<T, IReadOnlyList<TakeEvent>> onTake)
     private (T Tag, Open Take, long EndedAt)? _ended;
     private int _pedal;
 
-    /// <summary>A pass starts with its take timed from <paramref name="originMs"/>, which may still be ahead; a pass already open is dropped.</summary>
-    public void StartPass(long originMs)
-    {
-        Expire(originMs);
-        Begin(originMs);
-    }
+    /// <summary>
+    /// A pass starts with its take timed from <paramref name="originMs"/>, which may still be ahead; a pass already open is
+    /// dropped. An ended take still held is left to the next call with the clock, as the origin is not the time now.
+    /// </summary>
+    public void StartPass(long originMs) => Begin(originMs);
 
     /// <summary>A key went down (<paramref name="velocity"/> &gt; 0).</summary>
     public void NoteOn(long timeMs, int pitch, int velocity)

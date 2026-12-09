@@ -109,6 +109,25 @@ public sealed class TakeTests : IDisposable
     }
 
     [Fact]
+    public void StartingAPassDueLaterDoesNotSealTheHeldTakeBeforeItsKeyIsReleased()
+    {
+        var (recorder, takes) = Recorder();
+        recorder.NoteOn(0, 60, 60);
+        recorder.EndPass(500, "a");
+        recorder.StartPass(5000); // the next tempo pass is due after a count-in
+        Assert.Empty(takes);
+        recorder.NoteOff(1500, 60);
+        Assert.Equal([On(0, 60, 60), Off(1500, 60)], Assert.Single(takes).Events);
+    }
+
+    [Fact]
+    public void ATakeLongerThanAMidiDeltaTimeCanHoldIsNotWellFormed()
+    {
+        Assert.True(Takes.IsWellFormed([On(0, 60), Off(Takes.MaxTimeMs, 60)]));
+        Assert.False(Takes.IsWellFormed([On(0, 60), Off(Takes.MaxTimeMs + 1, 60)]));
+    }
+
+    [Fact]
     public void APassWithNoKeyPlayedIsNoTakeAndClosingDropsAPassNotEnded()
     {
         var (recorder, takes) = Recorder();
