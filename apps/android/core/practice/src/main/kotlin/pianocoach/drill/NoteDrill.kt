@@ -34,8 +34,9 @@ class NoteDrill(
     private val random: Random = Random.Default,
     private val weakNotes: Map<String, Int> = emptyMap(),
     val setMs: Long = SET_MS,
+    private val bank: DrillBank = DrillLevels,
 ) {
-    val startLevel = startLevel.coerceIn(1, DrillLevels.MAX)
+    val startLevel = startLevel.coerceIn(1, bank.max)
 
     var level = this.startLevel
         private set
@@ -51,6 +52,9 @@ class NoteDrill(
     private var previous: String? = null
     private var missedThis = false
     private val down = mutableSetOf<Int>()
+
+    /** Keys of the open prompt found so far, held or not: an "Every" prompt is found one key at a time. */
+    private val found = mutableSetOf<Int>()
 
     /** First-try outcomes since the level last changed. */
     private val outcomes = mutableListOf<Boolean>()
@@ -104,6 +108,7 @@ class NoteDrill(
         shownAtMs = nowMs
         missedThis = false
         down.clear()
+        found.clear()
         return p
     }
 
@@ -121,8 +126,8 @@ class NoteDrill(
     }
 
     private fun choose(): DrillPrompt {
-        val fresh = DrillLevels.newAt(level)
-        val pool = if (level > 1 && random.nextBoolean()) fresh else DrillLevels.upTo(level)
+        val fresh = bank.newAt(level)
+        val pool = if (level > 1 && random.nextBoolean()) fresh else bank.upTo(level)
         val candidates = pool.filter { it.id != previous }
         val weights = candidates.map { 1.0 + 2.0 * ((weakNotes[it.label] ?: 0) + (missedLabels[it.label] ?: 0)) }
         var r = random.nextDouble() * weights.sum()
@@ -144,7 +149,10 @@ class NoteDrill(
             missedThis = true
             return DrillAnswer.Wrong(pitch)
         }
+        if (!p.together && pitch in found) return DrillAnswer.Ignored
         down += pitch
+        found += pitch
+        if (!p.together) return if (found.containsAll(p.pitches)) answer(p, nowMs) else DrillAnswer.Partial
         if (!down.containsAll(p.pitches)) return DrillAnswer.Partial
         return answer(p, nowMs)
     }
@@ -172,7 +180,7 @@ class NoteDrill(
         outcomes += first
         val change =
             when {
-                streak >= STREAK_UP && level < DrillLevels.MAX -> 1
+                streak >= STREAK_UP && level < bank.max -> 1
                 outcomes.takeLast(RECENT).count { !it } >= MISSES_DOWN && level > 1 -> -1
                 else -> 0
             }
