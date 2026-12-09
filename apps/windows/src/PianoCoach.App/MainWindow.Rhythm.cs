@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private const double RhythmRowHeight = 26;
 
     /// <summary>Rhythm only is chosen; it applies in tempo mode.</summary>
-    private bool RhythmOn => TempoMode && RhythmCheck.IsChecked == true;
+    private bool RhythmOn => TempoMode && RhythmCheck?.IsChecked == true;
 
     /// <summary>Turning rhythm on selects tempo mode and turns off the ladder, chunks and hands in turn; either way practice starts again.</summary>
     private void OnRhythmClick(object sender, RoutedEventArgs e)
@@ -59,6 +59,12 @@ public sealed partial class MainWindow
     /// <summary>Choosing wait mode or the tempo ladder turns rhythm off.</summary>
     private void TurnOffRhythmFor(object sender)
     {
+        // ModeBox raises SelectionChanged while the XAML is still loading, before RhythmCheck exists.
+        if (RhythmCheck is null)
+        {
+            return;
+        }
+
         if ((ReferenceEquals(sender, ModeBox) && !TempoMode) || (ReferenceEquals(sender, LadderCheck) && LadderCheck.IsChecked == true))
         {
             RhythmCheck.IsChecked = false;
