@@ -154,6 +154,30 @@ note reading drill and shares its rules unless stated here; it never touches a p
   the sets are kept apart from note reading; an E2E with the fake piano that plays right and wrong answers, finishes a
   set and finds it on Home and in History for that profile only.
 
+## Rhythm practice
+
+Backlog P6. Tempo mode with the pitches taken away: the player taps the rhythm of the selected hands on any one key,
+and only the timing is graded.
+
+- **Entry.** **Rhythm only** in the settings' **More**, next to the metronome. Turning it on selects tempo mode and turns
+  off the tempo ladder, chunks and hands in turn; choosing wait mode turns it off. The summary chip reads
+  "Rhythm · 75 % · m. 5–12".
+- **Screen.** The practice screen as in tempo mode, with the score, cursor, count-in and metronome (R14). A quiet line
+  under the top bar says "Tap the rhythm on any key". The on-screen keyboard works the same: any key is a tap.
+- **Grading.** R6 as written, with every expected event of the selected hands (R1: one onset, a chord included)
+  needing one pitch, the same for all events, and every key pressed counted as that pitch. So a tap goes to the
+  earliest open event and grades it on time, early or late by its offset; an event with no tap is missed; a tap while
+  no ungraded event is open is a wrong note, shown as an "extra tap", and a second tap inside the window of an event
+  already graded is ignored. Releases, velocity and the pedal are not graded.
+- **Report.** The tempo-mode timing line (on time, early, late, missed, mean offset) and, per measure, one row of its
+  beats: each event a mark at its beat, above the line when early, below when late, on it when on time, hollow when
+  missed, with its offset in ms on hover or long press. Extra taps are counted per measure like wrong notes.
+- **Saved.** History keeps the session with the mode "Rhythm"; it gives no stars, does not count toward the goal or
+  ladder and is not recorded as a take.
+- **Acceptance.** Unit tests for the mapping to R6 (any pitch taps, chords as one tap, extra and ignored taps, missed
+  events) and the per-beat report; an E2E with the fake piano tapping one key early, late, on time, missing one event
+  and adding an extra tap, then checking the report and the History entry.
+
 ## Record and compare
 
 Backlog P17. Every pass the player plays is kept as a take, so they can hear themselves, compare with the demo and keep
