@@ -271,6 +271,49 @@ class DrillControllerTest {
             assertEquals(listOf(newest, first, old), c.sets.value)
         }
 
+    /** M0's #280 repro: a retry read that comes back late must not write over a set saved meanwhile. */
+    @Test
+    fun anOlderReadRetryCannotOverwriteAYoungerFinishedSet() =
+        runTest {
+            val old = DrillRecord(10, 4, 3, 900, 2, 3, mapOf("F2" to 1))
+            val persisted = MemoryDrillStore(listOf(old))
+            val slowRead = CompletableDeferred<List<DrillRecord>>()
+            var reads = 0
+            val store =
+                object : DrillStore {
+                    override suspend fun load(): List<DrillRecord> =
+                        when (++reads) {
+                            1 -> throw IOException("temporary read failure")
+                            2 -> slowRead.await()
+                            else -> persisted.load()
+                        }
+
+                    override suspend fun save(sets: List<DrillRecord>) = persisted.save(sets)
+                }
+            val c = controller()
+            c.setMs = 1_000
+            c.setStore(store, "p")
+            runCurrent()
+            c.start()
+            runCurrent()
+            answer(c)
+            advanceTimeBy(1_200)
+            runCurrent()
+            val first = checkNotNull(c.ui.value.summary)
+            assertEquals(2, reads)
+            c.start()
+            runCurrent()
+            answer(c)
+            advanceTimeBy(1_200)
+            runCurrent()
+            val second = checkNotNull(c.ui.value.summary)
+            assertEquals(listOf(second, first, old), persisted.sets)
+            slowRead.complete(listOf(old))
+            runCurrent()
+            assertEquals("The older retry must not roll back a later saved set", listOf(second, first, old), persisted.sets)
+            assertEquals(listOf(second, first, old), c.sets.value)
+        }
+
     @Test
     fun anEngravingFailureStopsTheSetWithAMessage() =
         runTest {

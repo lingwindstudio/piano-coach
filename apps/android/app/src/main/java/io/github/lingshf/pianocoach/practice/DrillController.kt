@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pianocoach.drill.DrillAnswer
 import pianocoach.drill.DrillFile
 import pianocoach.drill.DrillNotation
@@ -21,6 +23,7 @@ import pianocoach.drill.DrillRecord
 import pianocoach.drill.NoteDrill
 import pianocoach.input.KeyEvent
 import java.io.IOException
+import java.util.IdentityHashMap
 import kotlin.random.Random
 
 /** How the last key played on the open prompt went: tints its notes and, for a miss, names the key. */
@@ -82,6 +85,19 @@ class DrillController(
 
     /** Whether [_sets] holds everything in [store]: until then a finished set is saved only after reading it again. */
     private var loaded = false
+
+    /** Per store: what is still to be saved and what was saved last, so saves never roll each other back. */
+    private class Saving {
+        val lock = Mutex()
+
+        /** Finished sets not yet written; kept through failed reads and writes until one succeeds. */
+        val pending = mutableListOf<DrillRecord>()
+
+        /** What this controller last wrote, or null before the first write. */
+        var committed: List<DrillRecord>? = null
+    }
+
+    private val saving = IdentityHashMap<DrillStore, Saving>()
 
     /** Saves still on their way, by profile: [forget] cancels them when that profile is deleted. */
     private val saves = mutableMapOf<String?, MutableSet<Job>>()
@@ -296,21 +312,26 @@ class DrillController(
         val target = store ?: return
         val token = storeToken
         val id = storeId
+        val state = saving.getOrPut(target) { Saving() }
+        state.pending += record
         val job =
             scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
-                    val current = token == storeToken
-                    var base = if (current) _sets.value else listOf(record)
-                    if (!current || !loaded) {
-                        // What is on file was never read: read it now so saving cannot overwrite it. Until
-                        // then the sets shown are only those finished here, and all of them are kept.
-                        base = merge(base, target.load())
+                    // What is on file was never read: read it now so saving cannot overwrite it. Until
+                    // then the sets shown are only those finished here, and all of them are kept.
+                    val read = if (token == storeToken && loaded) emptyList() else target.load()
+                    state.lock.withLock {
+                        // Built here, not before the read: a save that committed meanwhile is kept.
+                        val shown = if (token == storeToken) _sets.value else emptyList()
+                        val sets = merge(merge(state.pending, read), merge(state.committed.orEmpty(), shown))
+                        target.save(sets)
+                        state.committed = sets
+                        state.pending.removeAll(sets)
                         if (token == storeToken) {
                             loaded = true
-                            _sets.value = merge(_sets.value, base)
+                            _sets.value = merge(_sets.value, sets)
                         }
                     }
-                    target.save(merge(listOf(record), base))
                 } catch (e: IOException) {
                     if (token == storeToken) _ui.update { it.copy(error = SAVE_ERROR) }
                 }
