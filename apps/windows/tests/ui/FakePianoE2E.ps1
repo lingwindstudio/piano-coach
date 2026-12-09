@@ -1402,6 +1402,8 @@ try {
     (Find 'RhythmCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Wait-Until { (Text 'ProgressText') -like 'Tempo*(80% of*ready*' } 15 'rhythm practice in tempo mode at 80%' | Out-Null
     Check ((Text 'PracticeChip') -like '*Rhythm 80*') "the summary chip says rhythm practice: $(Text 'PracticeChip')"
+    Click 'RefreshButton' # the device list is empty after the restart above
+    Wait-Until { (Text 'DeviceStatus') -like 'Test mode*' } 15 'test-mode device list' | Out-Null
     Select-Device 'Fake piano (test)'
     Click 'ConnectButton'
     Wait-Until { (Text 'ProgressText') -like '*· playing*' } 30 'the rhythm run to start after the count-in' | Out-Null
