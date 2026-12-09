@@ -348,6 +348,12 @@ interface ScoreBackend {
         scale: Int,
         fingering: FingeringView,
     ): List<ScorePage> = render(score, widthDp, heightDp, scale)
+
+    /** Engraves one small MEI snippet (a note reading prompt, AN40) as SVG; null where nothing can engrave. */
+    suspend fun engraveMei(
+        mei: String,
+        scale: Int,
+    ): String? = null
 }
 
 /**
@@ -360,6 +366,9 @@ class ScoreEngine(
 ) : ScoreBackend {
     private val thread = Executors.newSingleThreadExecutor { r -> Thread(r, "verovio") }.asCoroutineDispatcher()
     private var toolkit: VerovioToolkit? = null
+
+    /** Engraves note reading prompts, so the practice score in [toolkit] is never reloaded for them. */
+    private var drillToolkit: VerovioToolkit? = null
 
     /** The score the toolkit holds now; only touched on [thread]. */
     private var current: LoadedScore? = null
@@ -694,6 +703,21 @@ class ScoreEngine(
         noteId: String,
         fingering: FingeringView,
     ): FingeredNote? = withContext(thread) { Fingering.noteOf(drawn(raw(score.info), fingering), noteId) }
+
+    override suspend fun engraveMei(
+        mei: String,
+        scale: Int,
+    ): String? =
+        withContext(thread) {
+            val tk = drillToolkit ?: VerovioToolkit(unpackResources().absolutePath).also { drillToolkit = it }
+            tk.setOptions(
+                """{"scale": $scale, "adjustPageWidth": true, "adjustPageHeight": true, "header": "none", "footer": "none",
+                |"svgViewBox": true, "pageMarginLeft": 10, "pageMarginRight": 10, "pageMarginTop": 10, "pageMarginBottom": 10}
+                """.trimMargin(),
+            )
+            check(tk.loadData(mei)) { "Verovio could not engrave the prompt" }
+            tk.renderToSvg(1)
+        }
 
     private fun toolkit(): VerovioToolkit = toolkit ?: VerovioToolkit(unpackResources().absolutePath).also { toolkit = it }
 

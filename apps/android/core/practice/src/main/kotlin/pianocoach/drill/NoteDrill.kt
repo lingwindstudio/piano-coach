@@ -97,6 +97,11 @@ class NoteDrill(
         return p
     }
 
+    /** The open prompt appeared on screen at [nowMs] (once engraved): its response time runs from then. */
+    fun shown(nowMs: Long) {
+        if (prompt != null) shownAtMs = nowMs
+    }
+
     private fun choose(): DrillPrompt {
         val fresh = DrillLevels.newAt(level)
         val pool = if (level > 1 && random.nextBoolean()) fresh else DrillLevels.upTo(level)

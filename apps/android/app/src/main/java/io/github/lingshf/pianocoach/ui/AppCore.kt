@@ -10,6 +10,7 @@ import io.github.lingshf.pianocoach.playback.DemoSchedule
 import io.github.lingshf.pianocoach.playback.DemoStep
 import io.github.lingshf.pianocoach.playback.PianoOutput
 import io.github.lingshf.pianocoach.playback.Synth
+import io.github.lingshf.pianocoach.practice.DrillController
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.practice.TempoController
 import io.github.lingshf.pianocoach.score.FingeringStore
@@ -85,7 +86,7 @@ enum class PracticeMode { WAIT, TEMPO }
  * Where the player is (docs/ux.md "Navigation"): the top-level destinations, a piece's detail and
  * the practice screen, which is full screen; both go back to where they were opened from.
  */
-enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE }
+enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL }
 
 /** The practice screen's hardware-keyboard shortcuts (docs/ux.md "Practice screen"). */
 enum class PracticeShortcut { PLAY_PAUSE, RESTART, DEMO, HANDS, PREVIOUS_SECTION, NEXT_SECTION, BACK, ZOOM_IN, ZOOM_OUT }
@@ -273,6 +274,9 @@ class AppCore(
     companion object {
         private const val CLOSE_SAVE_MS = 3_000L
 
+        /** Verovio's scale for a note reading prompt; the staff is then fitted to the screen. */
+        private const val DRILL_SCALE = 100
+
         /** History's Practise when the loaded piece's own measures give no hotspot (R10.4). */
         const val NO_HOTSPOTS = "No mistakes in this version of the piece's measures; nothing to practise."
 
@@ -297,6 +301,9 @@ class AppCore(
 
     /** Where the demo plays now: the piano it started on, or [synth]. */
     private var demoOut: Synth = synth
+
+    /** The note reading drill (AN40); its sets belong to the active profile. */
+    val drill = DrillController(scope, { backend.engraveMei(it, DRILL_SCALE) }, clockMs, wallClockMs)
 
     /** The piano the demo plays on, or null when it plays on this device. */
     private var demoPiano: PianoOutput.Ready? = null
@@ -1055,6 +1062,7 @@ class AppCore(
         val from = _ui.value.screen
         if (from == to) return
         if (from == Screen.PRACTICE) leavePractice()
+        if (from == Screen.DRILL) drill.stop()
         _ui.update {
             it.copy(
                 screen = to,
@@ -1064,6 +1072,12 @@ class AppCore(
         }
         if (to == Screen.PRACTICE && startDeferred && loaded != null) restartPractice()
         if (to == Screen.PRACTICE) startWaitCountIn()
+        if (to == Screen.DRILL) drill.start()
+    }
+
+    /** Home's Start a set, or the summary's Again: a fresh one-minute note reading set. */
+    fun startDrill() {
+        if (_ui.value.screen == Screen.DRILL) drill.start() else navigate(Screen.DRILL)
     }
 
     /** Back from the practice screen or a piece's detail to where it was opened, else Home. */
@@ -1711,6 +1725,10 @@ class AppCore(
     }
 
     private fun onKey(key: KeyEvent) {
+        if (_ui.value.screen == Screen.DRILL) {
+            drill.onKey(key)
+            return
+        }
         if (_ui.value.demoPlaying) return
         if (_ui.value.mode == PracticeMode.TEMPO) {
             tempo.onKey(key)
@@ -2124,6 +2142,8 @@ class AppCore(
         val list = _profiles.value.list ?: return
         val profile = list.profiles.firstOrNull { it.id == id } ?: return
         stopDemo()
+        if (_ui.value.screen == Screen.DRILL) navigate(Screen.HOME)
+        drill.setStore(profileStore.drills(id))
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
         slot = next
@@ -2273,6 +2293,8 @@ class AppCore(
         stopDemo()
         stopTempo()
         practice.stop()
+        if (_ui.value.screen == Screen.DRILL) navigate(Screen.HOME)
+        drill.setStore(null)
         slot = null
         _history.value = emptyList()
         _profiles.update { it.copy(list = list.copy(activeId = null), managing = false) }

@@ -158,7 +158,9 @@ class NoteDrillTest {
     @Test
     fun aWrongKeyKeepsThePromptAndCountsOneMiss() {
         val drill = NoteDrill(random = Random(2), setMs = Long.MAX_VALUE)
-        val p = drill.next(1_000)!!
+        val p = drill.next(900)!!
+        // Engraving took 100 ms: the time runs from the prompt on screen.
+        drill.shown(1_000)
         val wrong = p.pitches.single() + 1
         assertEquals(DrillAnswer.Wrong(wrong), drill.onPlayed(wrong, 1_200))
         // The same note an octave up is wrong too.
