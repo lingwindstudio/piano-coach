@@ -173,13 +173,13 @@ struct NoteDrillScreen: View {
                         Label("Could not show the note", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(renderError)
+                            .accessibilityIdentifier("drillRenderError")
                     } actions: {
                         Button("Try again") { Task { await engrave() } }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("drillRetry")
                         Button("Back") { dismiss() }
                     }
-                    .accessibilityIdentifier("drillRenderError")
                 } else if let page, drill?.isShown == true || tint != nil {
                     DrillStaffView(page: page, tint: tint)
                         .accessibilityElement()
