@@ -44,6 +44,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import pianocoach.practice.Rhythm
 import pianocoach.practice.Section
 import pianocoach.practice.TempoGrade
 import pianocoach.practice.TempoSession
@@ -723,6 +724,89 @@ class EmulatorJourneyTest {
             .onNodeWithTag("timingCounts")
             .assertTextContains("On time ${events.size - 3} · early 1 · late 1 · missed 1")
         shot("emu-tempo-3-report")
+    }
+
+    /** AN44: rhythm practice taps every event on one key; it is graded by time only and saved without stars. */
+    @Test
+    fun aRhythmRunTappedOnOneKeyIsReportedPerMeasureAndSavedWithoutStars() {
+        openTwinkle()
+        connectFakePiano()
+        compose.onNodeWithTag("settingsChip").performClick()
+        compose.onNodeWithTag("practice-more-settings").performScrollTo().performClick()
+        compose.onNodeWithTag("practice-rhythm").performScrollTo().performClick()
+        closeSheet()
+        waitFor("rhythm ready") { vm.ui.value.rhythm && vm.ui.value.mode == PracticeMode.TEMPO && vm.core.tempo.view.value != null }
+        compose.onNodeWithTag("rhythmHint").assertTextEquals("Tap the rhythm on any key")
+        val ready = vm.core.tempo.view.value!!
+        val takesBefore = vm.core.takes.value.takes.size
+        val newestBefore =
+            vm.core.history.value
+                .firstOrNull()
+                ?.id
+
+        val events = Rhythm.events(sectionEvents())
+        val plan = TempoSession(events, null, ready.bpm, ready.tempoPercent, ready.countInBeats)
+        compose.onNodeWithTag("tempoStart").performClick()
+        waitFor("rhythm run started") {
+            vm.core.tempo.view.value
+                ?.started == true
+        }
+        val t0 = runStartMs()
+        shot("emu-rhythm-1-running")
+
+        // One key far from the score: 1 early, 2 late, 4 missed, the rest on time, one extra tap in the widest gap.
+        val key = 30
+        val missed = 4
+        val gap = (0 until events.size - 1).filter { it != missed && it + 1 != missed }.maxBy { plan.due[it + 1] - plan.due[it] }
+        assertTrue("a gap with no open window", plan.due[gap + 1] - plan.due[gap] > 2 * TempoSession.WINDOW_MS + 100)
+        val taps =
+            events.indices.filter { it != missed }.map { i ->
+                t0 + plan.due[i].toLong() +
+                    when (i) {
+                        1 -> -170
+                        2 -> 180
+                        else -> 20
+                    }
+            } + (t0 + ((plan.due[gap] + plan.due[gap + 1]) / 2).toLong())
+        val notes = taps.flatMap { listOf(it to true, it + 80 to false) }.sortedBy { it.first }
+        for ((at, on) in notes) {
+            val wait = at - nowMs()
+            if (wait > 0) SystemClock.sleep(wait)
+            if (on) piano.noteOn(key, 80, at) else piano.noteOff(key, at)
+        }
+
+        waitFor("rhythm report", 15_000) {
+            vm.ui.value.tempoReport
+                ?.finished == true
+        }
+        compose.waitForIdle()
+        val report = vm.ui.value.tempoReport!!
+        val grades = report.grades.associate { it.event to it.grade }
+        assertEquals(TempoGrade.EARLY, grades[1])
+        assertEquals(TempoGrade.LATE, grades[2])
+        assertEquals(TempoGrade.MISSED, grades[missed])
+        assertEquals(events.size - 3, report.timing.onTime)
+        assertEquals(1, report.wrongNoteCount)
+        compose.onNodeWithTag("tempoReport").assertIsDisplayed()
+        compose.onNodeWithTag("extraTaps").assertTextEquals("Extra taps 1")
+        compose.onNodeWithTag("bestNote").assertDoesNotExist()
+        compose.onNodeWithTag("beatMark:1").performScrollTo().performClick()
+        compose.onNodeWithTag("beatDetail").assertTextContains("early", substring = true)
+        shot("emu-rhythm-2-report")
+
+        waitFor("rhythm run saved") {
+            vm.core.history.value
+                .firstOrNull()
+                ?.id
+                .let { it != null && it != newestBefore }
+        }
+        val saved =
+            vm.core.history.value
+                .first()
+        assertTrue(saved.rhythm)
+        assertEquals(0, saved.stars)
+        assertNull(saved.measureMistakes)
+        assertEquals(takesBefore, vm.core.takes.value.takes.size)
     }
 
     /** AN14: the demo plays on the connected piano; disconnecting it mid-demo falls back to this device. */
