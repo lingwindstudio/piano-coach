@@ -151,7 +151,9 @@ class FileProfileStore(
 
     private fun settingsFile(id: String) = File(dir, "settings-${historyFile(id).name.removePrefix("history-")}")
 
-    override fun drills(id: String): DrillStore = FileDrillStore(drillsFile(id), io)
+    private val drillStores = mutableMapOf<String, FileDrillStore>()
+
+    override fun drills(id: String): DrillStore = synchronized(drillStores) { drillStores.getOrPut(id) { FileDrillStore(drillsFile(id), io) } }
 
     private fun drillsFile(id: String) = File(dir, "drills-${historyFile(id).name.removePrefix("history-")}")
 
@@ -161,7 +163,16 @@ class FileProfileStore(
             if (f.exists() && !f.delete()) throw IOException("Could not delete the profile's history")
             // Settings are only conveniences: one left behind is harmless and never read by another profile.
             settingsFile(id).delete()
-            drillsFile(id).delete()
+            // A drill save still on its way for this profile must not write the file again.
+            val drills = synchronized(drillStores) { drillStores.remove(id) }
+            if (drills == null) {
+                drillsFile(id).delete()
+            } else {
+                synchronized(drills.lock) {
+                    drills.retired = true
+                    drillsFile(id).delete()
+                }
+            }
         }
     }
 }

@@ -45,6 +45,7 @@ class NoteDrill(
         private set
 
     private var startedAtMs: Long? = null
+    private var clockFromShown = false
     private var shownAtMs = 0L
     private var shown = 0
     private var previous: String? = null
@@ -79,6 +80,9 @@ class NoteDrill(
     /** Answers in a row right at the first try since the level last changed. */
     val streak: Int get() = outcomes.takeLastWhile { it }.size
 
+    /** Whether a prompt was [shown] on screen yet: before that, a UI need not run the minute. */
+    val started: Boolean get() = clockFromShown
+
     fun isOver(nowMs: Long): Boolean = startedAtMs?.let { nowMs - it >= setMs } ?: false
 
     fun remainingMs(nowMs: Long): Long = startedAtMs?.let { (setMs - (nowMs - it)).coerceAtLeast(0) } ?: setMs
@@ -103,9 +107,17 @@ class NoteDrill(
         return p
     }
 
-    /** The open prompt appeared on screen at [nowMs] (once engraved): its response time runs from then. */
+    /**
+     * The open prompt appeared on screen at [nowMs] (once engraved and drawn): its response time runs
+     * from then, and the first time this is called the minute starts over from then too.
+     */
     fun shown(nowMs: Long) {
-        if (prompt != null) shownAtMs = nowMs
+        if (prompt == null) return
+        shownAtMs = nowMs
+        if (!clockFromShown) {
+            clockFromShown = true
+            startedAtMs = nowMs
+        }
     }
 
     private fun choose(): DrillPrompt {

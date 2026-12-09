@@ -195,6 +195,24 @@ class NoteDrillTest {
     }
 
     @Test
+    fun theMinuteRunsFromTheFirstPromptOnScreenNotFromItsEngraving() {
+        val drill = NoteDrill(random = Random(2), setMs = 60_000)
+        drill.next(0)
+        assertFalse(drill.started)
+        // Three seconds to engrave and draw the first prompt.
+        drill.shown(3_000)
+        assertTrue(drill.started)
+        assertEquals(60_000, drill.remainingMs(3_000))
+        drill.onPlayed(drill.prompt!!.pitches.single(), 4_000)
+        drill.next(4_000)
+        // Later prompts take their own time to draw but the minute keeps running.
+        drill.shown(5_000)
+        assertEquals(58_000, drill.remainingMs(5_000))
+        assertFalse(drill.isOver(62_999))
+        assertTrue(drill.isOver(63_000))
+    }
+
+    @Test
     fun aWrongKeyKeepsThePromptAndCountsOneMiss() {
         val drill = NoteDrill(random = Random(2), setMs = Long.MAX_VALUE)
         val p = drill.next(900)!!
