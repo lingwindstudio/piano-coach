@@ -21,9 +21,6 @@ public sealed partial class MainWindow
 
     private readonly Dictionary<string, DrillStore> _drillStores = [];
     private IReadOnlyList<DrillRecord> _drillSets = [];
-
-    // Finished sets still being saved, with their profile's id: they count (level, Home, 记录) until the save ends.
-    private readonly List<(string Profile, PendingDrillSave Save)> _drillSaving = [];
     private bool _drillSetsLoaded;
     private NoteDrill? _drill;
     private int _drillGeneration;
@@ -92,9 +89,8 @@ public sealed partial class MainWindow
         RefreshDrillSets();
     }
 
-    /// <summary>The current profile's sets: those read or saved, and those finished and still being saved.</summary>
-    private IReadOnlyList<DrillRecord> DrillSets => _drillSaving.Where(s => s.Profile == _profile?.Id)
-        .Aggregate(_drillSets, (sets, s) => DrillHistory.Add(sets, s.Save.Set));
+    /// <summary>The current profile's sets: those read or saved, and those finished and not written yet (still saving, or failed and waiting for closing).</summary>
+    private IReadOnlyList<DrillRecord> DrillSets => _profile is { } p ? _pendingSaves.WithUnsaved(DrillStoreOf(p), _drillSets) : _drillSets;
 
     /// <summary>The Home card's last set and the sets in 记录, newest first.</summary>
     private void RefreshDrillSets()
@@ -287,7 +283,6 @@ public sealed partial class MainWindow
         {
             // Closing waits for it (or asks), and until it is written it counts already: Again starts where it ended.
             var save = _pendingSaves.Add(new PendingDrillSave(DrillStoreOf(p), set));
-            _drillSaving.Add((p.Id, save));
             RefreshDrillSets();
             _ = SaveDrillSetAsync(p, save);
         }
@@ -301,7 +296,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        _drillSaving.RemoveAll(s => s.Save == save);
         if (outcome == SaveOutcome.Saved && save.State is { } state && _profile?.Id == p.Id)
         {
             _drillSets = state.Sets;
