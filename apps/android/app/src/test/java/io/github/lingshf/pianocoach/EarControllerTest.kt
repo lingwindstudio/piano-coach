@@ -1,18 +1,23 @@
 package io.github.lingshf.pianocoach
 
+import io.github.lingshf.pianocoach.history.EarStore
 import io.github.lingshf.pianocoach.history.FileEarStore
 import io.github.lingshf.pianocoach.history.MemoryEarStore
 import io.github.lingshf.pianocoach.history.MemoryProfileStore
 import io.github.lingshf.pianocoach.history.UnreadableHistoryException
+import io.github.lingshf.pianocoach.playback.MidiNoteOut
+import io.github.lingshf.pianocoach.playback.PianoOutput
 import io.github.lingshf.pianocoach.playback.Synth
 import io.github.lingshf.pianocoach.practice.EarController
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import io.github.lingshf.pianocoach.ui.AppCore
 import io.github.lingshf.pianocoach.ui.Screen
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +37,7 @@ import pianocoach.profile.ProfileList
 import pianocoach.profile.Profiles
 import pianocoach.score.ExpectedEvent
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 
 /** AN45: the Play it back controller, its per-profile store and its place in the app. */
@@ -258,6 +264,127 @@ class EarControllerTest {
             assertTrue(synth.sounding.isEmpty())
             assertEquals(emptyList<EarRecord>(), core.ear.sets.value)
             assertNotNull(store.ears(Profiles.DEFAULT_ID))
+        }
+
+    private fun TestScope.pianoCore(notes: MidiNoteOut) =
+        AppCore(
+            backgroundScope,
+            ReadyBackend(fixtureScore("twinkle")),
+            SilentSynth(),
+            MutableSharedFlow(),
+            PracticeController { 0L },
+            clockMs = { testScheduler.currentTime },
+            pianoOut = MutableStateFlow<PianoOutput>(PianoOutput.Ready("Test piano", "test", notes)),
+        )
+
+    /** The first phrase has played (level 1 phrases are two notes). */
+    private fun TestScope.firstPhrasePlayed() {
+        advanceTimeBy(EarController.LEAD_MS + 2 * EarDrill.BEAT_MS.toLong() + 50)
+        runCurrent()
+    }
+
+    @Test
+    fun aNoteReleaseThatFailsStopsTheSetAndAllNotesOffStillSilencesThePiano() =
+        runTest {
+            val down = mutableSetOf<Int>()
+            var allOff = 0
+            val sent = mutableListOf<List<Int>>()
+            val notes =
+                MidiNoteOut { bytes ->
+                    val b = bytes.map { it.toInt() and 0xFF }
+                    when (b[0]) {
+                        0x90 -> down += b[1]
+                        0x80 -> throw IOException("release refused")
+                        0xB0 ->
+                            if (b[1] == 123) {
+                                allOff++
+                                down.clear()
+                            }
+                    }
+                    sent += b
+                }
+            val app = pianoCore(notes)
+            runCurrent()
+            app.startEar()
+            firstPhrasePlayed()
+            assertFalse(app.ear.ui.value.running)
+            // The first failure is the one reported.
+            assertEquals(
+                "${EarController.PLAY_ERROR} a note release did not reach the piano (release refused)",
+                app.ear.ui.value.error,
+            )
+            assertNull(app.ear.ui.value.summary)
+            assertTrue(down.isEmpty())
+            assertEquals("before the phrase and after it", 2, allOff)
+            // Sustain Off, then All Notes Off, as R7.
+            assertEquals(listOf(listOf(0xB0, 64, 0), listOf(0xB0, 123, 0)), sent.takeLast(2))
+        }
+
+    @Test
+    fun notesLeftSoundingOnThePianoStayReportedAfterLeaving() =
+        runTest {
+            var struck = false
+            val notes =
+                MidiNoteOut { bytes ->
+                    val status = bytes[0].toInt() and 0xFF
+                    if (status == 0x90) struck = true
+                    if (struck && status != 0x90) throw IOException("refused")
+                }
+            val app = pianoCore(notes)
+            runCurrent()
+            app.startEar()
+            firstPhrasePlayed()
+            assertTrue(notes.stuck)
+            assertFalse(app.ear.ui.value.running)
+            app.back()
+            runCurrent()
+            assertNotNull(app.ui.value.pianoStuckNotes)
+        }
+
+    @Test
+    fun aSetStartedWhileTheSetsAreReadStartsAtTheLastLevel() =
+        runTest {
+            val read = CompletableDeferred<List<EarRecord>>()
+            var fails = 1
+            val store =
+                object : EarStore {
+                    override suspend fun load(): List<EarRecord> {
+                        if (fails-- > 0) throw IOException("busy")
+                        return read.await()
+                    }
+
+                    override suspend fun save(sets: List<EarRecord>) {}
+                }
+            val c = controller()
+            c.setStore(store, "k1")
+            runCurrent()
+            // The first read failed: Start reads again and waits for it; nothing plays meanwhile.
+            c.start()
+            runCurrent()
+            assertTrue(c.ui.value.running)
+            assertNull(c.ui.value.phrase)
+            read.complete(listOf(EarRecord(1, 10, 10, 0, 175, 4, 5)))
+            runCurrent()
+            assertEquals(5, c.ui.value.level)
+            assertNotNull(c.ui.value.phrase)
+
+            // Sets that cannot be read at all: no set starts, and the error says why.
+            val broken =
+                object : EarStore {
+                    override suspend fun load(): List<EarRecord> = throw IOException("gone")
+
+                    override suspend fun save(sets: List<EarRecord>) {}
+                }
+            c.setStore(broken, "k2")
+            runCurrent()
+            c.dismissError()
+            c.start()
+            runCurrent()
+            assertFalse(c.ui.value.running)
+            assertEquals(EarController.READ_ERROR, c.ui.value.error)
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertTrue(heard.isEmpty())
         }
 
     /** This device's sound, keeping which notes are still sounding. */

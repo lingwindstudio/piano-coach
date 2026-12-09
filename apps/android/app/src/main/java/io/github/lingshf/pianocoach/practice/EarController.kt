@@ -75,6 +75,9 @@ class EarController(
     private var storeToken = 0
     private var loaded = false
 
+    /** Reading the active profile's sets; a set starts only once they are known (its level comes from them). */
+    private var loading: Job? = null
+
     /** Per store, as in [DrillController]: what is still to be saved and what was saved last. */
     private class Saving {
         val lock = Mutex()
@@ -102,24 +105,28 @@ class EarController(
         loaded = false
         _sets.value = emptyList()
         val token = ++storeToken
-        if (store == null) return
-        scope.launch {
-            val read =
-                try {
-                    store.load()
-                } catch (e: UnreadableHistoryException) {
-                    if (token != storeToken) return@launch
-                    loaded = e.setAside
-                    _ui.update { it.copy(error = e.message) }
-                    return@launch
-                } catch (e: IOException) {
-                    if (token == storeToken) _ui.update { it.copy(error = "The Play it back sets could not be read") }
-                    return@launch
-                }
-            if (token != storeToken) return@launch
-            loaded = true
-            _sets.value = merge(_sets.value, read)
-        }
+        loading = if (store == null) null else scope.launch { load(store, token) }
+    }
+
+    private suspend fun load(
+        store: EarStore,
+        token: Int,
+    ) {
+        val read =
+            try {
+                store.load()
+            } catch (e: UnreadableHistoryException) {
+                if (token != storeToken) return
+                loaded = e.setAside
+                _ui.update { it.copy(error = e.message) }
+                return
+            } catch (e: IOException) {
+                if (token == storeToken) _ui.update { it.copy(error = READ_ERROR) }
+                return
+            }
+        if (token != storeToken) return
+        loaded = true
+        _sets.value = merge(_sets.value, read)
     }
 
     /** Profile [profileId] is being deleted: a save still on its way for it is dropped, not written. */
@@ -127,9 +134,36 @@ class EarController(
         saves.remove(profileId)?.forEach { it.cancel() }
     }
 
-    /** Starts a set at the level the last one ended on. */
+    /**
+     * Starts a set at the level the last one ended on. While the profile's sets are still being read it waits for
+     * them; if they cannot be read (and were not set aside), it reads them again, and no set starts without them.
+     */
     fun start() {
         stop()
+        val target = store
+        if (target == null || loaded) {
+            begin()
+            return
+        }
+        val token = storeToken
+        val wait = loading
+        _ui.update { EarUi(running = true, listening = true, error = it.error) }
+        step =
+            scope.launch {
+                wait?.join()
+                if (token != storeToken) return@launch
+                if (!loaded) load(target, token)
+                if (token != storeToken) return@launch
+                if (loaded) {
+                    step = null
+                    begin()
+                } else {
+                    _ui.update { EarUi(error = it.error ?: READ_ERROR) }
+                }
+            }
+    }
+
+    private fun begin() {
         val d = EarDrill(_sets.value.firstOrNull()?.endLevel ?: 1, random())
         drill = d
         _ui.value = EarUi(running = true, level = d.level, error = _ui.value.error)
@@ -320,5 +354,7 @@ class EarController(
         const val RIGHT_MS = 700L
 
         const val PLAY_ERROR = "The phrase could not be played, so this set stopped:"
+
+        const val READ_ERROR = "The Play it back sets could not be read"
     }
 }
