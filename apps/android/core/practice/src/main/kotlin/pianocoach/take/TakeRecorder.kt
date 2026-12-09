@@ -12,7 +12,9 @@ package pianocoach.take
 class TakeRecorder<T>(private val onTake: (T, List<TakeEvent>) -> Unit) {
     private class Open(val origin: Long) {
         val events = ArrayList<TakeEvent>()
-        val down = HashSet<Int>()
+
+        /** Held activations per pitch: the same key can be down twice when it comes from two MIDI channels. */
+        val down = HashMap<Int, Int>()
         var notes = 0
         var pedal = 0
 
@@ -34,6 +36,16 @@ class TakeRecorder<T>(private val onTake: (T, List<TakeEvent>) -> Unit) {
             pedal = value
             add(t, TakeEventKind.PEDAL, value)
         }
+
+        fun release(
+            t: Long,
+            pitch: Int,
+        ): Boolean {
+            val n = down[pitch] ?: return false
+            if (n == 1) down.remove(pitch) else down[pitch] = n - 1
+            add(t, TakeEventKind.OFF, pitch)
+            return true
+        }
     }
 
     private var current: Open? = null
@@ -49,7 +61,7 @@ class TakeRecorder<T>(private val onTake: (T, List<TakeEvent>) -> Unit) {
         sealEnded(timeMs)
         val take = current ?: begin(timeMs)
         take.add(timeMs, TakeEventKind.ON, pitch, velocity.coerceIn(1, 127))
-        take.down += pitch
+        take.down.merge(pitch, 1, Int::plus)
         take.notes++
     }
 
@@ -58,13 +70,12 @@ class TakeRecorder<T>(private val onTake: (T, List<TakeEvent>) -> Unit) {
         pitch: Int,
     ) {
         ended?.second?.let {
-            if (it.down.remove(pitch)) {
-                it.add(timeMs, TakeEventKind.OFF, pitch)
+            if (it.release(timeMs, pitch)) {
                 sealIfReleased()
                 return
             }
         }
-        current?.let { if (it.down.remove(pitch)) it.add(timeMs, TakeEventKind.OFF, pitch) }
+        current?.release(timeMs, pitch)
     }
 
     /** The sustain pedal (CC64) changed to [value]. */
@@ -121,7 +132,9 @@ class TakeRecorder<T>(private val onTake: (T, List<TakeEvent>) -> Unit) {
     private fun sealEnded(timeMs: Long) {
         val (tag, take) = ended ?: return
         ended = null
-        take.down.sorted().forEach { take.add(timeMs, TakeEventKind.OFF, it) }
+        take.down.keys
+            .sorted()
+            .forEach { pitch -> repeat(take.down.getValue(pitch)) { take.add(timeMs, TakeEventKind.OFF, pitch) } }
         take.down.clear()
         take.pedal(timeMs, 0)
         onTake(tag, take.events.toList())
