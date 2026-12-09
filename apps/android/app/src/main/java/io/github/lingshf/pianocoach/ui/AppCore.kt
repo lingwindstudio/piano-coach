@@ -2143,7 +2143,7 @@ class AppCore(
         val profile = list.profiles.firstOrNull { it.id == id } ?: return
         stopDemo()
         if (_ui.value.screen == Screen.DRILL) navigate(Screen.HOME)
-        drill.setStore(profileStore.drills(id))
+        drill.setStore(profileStore.drills(id), id)
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
         slot = next
@@ -2368,6 +2368,8 @@ class AppCore(
             }
         val profile = list.profiles[index]
         _profiles.update { it.copy(list = next, error = null) }
+        // A note reading set still being saved for this profile must not recreate its file.
+        drill.forget(id)
         if (slot?.profileId == id) {
             showProfilePicker()
             _profiles.update { it.copy(managing = true) }

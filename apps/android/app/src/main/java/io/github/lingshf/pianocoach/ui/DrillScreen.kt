@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +46,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.RenderOptions
 import com.caverock.androidsvg.SVG
@@ -129,9 +129,27 @@ fun DrillScreen(
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             if (summary != null) {
                 DrillSummary(summary, onAgain = core::startDrill, onBack = core::back)
+            } else if (!ui.running) {
+                // The set stopped because its note could not be drawn; the banner above says so.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.testTag("drillStopped"),
+                ) {
+                    Text("This set stopped and was not kept.", style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = core::back, modifier = Modifier.testTag("drillStoppedBack")) { Text("Back") }
+                        Button(onClick = core::startDrill, modifier = Modifier.testTag("drillTryAgain")) { Text("Try again") }
+                    }
+                }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DrillStaff(ui, Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth())
+                    DrillStaff(
+                        ui,
+                        onDrawn = core.drill::onDrawn,
+                        onFailed = core.drill::onDrawFailed,
+                        modifier = Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth(),
+                    )
                     Text(
                         ui.feedback?.playedName?.let { "You played $it" } ?: "",
                         style = MaterialTheme.typography.bodyMedium,
@@ -182,10 +200,15 @@ fun DrillScreen(
     }
 }
 
-/** One clef with the prompt, drawn from Verovio's SVG; the note names stand in where nothing engraved. */
+/**
+ * One clef with the prompt, drawn from Verovio's SVG. Tells the drill once the prompt is on screen
+ * ([onDrawn]: its keys and time count from then) or that it cannot be drawn ([onFailed]).
+ */
 @Composable
 private fun DrillStaff(
     ui: DrillUi,
+    onDrawn: (DrillPrompt) -> Unit,
+    onFailed: (DrillPrompt) -> Unit,
     modifier: Modifier,
 ) {
     val prompt = ui.prompt
@@ -194,15 +217,15 @@ private fun DrillStaff(
     var doc by remember(svgText) { mutableStateOf<SVG?>(null) }
     var picture by remember(svgText) { mutableStateOf<Picture?>(null) }
     LaunchedEffect(svgText) {
+        val text = svgText ?: return@LaunchedEffect
         doc =
-            svgText?.let {
-                try {
-                    PageRenderer.offMain { SVG.getFromString(it) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
+            try {
+                PageRenderer.offMain { SVG.getFromString(text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                prompt?.let(onFailed)
+                null
             }
     }
     LaunchedEffect(doc, css) {
@@ -213,19 +236,20 @@ private fun DrillStaff(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                prompt?.let(onFailed)
                 null
             }
     }
     val pic = picture
-    val drawn = pic != null
+    LaunchedEffect(pic) {
+        if (pic == null || prompt == null) return@LaunchedEffect
+        // One frame later the picture is on screen.
+        withFrameNanos {}
+        onDrawn(prompt)
+    }
     val description = prompt?.let { if (it.isChord) "Chord" else "Note" }.orEmpty()
     if (pic == null) {
-        Box(modifier.height(160.dp).semantics { stateDescription = if (drawn) PAGE_DRAWN else PAGE_DRAWING }.testTag("drillStaff")) {
-            if (prompt != null && svgText == null && ui.ready) {
-                // Only when Verovio could not engrave (unit tests): name the notes rather than show nothing.
-                Text(prompt.label, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center))
-            }
-        }
+        Box(modifier.height(160.dp).semantics { stateDescription = PAGE_DRAWING }.testTag("drillStaff"))
         return
     }
     Box(
