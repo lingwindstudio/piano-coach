@@ -11,6 +11,7 @@ import io.github.lingshf.pianocoach.playback.DemoStep
 import io.github.lingshf.pianocoach.playback.PianoOutput
 import io.github.lingshf.pianocoach.playback.Synth
 import io.github.lingshf.pianocoach.practice.DrillController
+import io.github.lingshf.pianocoach.practice.EarController
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.practice.TakeShelf
 import io.github.lingshf.pianocoach.practice.TakesState
@@ -46,6 +47,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import pianocoach.drill.EarDrill
 import pianocoach.drill.KeyLevels
 import pianocoach.input.KeyEvent
 import pianocoach.practice.HandsPlan
@@ -99,7 +101,7 @@ enum class PracticeMode { WAIT, TEMPO }
  * Where the player is (docs/ux.md "Navigation"): the top-level destinations, a piece's detail and
  * the practice screen, which is full screen; both go back to where they were opened from.
  */
-enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS }
+enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS, EAR }
 
 /** The practice screen's hardware-keyboard shortcuts (docs/ux.md "Practice screen"). */
 enum class PracticeShortcut { PLAY_PAUSE, RESTART, DEMO, HANDS, PREVIOUS_SECTION, NEXT_SECTION, BACK, ZOOM_IN, ZOOM_OUT }
@@ -296,6 +298,9 @@ class AppCore(
         /** Verovio's scale for a note reading prompt; the staff is then fitted to the screen. */
         private const val DRILL_SCALE = 100
 
+        /** How hard a Play it back phrase's notes are struck. */
+        private const val PHRASE_VELOCITY = 80
+
         /** History's Practise when the loaded piece's own measures give no hotspot (R10.4). */
         const val NO_HOTSPOTS = "No mistakes in this version of the piece's measures; nothing to practise."
 
@@ -338,6 +343,9 @@ class AppCore(
 
     /** The keyboard geography drill (AN41): keys found by name; its sets are kept apart from [drill]'s. */
     val keys = DrillController(scope, { null }, clockMs, wallClockMs, bank = KeyLevels)
+
+    /** The Play it back ear drill (AN45): phrases played on the demo output and played back; its sets are kept apart too. */
+    val ear = EarController(scope, { backend.engraveMei(it, DRILL_SCALE) }, { playPhrase(it) }, clockMs, wallClockMs)
 
     /** The active profile's takes of the selected piece (AN42). */
     private val shelf = TakeShelf(scope, profileStore::takes)
@@ -1146,6 +1154,7 @@ class AppCore(
         if (from == to) return
         if (from == Screen.PRACTICE) leavePractice()
         drillOn(from)?.stop()
+        if (from == Screen.EAR) ear.stop()
         _ui.update {
             it.copy(
                 screen = to,
@@ -1156,6 +1165,7 @@ class AppCore(
         if (to == Screen.PRACTICE && startDeferred && loaded != null) restartPractice()
         if (to == Screen.PRACTICE) startWaitCountIn()
         drillOn(to)?.start()
+        if (to == Screen.EAR) ear.start()
     }
 
     /** Home's Start a set, or the summary's Again: a fresh one-minute note reading set. */
@@ -1166,6 +1176,43 @@ class AppCore(
     /** Home's Finding keys Start a set, or its summary's Again: a fresh one-minute keyboard geography set. */
     fun startKeys() {
         if (_ui.value.screen == Screen.KEYS) keys.start() else navigate(Screen.KEYS)
+    }
+
+    /** Home's Play it back Start a set, or its summary's Again: a fresh set of ten phrases. */
+    fun startEar() {
+        if (_ui.value.screen == Screen.EAR) ear.start() else navigate(Screen.EAR)
+    }
+
+    /**
+     * Plays a Play it back phrase through the demo output (D8): the connected piano when usable, else this device.
+     * Returns why nothing could sound, or null once it has played. Cancelled, it lets go of the note sounding.
+     */
+    private suspend fun playPhrase(pitches: List<Int>): String? {
+        stopDemo()
+        val piano =
+            (pianoOut.value as? PianoOutput.Ready)?.takeIf {
+                if (it.notes.failure.value == null) it.notes.allNotesOff()
+                it.notes.failure.value == null
+            }
+        val out: Synth = piano?.notes ?: synth
+        if (piano == null) synth.start()?.let { return it }
+        val beat = EarDrill.BEAT_MS.toLong()
+        var sounding: Int? = null
+        try {
+            withContext(demoContext) {
+                for (pitch in pitches) {
+                    out.noteOn(pitch, PHRASE_VELOCITY)
+                    sounding = pitch
+                    delay(beat * 9 / 10)
+                    out.noteOff(pitch)
+                    sounding = null
+                    delay(beat - beat * 9 / 10)
+                }
+            }
+        } finally {
+            sounding?.let(out::noteOff)
+        }
+        return piano?.notes?.failure?.value
     }
 
     /** Back from the practice screen or a piece's detail to where it was opened, else Home. */
@@ -1860,6 +1907,10 @@ class AppCore(
     }
 
     private fun onKey(key: KeyEvent) {
+        if (_ui.value.screen == Screen.EAR) {
+            ear.onKey(key)
+            return
+        }
         drillOn(_ui.value.screen)?.let {
             it.onKey(key)
             return
@@ -2498,9 +2549,10 @@ class AppCore(
         val list = _profiles.value.list ?: return
         val profile = list.profiles.firstOrNull { it.id == id } ?: return
         stopDemo()
-        if (drillOn(_ui.value.screen) != null) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR) navigate(Screen.HOME)
         drill.setStore(profileStore.drills(id), id)
         keys.setStore(profileStore.keyDrills(id), id)
+        ear.setStore(profileStore.ears(id), id)
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
         closeTake()
@@ -2655,9 +2707,10 @@ class AppCore(
         stopDemo()
         stopTempo()
         practice.stop()
-        if (drillOn(_ui.value.screen) != null) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR) navigate(Screen.HOME)
         drill.setStore(null)
         keys.setStore(null)
+        ear.setStore(null)
         closeTake()
         slot = null
         shelf.show(null, null)
@@ -2736,6 +2789,7 @@ class AppCore(
         // A drill set still being saved for this profile must not recreate its file.
         drill.forget(id)
         keys.forget(id)
+        ear.forget(id)
         shelf.forget(id)
         if (slot?.profileId == id) {
             showProfilePicker()

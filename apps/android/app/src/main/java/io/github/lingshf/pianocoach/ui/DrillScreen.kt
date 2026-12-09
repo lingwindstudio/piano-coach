@@ -67,8 +67,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The calm accent and miss colours of the practice screen. */
-private const val RIGHT_COLOR = "#2E9E48"
-private const val WRONG_COLOR = "#C0463E"
+internal const val RIGHT_COLOR = "#2E9E48"
+internal const val WRONG_COLOR = "#C0463E"
 
 /** "92 % · 1.4 s · Bass": a finished set of [bank]'s drill on Home and in History. */
 fun drillLine(
@@ -76,7 +76,7 @@ fun drillLine(
     bank: DrillBank = DrillLevels,
 ): String = "${record.accuracyPercent} % · ${seconds(record.medianMs)} · ${bank.name(record.endLevel)}"
 
-private fun seconds(ms: Long?) = ms?.let { String.format(Locale.US, "%.1f s", it / 1000.0) } ?: "–"
+internal fun seconds(ms: Long?) = ms?.let { String.format(Locale.US, "%.1f s", it / 1000.0) } ?: "–"
 
 /** Tints the prompt's notes after an answer, and hides Verovio's placeholders as the score view does. */
 fun drillCss(
@@ -288,7 +288,7 @@ private fun DrillStaff(
         val d = doc ?: return@LaunchedEffect
         picture =
             try {
-                PageRenderer.offMain { render(d, css) }
+                PageRenderer.offMain { renderDrill(d, css) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -328,7 +328,7 @@ private fun DrillStaff(
     }
 }
 
-private fun render(
+internal fun renderDrill(
     svg: SVG,
     css: String,
 ): Picture {
@@ -366,7 +366,7 @@ private fun DrillSummary(
 }
 
 @Composable
-private fun SummaryRow(
+internal fun SummaryRow(
     label: String,
     value: String,
 ) {

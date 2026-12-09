@@ -69,6 +69,7 @@ fun PianoCoachScreen(
     val takes by core.takes.collectAsState()
     val drillSets by core.drill.sets.collectAsState()
     val keySets by core.keys.sets.collectAsState()
+    val earSets by core.ear.sets.collectAsState()
 
     val context = LocalContext.current
     val licenseDocs = remember(context) { LicenseDocs(context.assets) }
@@ -146,6 +147,8 @@ fun PianoCoachScreen(
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
                     } else if (state.screen == Screen.KEYS) {
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp, drill = core.keys)
+                    } else if (state.screen == Screen.EAR) {
+                        EarScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
                     } else if (state.screen == Screen.DETAIL) {
                         NavigationShell(state.detailBack, rail, core::navigate) { m ->
                             Column(m) {
@@ -208,7 +211,7 @@ fun PianoCoachScreen(
                                         HistoryOverview(history, onOpen = { id, t ->
                                             historyScore = id
                                             historyTitle = t
-                                        }, modifier = body, drills = drillSets, keys = keySets)
+                                        }, modifier = body, drills = drillSets, keys = keySets, ears = earSets)
                                     Screen.SETTINGS ->
                                         SettingsScreen(
                                             piano = { inputPanel(Modifier.fillMaxWidth()) },
@@ -232,6 +235,8 @@ fun PianoCoachScreen(
                                             onStartDrill = core::startDrill,
                                             lastKeys = keySets.firstOrNull(),
                                             onStartKeys = core::startKeys,
+                                            lastEar = earSets.firstOrNull(),
+                                            onStartEar = core::startEar,
                                         )
                                 }
                             }
