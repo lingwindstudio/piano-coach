@@ -224,6 +224,12 @@ public final class DrillSetsLedger {
     /// Whether the profile's file has been read (or found missing).
     public func isLoaded(_ profileId: String) -> Bool { loaded.contains(profileId) }
 
+    /// The level a new set starts at; nil until the profile's file has been read, so a failed read never starts
+    /// a set as if there were no history.
+    public func startLevel(_ profileId: String, kind: DrillKind) -> Int? {
+        loaded.contains(profileId) ? DrillRecord.startLevel(after: sets(profileId: profileId), kind: kind) : nil
+    }
+
     /// Reads the profile's file unless it has been read; a read in progress is awaited, a failed one tried again.
     public func load(_ profileId: String) async {
         await startRead(profileId)?.value

@@ -30,6 +30,8 @@ struct NoteDrillScreen: View {
     @State private var tint: Color?
     @State private var youPlayed: String?
     @State private var summary: DrillRecord?
+    /// The profile's past sets could not be read: no set starts (its level is unknown) until a read succeeds.
+    @State private var historyUnread = false
     @State private var nowMs: Int64 = 0
     /// Bumped by every prompt, so a late tint reset or engraving of an earlier one changes nothing.
     @State private var promptToken = 0
@@ -175,7 +177,20 @@ struct NoteDrillScreen: View {
         VStack(spacing: 16) {
             Spacer(minLength: 8)
             Group {
-                if let renderError {
+                if historyUnread {
+                    ContentUnavailableView {
+                        Label("Could not read your past sets", systemImage: "clock.arrow.circlepath")
+                    } description: {
+                        Text("They are kept as they are. Try again to start where you left off.")
+                            .accessibilityIdentifier("drillHistoryUnread")
+                    } actions: {
+                        Button("Try again") { Task { await start() } }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("drillHistoryRetry")
+                        Button("Back") { dismiss() }
+                            .accessibilityIdentifier("drillHistoryBack")
+                    }
+                } else if let renderError {
                     // Never the note's name: the drill is reading it.
                     ContentUnavailableView {
                         Label("Could not show the note", systemImage: "exclamationmark.triangle")
@@ -344,8 +359,15 @@ struct NoteDrillScreen: View {
         renderError = nil
         youPlayed = nil
         tint = nil
+        historyUnread = false
         await drills.load(id)
         guard profiles.current?.id == id else { return }
+        guard let startLevel = drills.startLevel(id) else {
+            // Not read is not empty: never start at level 1 as if there were no sets, and say so here, calmly.
+            drills.error = nil
+            historyUnread = true
+            return
+        }
         let sets = drills.sets(profileId: id)
         let defaults = UserDefaults.standard
         let seed =
@@ -354,7 +376,7 @@ struct NoteDrillScreen: View {
             : UInt64.random(in: 0...UInt64.max)
         let seconds = defaults.integer(forKey: "uiTestDrillSetSeconds")
         drill = NoteDrill(
-            startLevel: DrillRecord.startLevel(after: sets, kind: kind), seed: seed,
+            startLevel: startLevel, seed: seed,
             weakNotes: DrillRecord.weakNotes(sets), setMs: seconds > 0 ? Int64(seconds) * 1000 : NoteDrill.setMs,
             kind: kind)
         await advance()
