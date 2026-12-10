@@ -300,6 +300,41 @@ score practised exactly like a piece (R6, R9, R11, R14 unchanged); only what is 
   the grid marks. An E2E with the fake piano: open Scales, pick D major, play two clean passes so the ladder moves up,
   stop, and find the evenness in the report, the session in History and a ring on D in the grid.
 
+## Performance
+
+Backlog P20. The player plays the whole piece once, as on stage: no pause, no retries, at the target tempo, recorded
+and scored. Grading is R6 tempo mode with stars by R9; only what is listed here is new.
+
+- **Entry.** **Perform** on a library piece's detail screen, next to **Start** and **Listen** (not on scales). It opens
+  the performance screen in its ready state: the score at its first page, one quiet line "Whole piece · both hands ·
+  90 % (♩ = 108)" and **Begin**. Back leaves without anything saved.
+- **What is played.** Every measure in performance order (R8.10), both hands, tempo mode (R6) at the piece's target
+  tempo: the ladder's target when the tempo ladder is on, else its tempo percent (100 % for a piece never practised).
+  Chunks, hands in turn, rhythm only and the section are not used, and the piece's settings are not changed. The
+  count-in is played as set for the piece (R14); the metronome does not click after it.
+- **Screen.** Distraction-free: the score fills the screen and follows the cursor (D10); the top bar shows only the
+  title, the piano status dot and **End**. There is no transport, settings chip, demo or tempo control, and no grade,
+  wrong-note or timing marks while playing. The on-screen keyboard shows only when no piano is connected. On phones
+  the screen is full screen like practice.
+- **No pause.** Nothing pauses a performance. **End** asks "End the performance? It will not be saved." with **End**
+  and **Keep playing** (playing goes on while it shows). Ending, going back, the app going to the background or the
+  piano disconnecting stops the performance; an unfinished performance is discarded (no History entry, no take) and,
+  unless the player ended it, a banner says "The performance stopped. Nothing was saved."
+- **Report.** When every event is graded (R6.7) the report opens with the title "Performance": stars (R9, tempo),
+  accuracy, the timing line, **Most mistakes**, and the takes row (**Play my take**, **Compare**, ★ **Keep**).
+  Buttons: **Perform again**, **Practise these measures** (only when there are mistakes) and **Back**.
+- **Saved.** A History entry marked "Performance", with its tempo, stars, timing and measure mistakes. It counts
+  toward best stars, Most mistakes (R10), practice time and the daily goal, and is never a ladder record. Nothing is
+  saved when the profile's history could not be read (the existing notice applies); the file is not overwritten.
+- **Take.** The performance is recorded as one take (P17, the whole piece from the first event) labelled
+  "Performance" in Takes, and kept automatically (★) when the piece has fewer than 20 kept takes, else saved like any
+  recent take. The History entry shows **Play** for its take while that take exists.
+- **Acceptance.** Unit tests for the performance settings (target tempo from the ladder or the tempo, whole piece,
+  both hands), the History entry (Performance mark, stars, timing, take id, never a ladder record) and the take kept
+  automatically or not when 20 are kept. An E2E with the fake piano: Perform, Begin, play the piece with one wrong
+  note, see the report with its stars and timing, find the Performance entry in History and its ★ take under Takes;
+  then a second performance ended with **End** leaves no entry and no take.
+
 ## Visual style
 
 - One palette and type scale for every platform, in light and dark themes, following the Principle.
