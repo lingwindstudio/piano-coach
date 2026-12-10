@@ -72,6 +72,7 @@ fun PianoCoachScreen(
     val drillRead by core.drill.historyRead.collectAsState()
     val keysRead by core.keys.historyRead.collectAsState()
     val earSets by core.ear.sets.collectAsState()
+    val earRead by core.ear.historyRead.collectAsState()
 
     val context = LocalContext.current
     val licenseDocs = remember(context) { LicenseDocs(context.assets) }
@@ -254,6 +255,8 @@ fun PianoCoachScreen(
                                             onRetryKeys = { core.keys.retryRead() },
                                             lastEar = earSets.firstOrNull(),
                                             onStartEar = core::startEar,
+                                            earRead = earRead,
+                                            onRetryEar = { core.ear.retryRead() },
                                             onScales = { core.navigate(Screen.SCALES) },
                                         )
                                 }
