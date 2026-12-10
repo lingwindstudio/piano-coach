@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using PianoCoach.Input;
@@ -22,6 +23,11 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, EarStore> _earStores = [];
     private IReadOnlyList<EarRecord> _earRead = [];
     private bool _earLoaded;
+
+    // The sets could not be read: Start stays off until Try again reads them, so a failed read is never taken for no sets
+    // (a set would start below the level reached) and nothing is saved over the file.
+    private bool _earReadFailed;
+    private bool _earReading;
 
     // The drill screen runs a Play it back set (else a drill of _findingKeys' kind).
     private bool _playItBack;
@@ -73,6 +79,8 @@ public sealed partial class MainWindow
     {
         _earRead = [];
         _earLoaded = false;
+        _earReadFailed = false;
+        _earReading = true;
         RefreshEarSets();
         try
         {
@@ -95,11 +103,54 @@ public sealed partial class MainWindow
                 return;
             }
 
-            Show(InfoBarSeverity.Error, "Could not read the Play it back sets", ex.Message);
+            _log.Info($"Play it back sets could not be read: {ex.Message}");
+            _earReading = false;
+            _earReadFailed = true;
+            ShowEarReadFailed(p, ex.Message);
+            RefreshEarSets();
+            return;
         }
 
-        _earLoaded = true; // a set starts at level 1 if they could not be read
+        _earReading = false;
+        _earLoaded = true;
         RefreshEarSets();
+    }
+
+    /// <summary>The sets could not be read: Try again reads them again, Back closes the notice (Home keeps Try again).</summary>
+    private void ShowEarReadFailed(Profile p, string why)
+    {
+        Show(InfoBarSeverity.Warning, "Could not read the Play it back sets", $"{why} Your sets are kept; try again in a moment.");
+        var retry = new Button { Content = "Try again" };
+        AutomationProperties.SetAutomationId(retry, "NoticeEarRetry");
+        retry.Click += (_, _) =>
+        {
+            Notice.IsOpen = false;
+            RetryEarRead(p);
+        };
+        var back = new Button { Content = "Back" };
+        AutomationProperties.SetAutomationId(back, "NoticeEarBack");
+        back.Click += (_, _) => Notice.IsOpen = false;
+        Notice.ActionButton = retry;
+        Notice.Content = back;
+    }
+
+    private void OnEarRetry(object sender, RoutedEventArgs e)
+    {
+        if (_profile is { } p)
+        {
+            RetryEarRead(p);
+        }
+    }
+
+    private void RetryEarRead(Profile p)
+    {
+        if (_earReading || !_earReadFailed || _profile?.Id != p.Id)
+        {
+            return;
+        }
+
+        _log.Info("Play it back sets are read again");
+        _ = LoadEarSetsAsync(p);
     }
 
     private IReadOnlyList<EarRecord> EarSets => _profile is { } p ? _pendingSaves.WithUnsaved(EarStoreOf(p), _earRead) : _earRead;
@@ -107,8 +158,11 @@ public sealed partial class MainWindow
     private void RefreshEarSets()
     {
         var sets = EarHistory.NewestFirst(EarSets).ToList();
-        EarHome.Text = sets.Count > 0 ? $"Last set: {EarHistory.Brief(sets[0])}" : "Short phrases to hear and play back.";
+        EarHome.Text = _earReadFailed ? "Your sets could not be read. Try again to start where you left off."
+            : sets.Count > 0 ? $"Last set: {EarHistory.Brief(sets[0])}" : "Short phrases to hear and play back.";
         EarStart.IsEnabled = _earLoaded;
+        EarRetry.Visibility = _earReadFailed ? Visibility.Visible : Visibility.Collapsed;
+        EarRetry.IsEnabled = !_earReading;
         EarRecords.Text = sets.Count == 0 ? "No sets yet."
             : string.Join("\n", sets.Take(20).Select(s => $"{s.FinishedAt.ToLocalTime():yyyy-MM-dd HH:mm}    {EarHistory.Brief(s)}    {s.Replays} replay{(s.Replays == 1 ? "" : "s")}"));
     }
@@ -399,6 +453,7 @@ public sealed partial class MainWindow
         {
             _earRead = state.Sets;
             _earLoaded = true;
+            _earReadFailed = false;
             if (state.SetAsideAs is { } aside)
             {
                 Show(InfoBarSeverity.Warning, "The Play it back sets could not be read", $"They were kept as {aside} in {HistoryDir}; this set starts a new list.");
