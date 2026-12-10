@@ -163,7 +163,7 @@ function Find-Once([string]$Id) {
 $PageOf = @{}
 foreach ($id in 'RefreshButton', 'DeviceBox', 'ConnectButton', 'DisconnectButton', 'DeviceStatus', 'MidiActivity', 'ManageProfilesButton', 'AboutButton') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'HistoryList', 'DeleteHistoryButton', 'ClearHistoryButton', 'HistoryStatus', 'RecordsSummary') { $PageOf[$id] = 'Records' }
-foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart', 'EarHome', 'EarStart') { $PageOf[$id] = 'Home' }
+foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart', 'EarHome', 'EarStart', 'DrillRetry', 'KeysRetry', 'EarRetry') { $PageOf[$id] = 'Home' }
 foreach ($id in 'DrillRecords', 'KeysRecords', 'EarRecords') { $PageOf[$id] = 'Records' }
 foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', 'LibraryLevel', 'LibrarySort', 'LibraryAdd') { $PageOf[$id] = 'Library' }
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
@@ -1647,31 +1647,47 @@ try {
     (Wait-Until { Find-Pick 'Mia' } 15 'Mia in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $miaEar = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Mia') { $t = Text 'EarHome'; if ($t -like 'Short phrases*') { $t } } } 15 "Mia's Play it back card"
     Check ((Text 'EarRecords') -eq 'No sets yet.') "another profile has none of the Play it back sets ($miaEar)"
-    # M0 #331 R1: while Me's sets cannot be read (the file is locked) a failed read is never taken for no sets: Start stays off,
-    # Try again reads them again, and once they are read the set starts at the level reached; the file is never written.
-    $earBefore = (Get-FileHash $earFile).Hash
-    $earLock = [System.IO.File]::Open($earFile, 'Open', 'Read', 'None')
+    # M0 #331 R1 (and the same for note reading and finding keys): while Me's sets cannot be read (the files are locked) a
+    # failed read is never taken for no sets: Start stays off, Try again reads them again, and once they are read each set
+    # starts at the level reached; the files are never written.
+    $locked = @(
+        @{ File = $earFile; Home = 'EarHome'; Start = 'EarStart'; Retry = 'EarRetry'; Started = 'Play it back set started at level (\d)' },
+        @{ File = $drillFile; Home = 'DrillHome'; Start = 'DrillStart'; Retry = 'DrillRetry'; Started = 'Note reading set started at level (\d)' },
+        @{ File = $keysFile; Home = 'KeysHome'; Start = 'KeysStart'; Retry = 'KeysRetry'; Started = 'Finding keys set started at level (\d)' })
+    function App-Log { (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n" }
+    function Started-Level([string]$Pattern) { $m = [regex]::Matches((App-Log), $Pattern); if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } }
+    foreach ($k in $locked) {
+        $k.Hash = (Get-FileHash $k.File).Hash
+        $k.Level = "$((@((Get-Content $k.File -Raw | ConvertFrom-Json).sets) | Sort-Object { [DateTimeOffset]$_.finishedAt } -Descending | Select-Object -First 1).endLevel)"
+    }
+    $locks = @($locked | ForEach-Object { [System.IO.File]::Open($_.File, 'Open', 'Read', 'None') })
     try {
         Click 'ProfileButton'
         (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        $failedHome = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Me') { $t = Text 'EarHome'; if ($t -like 'Your sets could not be read*') { $t } } } 15 "Me's unreadable Play it back sets"
-        Check (-not (Find 'EarStart').Current.IsEnabled -and (Find 'EarRetry').Current.IsEnabled) "a failed read keeps Start off and offers Try again ($failedHome)"
-        Click 'NoticeEarRetry'
-        Wait-Until { $l = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"; ([regex]::Matches($l, 'Play it back sets could not be read')).Count -ge 2 } 15 'the second failed read' | Out-Null
-        Wait-Until { (Find 'EarRetry').Current.IsEnabled } 15 'Try again after the second failed read' | Out-Null
-        Check (-not (Find 'EarStart').Current.IsEnabled -and (Text 'EarHome') -like 'Your sets could not be read*') 'Try again while the sets still cannot be read keeps Start off'
+        foreach ($k in $locked) {
+            $failedHome = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Me') { $t = Text $k.Home; if ($t -like 'Your sets could not be read*') { $t } } } 15 "Me's unreadable sets ($($k.Home))"
+            Wait-Until { (Find $k.Retry).Current.IsEnabled } 15 "Try again ($($k.Retry))" | Out-Null
+            Check (-not (Find $k.Start).Current.IsEnabled) "a failed read keeps $($k.Start) off and offers Try again ($failedHome)"
+        }
+        $failures = ([regex]::Matches((App-Log), 'sets could not be read')).Count
+        Click 'NoticeRetry'
+        Wait-Until { ([regex]::Matches((App-Log), 'sets could not be read')).Count -gt $failures } 15 'the failed read again' | Out-Null
+        foreach ($k in $locked) { Wait-Until { (Find $k.Retry).Current.IsEnabled } 15 "Try again after the second failed read ($($k.Retry))" | Out-Null }
+        Check (@($locked | Where-Object { (Find $_.Start).Current.IsEnabled -or (Text $_.Home) -notlike 'Your sets could not be read*' }).Count -eq 0) 'Try again while the sets still cannot be read keeps every Start off'
     } finally {
-        $earLock.Dispose()
+        $locks | ForEach-Object { $_.Dispose() }
     }
-    Click 'EarRetry'
-    $readHome = Wait-Until { $t = Text 'EarHome'; if ($t -eq 'Last set: 3/4 · Level 2' -and (Find 'EarStart').Current.IsEnabled) { $t } } 15 'the sets read again'
-    Check $true "Try again reads the sets and turns Start on ($readHome)"
-    Click 'EarStart'
-    $restarted = Wait-Until { $l = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"; $m = [regex]::Matches($l, 'Play it back set started at level (\d)'); if ($m.Count -ge 2) { $m[$m.Count - 1].Groups[1].Value } } 15 'the set started after the sets were read again'
-    Check ($restarted -eq '2') "after a failed read the set starts at the level reached, not level 1 (level $restarted)"
-    Click 'PracticeBack'
-    Wait-Until { (Text 'EarHome') -eq 'Last set: 3/4 · Level 2' } 15 "Me's Play it back set again" | Out-Null
-    Check ((Get-FileHash $earFile).Hash -eq $earBefore) 'the sets file is never written after a failed read (and a set left early is not kept)'
+    foreach ($k in $locked) {
+        Click $k.Retry
+        $readHome = Wait-Until { $t = Text $k.Home; if ($t -like 'Last set:*' -and (Find $k.Start).Current.IsEnabled) { $t } } 15 "the sets read again ($($k.Home))"
+        $starts = ([regex]::Matches((App-Log), $k.Started)).Count
+        Click $k.Start
+        $level = Wait-Until { if (([regex]::Matches((App-Log), $k.Started)).Count -gt $starts) { Started-Level $k.Started } } 15 "$($k.Start) after the sets were read again"
+        Check ($level -eq $k.Level -and $level -ne '1') "after Try again ($readHome) $($k.Start) starts at the level reached, not level 1 (level $level)"
+        Click 'PracticeBack'
+        Wait-Until { (Text $k.Home) -eq $readHome } 15 "Home again ($($k.Home))" | Out-Null
+        Check ((Get-FileHash $k.File).Hash -eq $k.Hash) "$(Split-Path $k.File -Leaf) is never written after a failed read (and a set left early is not kept)"
+    }
 
     # M0 #55: a stopped practice (one completed pass, goal not reached) whose save fails is never lost silently. Me's history
     # file is replaced by a folder, so every write to it fails.
