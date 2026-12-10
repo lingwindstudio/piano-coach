@@ -2713,6 +2713,8 @@ class AppCore(
             )
         }
         settingsFor = s?.let { it to id }
+        // The first-use defaults are kept as the scale's own: they would turn the ladder off once it has history.
+        if (s != null && firstScale && s.settingsRead.isCompleted) keepShownSettings(s, id)
     }
 
     /** Keeps the practice settings shown now as the active profile's settings of the piece (AN31). */
@@ -2732,7 +2734,8 @@ class AppCore(
     ) {
         val u = _ui.value
         val now = PieceSettings(u.hands, u.section, u.tempoPercent, u.tempoLadder, u.chunks, u.handsInTurn, u.metronome)
-        if ((s.settings[id] ?: defaultSettings(s, id)) == now) return
+        val unsavedScale = Scales.isScale(id) && id !in s.settings
+        if (!unsavedScale && (s.settings[id] ?: defaultSettings(s, id)) == now) return
         // A scale's settings are always kept: its defaults change once it has been practised.
         s.settings = if (now == PieceSettings() && !Scales.isScale(id)) s.settings - id else s.settings + (id to now)
         saveSettings(s)
