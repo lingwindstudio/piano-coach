@@ -466,7 +466,7 @@ try {
     Check ($report -match 'goal reached') "report shows the goal reached`n$report"
     Check ($report -match 'pass 1: 1 wrong note') 'report shows the wrong note in pass 1'
     Check ($report -match 'Wrong\s+1\b') 'exactly one wrong note'
-    $pauseLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $pauseLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     Check ($pauseLog -match 'Practice paused: Pause button' -and $pauseLog -match 'Practice resumed: Pause button') "a pause in $midPass held the fake piano (no extra wrong notes) and the log names it"
     $wait = Wait-Until { (History-Items) | Where-Object { $_ -like '* · Wait · goal reached*1 wrong*' } } 15 'the finished session in the history'
     Check ($true) "the finished wait session is in the history list: $wait"
@@ -904,7 +904,7 @@ try {
     $soundedAfter = if ($activity -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
     Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Listen') "C D E C typed through an input method are matched, the demo stays off: $tigers"
     Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
-    $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $inputLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
     Check ($inputLog -match 'DEBUG \[\d+\] Input method off for computer-keyboard notes') 'the input method is switched off while the computer keyboard plays notes on the practice page'
     Check ($inputLog -notmatch 'DEBUG \[\d+\] Key [A-Z] ') 'letter keys that are not played (typed text) are never written to the log'
@@ -1625,14 +1625,14 @@ try {
     [void][PcWin]::SetForegroundWindow($hwnd)
     $starts = Wait-Until { $t = Text 'EarStarts'; if ($t -match '^Starts on [A-G]#?[0-9]$') { $t } } 15 'the first phrase'
     $stopped = Wait-Until { $t = Text 'EarStatus'; if ($t -like 'Stopped*') { $t } } 15 'the first phrase stopped by minimising'
-    $hidden = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $hidden = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     Check ($hidden -match 'Phrase 1 stopped: the window was hidden' -and $hidden -notmatch 'Phrase 1 released on the piano') "minimising stops the phrase, which does not resume ($stopped)"
     Shot '14f-ear' 200
     Click 'EarReplay'
     $summary = Wait-Until { $t = Text 'DrillSummary'; if ($t) { $t } } 90 'the end of the Play it back set'
     Shot '14g-ear-summary' 800
     Check ($summary -like '3/4 right at the first try*' -and $summary -like '*0 replays*' -and $summary -like '*Median *' -and $summary -like '*Level 1 → 2 · Three notes*') "the set ($starts) climbs to level 2: $($summary -replace "`n", ' / ')"
-    $earLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $earLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     $released = ([regex]::Matches($earLog, 'Phrase \d+ released on the piano: sustain off, all notes off')).Count
     Check ($earLog -match 'Phrase [A-G]#?\d( [A-G]#?\d)+ right in \d+ ms after a miss') 'the wrong key in the first phrase is graded a miss'
     Check ($released -ge 4 -and $earLog -notmatch 'NOT released on the piano') "every phrase ended with sustain off and All Notes Off on the piano ($released)"
