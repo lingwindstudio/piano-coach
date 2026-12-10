@@ -254,8 +254,11 @@ score practised exactly like a piece (R6, R9, R11, R14 unchanged); only what is 
   and **Choose a scale**. It opens the Scales screen (top bar title "Scales"): an **Octaves** choice (1 or 2, default
   1) and a grid of the 24 keys in two rows in circle-of-fifths order, majors C G D A E B F♯ D♭ A♭ E♭ B♭ F, minors
   a e b f♯ c♯ g♯ e♭ b♭ f c g d. Tapping a key opens that scale's piece detail (settings card, **Start**, **Listen**).
+  Keys are 48 dp touch targets and the columns keep that size; where the 12 columns do not fit (phones), the grid
+  scrolls horizontally rather than shrinking.
 - **Progress.** Each key in the grid, for the chosen octaves, shows nothing when never practised, a ring when
-  practised, and a filled dot once a tempo ladder (R11) on it was completed with both hands at a target of 100 % or more.
+  practised, and a filled dot once a tempo ladder (R11) on it was completed on the whole scale (every measure, not a
+  section) with both hands together at a target of 100 % or more.
 - **The score.** Grand staff, the key's signature (sharps for G D A E B F♯ and e b f♯ c♯ g♯; flats for F B♭ E♭ A♭ D♭
   and d g c f b♭ e♭), 4/4, quarter = 60, title "D major scale" or "F♯ minor scale (harmonic)" with "· 2 octaves" when
   two. The right hand starts on the tonic from C4 to B4 on the treble staff, the left hand one octave lower on the
@@ -287,6 +290,8 @@ score practised exactly like a piece (R6, R9, R11, R14 unchanged); only what is 
 - **Evenness.** The report of a tempo-mode session on a scale adds "Evenness ±18 ms": the population standard
   deviation of the R6 offsets (ms) of all events graded on time, early or late in its finished passes together,
   rounded half up to whole ms; it is not shown with fewer than two such events. History keeps it with the session.
+  This is the onset-evenness subset of P18; the rest of P18 (inter-onset analysis, graphs, hand synchronisation) is
+  not part of Scales.
 - **Saved.** Sessions are saved per profile like a piece's, under the scale's title, with stars (R9) and ladder
   records (R11); they show in History, not in the Library, and Home's Continue and recent pieces list only library
   pieces.
