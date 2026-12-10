@@ -14,6 +14,7 @@ import io.github.lingshf.pianocoach.playback.PianoOutput
 import io.github.lingshf.pianocoach.playback.Synth
 import io.github.lingshf.pianocoach.practice.DrillController
 import io.github.lingshf.pianocoach.practice.EarController
+import io.github.lingshf.pianocoach.practice.IntervalController
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.practice.TakeShelf
 import io.github.lingshf.pianocoach.practice.TakesState
@@ -50,6 +51,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pianocoach.drill.EarDrill
+import pianocoach.drill.IntervalDrill
 import pianocoach.drill.KeyLevels
 import pianocoach.input.KeyEvent
 import pianocoach.practice.Evenness
@@ -107,7 +109,7 @@ enum class PracticeMode { WAIT, TEMPO }
  * Where the player is (docs/ux.md "Navigation"): the top-level destinations, a piece's detail and
  * the practice screen, which is full screen; both go back to where they were opened from.
  */
-enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS, EAR, SCALES }
+enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS, EAR, INTERVALS, SCALES }
 
 /** The practice screen's hardware-keyboard shortcuts (docs/ux.md "Practice screen"). */
 enum class PracticeShortcut { PLAY_PAUSE, RESTART, DEMO, HANDS, PREVIOUS_SECTION, NEXT_SECTION, BACK, ZOOM_IN, ZOOM_OUT }
@@ -378,6 +380,16 @@ class AppCore(
 
     /** The Play it back ear drill (AN45): phrases played on the demo output and played back; its sets are kept apart too. */
     val ear = EarController(scope, { backend.engraveMei(it, DRILL_SCALE) }, { playPhrase(it) }, clockMs, wallClockMs)
+
+    /** The Intervals and chords ear drill (AN49): intervals and triads on the demo output, answered on the piano. */
+    val intervals =
+        IntervalController(
+            scope,
+            { backend.engraveMei(it, DRILL_SCALE) },
+            { pitches, together -> playPhrase(pitches, IntervalDrill.BEAT_MS, together) },
+            clockMs,
+            wallClockMs,
+        )
 
     /** The active profile's takes of the selected piece (AN42). */
     private val shelf = TakeShelf(scope, profileStore::takes)
@@ -1202,6 +1214,7 @@ class AppCore(
         if (from == Screen.PRACTICE) leavePractice()
         drillOn(from)?.stop()
         if (from == Screen.EAR) ear.stop()
+        if (from == Screen.INTERVALS) intervals.stop()
         _ui.update {
             it.copy(
                 screen = to,
@@ -1214,6 +1227,7 @@ class AppCore(
         if (from == Screen.PRACTICE) leavePerformance()
         drillOn(to)?.start()
         if (to == Screen.EAR) ear.start()
+        if (to == Screen.INTERVALS) intervals.start()
     }
 
     /** Home's Start a set, or the summary's Again: a fresh one-minute note reading set. */
@@ -1231,13 +1245,22 @@ class AppCore(
         if (_ui.value.screen == Screen.EAR) ear.start() else navigate(Screen.EAR)
     }
 
+    /** Home's Intervals and chords Start a set, or its summary's Again: a fresh set of ten prompts. */
+    fun startIntervals() {
+        if (_ui.value.screen == Screen.INTERVALS) intervals.start() else navigate(Screen.INTERVALS)
+    }
+
     /**
      * Plays a Play it back phrase through the demo output (D8): the connected piano when usable, else this device.
      * Returns why it could not play (the first failure), or null once it has played. However it ends (played, failed
      * or cancelled) the output is released as R7 does, Sustain Off then All Notes Off, and notes that may still sound
      * on the piano are reported as for the demo.
      */
-    private suspend fun playPhrase(pitches: List<Int>): String? {
+    private suspend fun playPhrase(
+        pitches: List<Int>,
+        beatMs: Double = EarDrill.BEAT_MS,
+        together: Boolean = false,
+    ): String? {
         stopDemo()
         val piano =
             (pianoOut.value as? PianoOutput.Ready)?.takeIf {
@@ -1246,10 +1269,24 @@ class AppCore(
             }
         val out: Synth = piano?.notes ?: synth
         if (piano == null) synth.start()?.let { return it }
-        val beat = EarDrill.BEAT_MS.toLong()
+        val beat = beatMs.toLong()
         var failed: String? = null
         try {
             withContext(demoContext) {
+                if (together) {
+                    // Struck at once and held for two beats (docs/ux.md "Intervals and chords").
+                    for (pitch in pitches) {
+                        out.noteOn(pitch, PHRASE_VELOCITY)
+                        failed = piano?.notes?.failure?.value
+                        if (failed != null) return@withContext
+                    }
+                    delay(beat * IntervalDrill.TOGETHER_BEATS * 9 / 10)
+                    for (pitch in pitches) out.noteOff(pitch)
+                    failed = piano?.notes?.failure?.value
+                    if (failed != null) return@withContext
+                    delay(beat * IntervalDrill.TOGETHER_BEATS - beat * IntervalDrill.TOGETHER_BEATS * 9 / 10)
+                    return@withContext
+                }
                 for (pitch in pitches) {
                     out.noteOn(pitch, PHRASE_VELOCITY)
                     failed = piano?.notes?.failure?.value
@@ -2186,6 +2223,10 @@ class AppCore(
             ear.onKey(key)
             return
         }
+        if (_ui.value.screen == Screen.INTERVALS) {
+            intervals.onKey(key)
+            return
+        }
         drillOn(_ui.value.screen)?.let {
             it.onKey(key)
             return
@@ -2618,6 +2659,7 @@ class AppCore(
         pendingListen = null
         stopDemo()
         ear.interrupt()
+        intervals.interrupt()
     }
 
     private fun endDemo() {
@@ -2853,10 +2895,11 @@ class AppCore(
         val list = _profiles.value.list ?: return
         val profile = list.profiles.firstOrNull { it.id == id } ?: return
         stopDemo()
-        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR || _ui.value.screen == Screen.INTERVALS) navigate(Screen.HOME)
         drill.setStore(profileStore.drills(id), id)
         keys.setStore(profileStore.keyDrills(id), id)
         ear.setStore(profileStore.ears(id), id)
+        intervals.setStore(profileStore.intervals(id), id)
         val kept = slots[id]
         val next = kept ?: Slot(id, profileStore.history(id)).also { slots[id] = it }
         closeTake()
@@ -3035,10 +3078,11 @@ class AppCore(
         stopDemo()
         stopTempo()
         practice.stop()
-        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR) navigate(Screen.HOME)
+        if (drillOn(_ui.value.screen) != null || _ui.value.screen == Screen.EAR || _ui.value.screen == Screen.INTERVALS) navigate(Screen.HOME)
         drill.setStore(null)
         keys.setStore(null)
         ear.setStore(null)
+        intervals.setStore(null)
         closeTake()
         slot = null
         shelf.show(null, null)
@@ -3118,6 +3162,7 @@ class AppCore(
         drill.forget(id)
         keys.forget(id)
         ear.forget(id)
+        intervals.forget(id)
         shelf.forget(id)
         if (slot?.profileId == id) {
             showProfilePicker()

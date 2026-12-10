@@ -37,6 +37,35 @@ object DrillNotation {
         return document(clef, body)
     }
 
+    /** The xml:id of an Intervals and chords prompt's [index]th note, lowest first. */
+    fun intervalNoteId(index: Int) = "interval-n$index"
+
+    /**
+     * An Intervals and chords prompt (docs/ux.md "Intervals and chords"): its notes as quarter notes in sounding
+     * order, or one chord when played together, on one clef with no time signature.
+     */
+    fun mei(prompt: IntervalPrompt): String {
+        val clef = if (prompt.clef == Clef.TREBLE) """clef.shape="G" clef.line="2"""" else """clef.shape="F" clef.line="4""""
+        val lowFirst = prompt.notes.sortedBy { it.midi }
+        val order = if (prompt.together) lowFirst else prompt.pitches.map { p -> lowFirst.first { it.midi == p } }
+        val notes =
+            order.map { n ->
+                val accid =
+                    if (n.alter > 0) {
+                        """ accid="s""""
+                    } else if (n.alter < 0) {
+                        """ accid="f""""
+                    } else {
+                        ""
+                    }
+                """<note xml:id="${intervalNoteId(
+                    lowFirst.indexOf(n),
+                )}" pname="${n.step.lowercaseChar()}" oct="${n.octave}"$accid${if (prompt.together) "" else """ dur="4""""}/>"""
+            }
+        val body = if (prompt.together) """<chord xml:id="interval-chord" dur="2">${notes.joinToString("")}</chord>""" else notes.joinToString("")
+        return document(clef, body)
+    }
+
     private fun document(
         clef: String,
         body: String,

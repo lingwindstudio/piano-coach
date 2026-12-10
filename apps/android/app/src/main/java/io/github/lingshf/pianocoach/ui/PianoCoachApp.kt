@@ -73,6 +73,8 @@ fun PianoCoachScreen(
     val keysRead by core.keys.historyRead.collectAsState()
     val earSets by core.ear.sets.collectAsState()
     val earRead by core.ear.historyRead.collectAsState()
+    val intervalSets by core.intervals.sets.collectAsState()
+    val intervalRead by core.intervals.historyRead.collectAsState()
 
     val context = LocalContext.current
     val licenseDocs = remember(context) { LicenseDocs(context.assets) }
@@ -152,6 +154,8 @@ fun PianoCoachScreen(
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp, drill = core.keys)
                     } else if (state.screen == Screen.EAR) {
                         EarScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
+                    } else if (state.screen == Screen.INTERVALS) {
+                        IntervalScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
                     } else if (state.screen == Screen.SCALES) {
                         NavigationShell(Screen.HOME, rail, core::navigate) { m ->
                             ScalesScreen(
@@ -225,7 +229,7 @@ fun PianoCoachScreen(
                                         HistoryOverview(history, onOpen = { id, t ->
                                             historyScore = id
                                             historyTitle = t
-                                        }, modifier = body, drills = drillSets, keys = keySets, ears = earSets)
+                                        }, modifier = body, drills = drillSets, keys = keySets, ears = earSets, intervals = intervalSets)
                                     Screen.SETTINGS ->
                                         SettingsScreen(
                                             piano = { inputPanel(Modifier.fillMaxWidth()) },
@@ -257,6 +261,10 @@ fun PianoCoachScreen(
                                             onStartEar = core::startEar,
                                             earRead = earRead,
                                             onRetryEar = { core.ear.retryRead() },
+                                            lastInterval = intervalSets.firstOrNull(),
+                                            onStartIntervals = core::startIntervals,
+                                            intervalRead = intervalRead,
+                                            onRetryIntervals = { core.intervals.retryRead() },
                                             onScales = { core.navigate(Screen.SCALES) },
                                         )
                                 }

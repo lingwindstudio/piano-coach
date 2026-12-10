@@ -33,6 +33,9 @@ interface ProfileStore {
     /** The Play it back sets of one profile (AN45), kept apart from its other drills. */
     fun ears(id: String): EarStore
 
+    /** The Intervals and chords sets of one profile (AN49), kept apart from its other drills. */
+    fun intervals(id: String): IntervalStore
+
     /** Removes the history, the practice settings, the drill sets and the takes of a deleted profile. */
     suspend fun deleteHistory(id: String)
 }
@@ -72,6 +75,10 @@ class MemoryProfileStore(
 
     override fun ears(id: String) = ears.getOrPut(id) { MemoryEarStore() }
 
+    val intervals = mutableMapOf<String, MemoryIntervalStore>()
+
+    override fun intervals(id: String) = intervals.getOrPut(id) { MemoryIntervalStore() }
+
     override suspend fun deleteHistory(id: String) {
         histories.remove(id)
         settings.remove(id)
@@ -79,6 +86,7 @@ class MemoryProfileStore(
         keyDrills.remove(id)
         takes.remove(id)
         ears.remove(id)
+        intervals.remove(id)
     }
 }
 
@@ -92,7 +100,7 @@ class MemoryProfileStore(
  *   history files on disk (a rebuild whose write failed) is rebuilt the same way.
  * - Each profile's practice settings are in `settings-<id>.json`, its note reading sets in
  *   `drills-<id>.json`, its keyboard geography sets in `keys-<id>.json`, its Play it back sets in
- *   `ear-<id>.json` and its takes in the folder `takes-<id>/`, all removed with its history.
+ *   `ear-<id>.json`, its Intervals and chords sets in `intervals-<id>.json` and its takes in the folder `takes-<id>/`, all removed with its history.
  * - A history file is never removed because its profile is not listed; a deleted profile's file
  *   goes after the list without it is saved, so a failed save never loses a listed history.
  */
@@ -190,6 +198,12 @@ class FileProfileStore(
 
     override fun ears(id: String): EarStore = drillFile("ear", id).let { f -> synchronized(earStores) { earStores.getOrPut(f) { FileEarStore(f, io) } } }
 
+    /** By file, like [drillStores]. */
+    private val intervalStores = mutableMapOf<File, FileIntervalStore>()
+
+    override fun intervals(id: String): IntervalStore =
+        drillFile("intervals", id).let { f -> synchronized(intervalStores) { intervalStores.getOrPut(f) { FileIntervalStore(f, io) } } }
+
     /** By folder, like [drillStores]. */
     private val takeStores = mutableMapOf<File, FileTakeStore>()
 
@@ -228,6 +242,16 @@ class FileProfileStore(
                 synchronized(earStore.lock) {
                     earStore.retired = true
                     ear.delete()
+                }
+            }
+            val intervals = drillFile("intervals", id)
+            val intervalStore = synchronized(intervalStores) { intervalStores.remove(intervals) }
+            if (intervalStore == null) {
+                intervals.delete()
+            } else {
+                synchronized(intervalStore.lock) {
+                    intervalStore.retired = true
+                    intervals.delete()
                 }
             }
             // Likewise a take save on its way.

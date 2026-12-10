@@ -72,6 +72,8 @@ import pianocoach.drill.DrillBank
 import pianocoach.drill.DrillLevels
 import pianocoach.drill.DrillRecord
 import pianocoach.drill.EarRecord
+import pianocoach.drill.IntervalAccuracy
+import pianocoach.drill.IntervalRecord
 import pianocoach.drill.KeyLevels
 import pianocoach.practice.HistoryEntry
 import pianocoach.practice.PracticeDays
@@ -400,6 +402,10 @@ fun HomeScreen(
     onStartEar: (() -> Unit)? = null,
     earRead: HistoryRead = HistoryRead.READY,
     onRetryEar: () -> Unit = {},
+    lastInterval: IntervalRecord? = null,
+    onStartIntervals: (() -> Unit)? = null,
+    intervalRead: HistoryRead = HistoryRead.READY,
+    onRetryIntervals: () -> Unit = {},
     onScales: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
@@ -453,6 +459,7 @@ fun HomeScreen(
         onStartDrill?.let { DrillCard(lastDrill, it, read = drillRead, onRetry = onRetryDrill) }
         onStartKeys?.let { DrillCard(lastKeys, it, keys = true, read = keysRead, onRetry = onRetryKeys) }
         onStartEar?.let { EarCard(lastEar, it, read = earRead, onRetry = onRetryEar) }
+        onStartIntervals?.let { IntervalCard(lastInterval, it, read = intervalRead, onRetry = onRetryIntervals) }
         onScales?.let { ScalesCard(remember(history) { ScaleProgress.lastLine(history) }, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)
@@ -488,13 +495,14 @@ fun HistoryOverview(
     drills: List<DrillRecord> = emptyList(),
     keys: List<DrillRecord> = emptyList(),
     ears: List<EarRecord> = emptyList(),
+    intervals: List<IntervalRecord> = emptyList(),
 ) {
     val pieces =
         remember(history) {
             history.groupBy { it.scoreId }.values.sortedByDescending { e -> e.maxOf { it.finishedAtMs } }
         }
     val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    if (pieces.isEmpty() && drills.isEmpty() && keys.isEmpty() && ears.isEmpty()) {
+    if (pieces.isEmpty() && drills.isEmpty() && keys.isEmpty() && ears.isEmpty() && intervals.isEmpty()) {
         Box(modifier.padding(24.dp).testTag("historyOverview")) {
             Text("No practice yet. Sessions you finish or stop are kept here.")
         }
@@ -564,6 +572,36 @@ fun HistoryOverview(
                 ) {
                     Text(date.format(day), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text(earLine(set), style = MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+            }
+        }
+        if (intervals.isNotEmpty()) {
+            item(key = "historyIntervalsHeader") {
+                Text("Intervals and chords", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            }
+            val accuracy = IntervalAccuracy.of(intervals)
+            if (accuracy.isNotEmpty()) {
+                item(key = "historyIntervalAccuracy") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("historyIntervalAccuracy")) {
+                        accuracy.forEach { a ->
+                            Text(accuracyLine(a), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            items(intervals.take(DRILLS_SHOWN)) { set ->
+                val day = Instant.ofEpochMilli(set.finishedAtMs).atZone(zone).toLocalDate()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 6.dp)
+                        .testTag("historyIntervals"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(date.format(day), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(intervalLine(set), style = MaterialTheme.typography.bodyMedium)
                 }
                 HorizontalDivider()
             }
