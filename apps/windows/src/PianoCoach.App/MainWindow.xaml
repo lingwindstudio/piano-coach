@@ -551,9 +551,9 @@
                         </StackPanel>
                         <ScrollViewer Grid.Row="3" MaxHeight="260">
                             <StackPanel Spacing="8">
+                                <!-- Scales: the onset evenness of a tempo-mode session (MainWindow.Scales.cs), first so it shows without scrolling. -->
+                                <TextBlock x:Name="ReportEvenness" AutomationProperties.AutomationId="ReportEvenness" Style="{ThemeResource BodyStrongTextBlockStyle}" Visibility="Collapsed" />
                                 <TextBlock x:Name="ReportText" AutomationProperties.AutomationId="ReportText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Consolas" FontSize="12" />
-                                <!-- Scales: the onset evenness of a tempo-mode session (MainWindow.Scales.cs). -->
-                                <TextBlock x:Name="ReportEvenness" AutomationProperties.AutomationId="ReportEvenness" Visibility="Collapsed" />
                                 <!-- P6: one row of beats per played measure of a rhythm run (MainWindow.Rhythm.cs). -->
                                 <StackPanel x:Name="RhythmRows" AutomationProperties.AutomationId="RhythmRows" Spacing="2" Visibility="Collapsed" />
                             </StackPanel>

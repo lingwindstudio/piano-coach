@@ -1495,8 +1495,8 @@ try {
     Check ($evenness -match '^Evenness ±\d+ ms$') "the scale's tempo report shows its evenness: $evenness"
     Shot 'w43-scale-report' 800
     Click 'DisconnectButton'
-    $scaleRows = Wait-Until { $r = @(History-Items | Where-Object { $_ -like '* · D major scale (*' }); if ($r.Count -eq 2) { $r } } 15 'both scale sessions in the history'
-    Check (@($scaleRows | Where-Object { $_ -match 'evenness ±\d+ ms' }).Count -eq 2 -and @(Saved-History | Where-Object { $null -ne $_.evennessMs }).Count -eq 2) "the history keeps the evenness of both scale sessions: $($scaleRows -join ' | ')"
+    $scaleRows = Wait-Until { $r = @((History-Items) | Where-Object { $_ -like '* · D major scale (*' }); if ($r.Count -eq 2) { $r } } 15 'both scale sessions in the history'
+    Check (@($scaleRows | Where-Object { $_ -match 'evenness ±\d+ ms' }).Count -eq 2 -and @((Saved-History) | Where-Object { $null -ne $_.evennessMs }).Count -eq 2) "the history keeps the evenness of both scale sessions: $($scaleRows -join ' | ')"
     Check ((Text 'ScalesHome') -like 'D major*') "the Scales card shows the last scale: $(Text 'ScalesHome')"
     Check ((Find 'ScaleKey-d-major').Current.Name -eq 'D major, practised') 'the grid rings D major as practised'
     Select-Item 'ScoreBox' $current
