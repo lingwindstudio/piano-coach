@@ -126,8 +126,9 @@ fun HistoryScreen(
                                         "Wait · ${e.passes} ${if (e.passes == 1) "pass" else "passes"} · " +
                                             "goal ${e.goal}${if (e.goalReached) " reached" else ""}"
                                     }
+                                val evenness = e.evenness?.let { " · evenness ±$it ms" }.orEmpty()
                                 Text(
-                                    "Accuracy ${percent(e.accuracy)} · $result · ${e.wrongNotes} wrong · ${duration(e.durationMs)}",
+                                    "Accuracy ${percent(e.accuracy)} · $result$evenness · ${e.wrongNotes} wrong · ${duration(e.durationMs)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.testTag("sessionResult:${e.id}"),
                                 )
