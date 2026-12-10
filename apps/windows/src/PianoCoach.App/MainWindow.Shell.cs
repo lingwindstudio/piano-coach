@@ -13,7 +13,7 @@ namespace PianoCoach.App;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private enum Screen { Home, Library, Records, Settings, Detail, Practice, Drill }
+    private enum Screen { Home, Library, Records, Settings, Detail, Practice, Drill, Scales }
 
     private Screen _screen = Screen.Home;
     private bool _practiceOpened;
@@ -90,13 +90,14 @@ public sealed partial class MainWindow
         _screen = screen;
         DrillPage.Visibility = Shown(screen == Screen.Drill);
         HomePage.Visibility = Shown(screen == Screen.Home);
+        ScalesPage.Visibility = Shown(screen == Screen.Scales);
         LibraryPage.Visibility = Shown(screen == Screen.Library);
         RecordsPage.Visibility = Shown(screen == Screen.Records);
         SettingsPage.Visibility = Shown(screen == Screen.Settings);
         PracticePage.Visibility = Shown(screen == Screen.Practice);
         DetailPage.Visibility = Shown(screen == Screen.Detail);
         Nav.IsPaneVisible = screen is not (Screen.Practice or Screen.Drill);
-        PracticeBack.Visibility = Shown(screen is Screen.Practice or Screen.Detail or Screen.Drill);
+        PracticeBack.Visibility = Shown(screen is Screen.Practice or Screen.Detail or Screen.Drill or Screen.Scales);
         PracticeChip.Visibility = PracticeMore.Visibility = Shown(screen == Screen.Practice);
         PracticeDot.Visibility = Shown(screen is Screen.Practice or Screen.Drill);
         DrillLevelText.Visibility = Shown(screen == Screen.Drill);
@@ -119,13 +120,14 @@ public sealed partial class MainWindow
             Screen.Settings => "设置",
             Screen.Practice or Screen.Detail => PracticeTitle(),
             Screen.Drill => DrillTitle,
+            Screen.Scales => "Scales",
             _ => "首页",
         };
         if (screen != Screen.Practice)
         {
-            // The detail page belongs to the page it was opened from (Home or Library).
+            // The detail page belongs to the page it was opened from (Home, with Scales, or Library).
             _syncingNav = true;
-            Nav.SelectedItem = (screen == Screen.Detail ? (_detailReturn == Screen.Home ? Screen.Home : Screen.Library) : screen) switch
+            Nav.SelectedItem = (screen == Screen.Detail ? (_detailReturn is Screen.Home or Screen.Scales ? Screen.Home : Screen.Library) : screen) switch
             {
                 Screen.Library => NavLibrary,
                 Screen.Records => NavRecords,
@@ -142,6 +144,9 @@ public sealed partial class MainWindow
                 break;
             case Screen.Library:
                 ShowLibrary();
+                break;
+            case Screen.Scales:
+                RefreshScales();
                 break;
             case Screen.Detail:
                 EnterDetail();
@@ -170,16 +175,22 @@ public sealed partial class MainWindow
 
     private void OnHomeContinue(object sender, RoutedEventArgs e) => OpenPractice(ContinuePiece());
 
-    /// <summary>首页's piece: the open practice's score, else this profile's most recently practised piece, else the selected score.</summary>
-    private ScoreEntry? ContinuePiece() =>
-        _practiceOpened ? ScoreBox.SelectedItem as ScoreEntry : RecentPieces().FirstOrDefault() ?? ScoreBox.SelectedItem as ScoreEntry;
+    /// <summary>
+    /// 首页's piece: the open practice's score, else this profile's most recently practised piece, else the selected score.
+    /// Only library pieces: an open scale gives way to the recent piece, else the first one (docs/ux.md Scales).
+    /// </summary>
+    private ScoreEntry? ContinuePiece()
+    {
+        var selected = ScoreBox.SelectedItem is ScoreEntry s && !IsScale(s) ? s : null;
+        return (_practiceOpened ? selected : null) ?? RecentPieces().FirstOrDefault() ?? selected ?? Scores.FirstOrDefault();
+    }
 
     private void OnResumePractice(object sender, RoutedEventArgs e) => OpenPractice();
 
     private void OnPracticeBack(object sender, RoutedEventArgs e) => GoBack();
 
     /// <summary>Practice and its report go back to the piece's detail page (docs/ux.md flow); the detail page to where it was opened from.</summary>
-    private void GoBack() => ShowScreen(_screen switch { Screen.Practice => Screen.Detail, Screen.Drill => Screen.Home, _ => _detailReturn });
+    private void GoBack() => ShowScreen(_screen switch { Screen.Practice => Screen.Detail, Screen.Drill or Screen.Scales => Screen.Home, _ => _detailReturn });
 
     /// <summary>The piano status in the top bar: a green dot and the device, or "not connected".</summary>
     private void UpdateDevicePill()
@@ -205,6 +216,7 @@ public sealed partial class MainWindow
 
     private void RefreshHome()
     {
+        RefreshScalesHome();
         var entry = ContinuePiece();
         HomeContinue.IsEnabled = entry is not null;
         HomePieceTitle.Text = entry?.Both ?? "曲库还没有曲子";

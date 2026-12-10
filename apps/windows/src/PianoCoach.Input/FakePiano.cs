@@ -14,7 +14,7 @@ public sealed record FakeOrigin(Func<long> Clock, long At);
 /// <summary>
 /// A fake piano's script, timed from <paramref name="Origin"/> if given, else from when it starts playing. With a
 /// <paramref name="Gate"/> it is closed-loop: each key press first waits for the gate (the app listening for notes), and the
-/// time spent waiting moves the rest of the script later, so a paused practice never loses notes the piano played meanwhile.
+/// rest of the script is timed from when the gate lets it go, so a paused practice never loses notes the piano played meanwhile.
 /// </summary>
 public sealed record FakePianoScript(IReadOnlyList<FakeStep> Steps, FakeOrigin? Origin = null, Func<CancellationToken, Task>? Gate = null);
 
@@ -75,9 +75,15 @@ public sealed class FakePiano(
             token.ThrowIfCancellationRequested();
             if (gate is not null && step.Kind == FakeStepKind.NoteOn)
             {
-                var before = Elapsed();
-                await gate(token).ConfigureAwait(false);
-                at += Elapsed() - before;
+                var pending = gate(token);
+                var held = !pending.IsCompleted;
+                await pending.ConfigureAwait(false);
+                if (held)
+                {
+                    // The rest of the script goes on from the release, so a worker that woke late before the gate does
+                    // not bring the notes after it forward.
+                    at = Math.Max(at, Elapsed());
+                }
             }
 
             switch (step.Kind)
@@ -226,6 +232,39 @@ public sealed class FakePiano(
             var time = Math.Max((long)Math.Round(at), last);
             steps.Add(step with { DelayMs = (int)(time - last) });
             last = time;
+        }
+
+        return steps;
+    }
+
+    /// <summary>The offset of <see cref="Even"/> in the app's scales E2E, which is the evenness it reports.</summary>
+    public const int EvenOffsetMs = 20;
+
+    /// <summary>
+    /// A clean tempo pass (no wrong or missed notes, R11.2): each event's chord pressed together at its due time
+    /// <paramref name="offsetMs"/> late, then early, in turn, and released 80 ms later. The scales E2E plays it so the
+    /// ladder moves up and evenness (docs/ux.md Scales) has a known spread.
+    /// </summary>
+    public static IReadOnlyList<FakeStep> Even(IReadOnlyList<double> dueMs, IReadOnlyList<IReadOnlyList<int>> events, int offsetMs)
+    {
+        ArgumentNullException.ThrowIfNull(dueMs);
+        ArgumentNullException.ThrowIfNull(events);
+        var steps = new List<FakeStep>();
+        long last = 0;
+        for (var i = 0; i < events.Count; i++)
+        {
+            var on = Math.Max((long)Math.Round(dueMs[i] + (i % 2 == 0 ? offsetMs : -offsetMs)), last);
+            for (var n = 0; n < events[i].Count; n++)
+            {
+                steps.Add(new FakeStep(n == 0 ? (int)(on - last) : 0, FakeStepKind.NoteOn, events[i][n], 80));
+            }
+
+            for (var n = 0; n < events[i].Count; n++)
+            {
+                steps.Add(new FakeStep(n == 0 ? 80 : 0, FakeStepKind.NoteOff, events[i][n]));
+            }
+
+            last = on + 80;
         }
 
         return steps;

@@ -63,11 +63,17 @@ public sealed partial class MainWindow
         var saved = _profile is { } p && PieceSettingsKey is { } key ? PieceSettingsStore.For(p.Id, key) : null;
         var first = (int)FromBox.Minimum;
         var last = (int)ToBox.Maximum;
-        var s = saved ?? new PieceSettings("Both", false, Math.Max(first, 1), 1, last, 100, false, false, false, false);
+        var firstScale = FirstScale(saved);
+        var s = saved ?? new PieceSettings("Both", false, Math.Max(first, 1), 1, last, 100, false, firstScale, false, false);
         var wasBatch = _batchSettings;
         _batchSettings = true;
         try
         {
+            if (firstScale)
+            {
+                ModeBox.SelectedIndex = 1; // docs/ux.md Scales: tempo mode with the ladder; the mode stays global as for any piece
+            }
+
             HandsBox.SelectedIndex = s.Hands switch { "Right" => 1, "Left" => 2, _ => 0 };
             TempoBox.Value = s.TempoPercent;
             var from = Math.Clamp(s.From, first, last);
@@ -92,5 +98,11 @@ public sealed partial class MainWindow
         SyncHandsInTurn();
         SyncTempoBox();
         SyncLadderVisibility();
+        if (firstScale && _profile is { } profile && PieceSettingsKey is { } scaleKey
+            && !PieceSettingsStore.Remember(profile.Id, scaleKey, CardSettings()) && PieceSettingsStore.NewSaveFailure)
+        {
+            Show(InfoBarSeverity.Warning, "Practice settings not saved",
+                $"They apply now but could not be remembered for next time: {PieceSettingsStore.LastError}");
+        }
     }
 }
