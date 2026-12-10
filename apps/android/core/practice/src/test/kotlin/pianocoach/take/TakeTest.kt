@@ -118,6 +118,21 @@ class TakeTest {
     }
 
     @Test
+    fun aPerformanceTakeIsKeptWhileThereIsRoomAndRoundTrips() {
+        val perf = take(listOf(TakeEvent(0, ON, 60, 80), TakeEvent(500, OFF, 60)), tempoPercent = 90, at = 100, id = "perf")
+        val nineteen = (1..19).map { take(emptyList(), at = it.toLong(), kept = true) }
+        val kept = Takes.asPerformance(perf, nineteen + perf)
+        assertTrue(kept.performance)
+        assertTrue("room for one more kept take", kept.kept)
+        val full = Takes.asPerformance(perf, nineteen + take(emptyList(), at = 20, kept = true))
+        assertTrue(full.performance)
+        assertFalse("20 kept already: saved as a recent take", full.kept)
+        val read = TakeFile.decode(TakeFile.encode(listOf(kept, take(perf.events, at = 1))))
+        assertEquals(listOf(true, false), read.map { it.performance })
+        assertEquals(kept, read[0])
+    }
+
+    @Test
     fun aLongWaitModeSilencePlaysAsOneSecond() {
         val events =
             listOf(

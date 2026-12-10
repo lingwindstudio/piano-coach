@@ -140,6 +140,53 @@ class PracticeHistoryTest {
     }
 
     @Test
+    fun aPerformanceIsATempoEntryOfTheWholePieceWithItsTake() {
+        fun report(finished: Boolean) =
+            TempoReport(
+                totalEvents = 20,
+                completedEvents = 20,
+                firstTryEvents = 19,
+                accuracy = 0.95,
+                wrongNoteCount = 1,
+                elapsedMs = 9000.0,
+                finished = finished,
+                grades = emptyList(),
+                timing = TimingStats(18, 1, 1, 0, 0.0, 0.0),
+                wrongNotes = emptyList(),
+                measureErrors = listOf(MeasureErrors(3, 1)),
+            )
+        assertNull("an unfinished performance is not saved", PracticeHistory.performanceEntry("p", "bundled:a", "A", 90, report(false), 0, "take1"))
+        val e = PracticeHistory.performanceEntry("p", "bundled:a", "A", 90, report(true), 5, "take1")!!
+        assertTrue(e.performance)
+        assertEquals("take1", e.takeId)
+        assertEquals(HandSelection.BOTH, e.hands)
+        assertNull(e.section)
+        assertEquals(90, e.tempoPercent)
+        assertEquals("19 of 20 first try is three stars (R9)", 3, e.stars)
+        assertEquals(listOf(MeasureErrors(3, 1)), e.measureMistakes)
+        assertNull("never a ladder record", e.ladder)
+        assertEquals(3, PracticeHistory.bestStars(listOf(e), "bundled:a"))
+        val none = PracticeHistory.performanceEntry("q", "bundled:a", "A", 90, report(true), 6, null)!!
+        val all = listOf(e, none, entry("w", 1, 0.5))
+        val read = PracticeHistory.decode(PracticeHistory.encode(all))
+        assertEquals(all, read)
+        assertEquals(listOf(true, true, false), read.map { it.performance })
+        assertEquals(listOf("take1", null, null), read.map { it.takeId })
+    }
+
+    @Test
+    fun aPerformancePlaysAtThePiecesTargetTempo() {
+        assertEquals("never practised", 100, Performance.tempoPercent(PieceSettings()))
+        assertEquals(75, Performance.tempoPercent(PieceSettings(tempoPercent = 75)))
+        assertEquals(
+            "the ladder's target",
+            90,
+            Performance.tempoPercent(PieceSettings(tempoPercent = 90, tempoLadder = true, hands = HandSelection.LEFT, section = Section(2, 3))),
+        )
+        assertEquals(120, Performance.tempoPercent(PieceSettings(tempoPercent = 130)))
+    }
+
+    @Test
     fun theFileRoundTripsAndRejectsOtherContent() {
         val all = listOf(entry("a", 1, 0.25, Section(2, 5), HandSelection.LEFT), entry("b", 2, 1.0), entry("c", 3, 0.5, Section(1, 4, fromOccurrence = 2)))
         assertEquals(all, PracticeHistory.decode(PracticeHistory.encode(all)))

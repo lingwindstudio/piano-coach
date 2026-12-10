@@ -60,6 +60,10 @@ data class HistoryEntry(
     val rhythm: Boolean = false,
     /** A tempo-mode session on a scale (ux.md "Scales"): its evenness in ms, else null. */
     val evenness: Int? = null,
+    /** A performance (ux.md "Performance"): the whole piece once, both hands, in tempo mode. */
+    val performance: Boolean = false,
+    /** The id of the performance's take (P17), if one was recorded. */
+    val takeId: String? = null,
 ) {
     val tempo: Boolean get() = tempoPercent != null
 }
@@ -165,6 +169,22 @@ object PracticeHistory {
     ): HistoryEntry? =
         tempoEntry(id, scoreId, scoreTitle, hands, section, tempoPercent, report, finishedAtMs)
             ?.copy(stars = 0, measureMistakes = null, rhythm = true)
+
+    /**
+     * The entry for a finished performance [report] (ux.md "Performance"): a tempo entry of the whole piece with both
+     * hands, marked [HistoryEntry.performance], with its take's id; null if it has not finished.
+     */
+    fun performanceEntry(
+        id: String,
+        scoreId: String,
+        scoreTitle: String,
+        tempoPercent: Int,
+        report: TempoReport,
+        finishedAtMs: Long,
+        takeId: String?,
+    ): HistoryEntry? =
+        tempoEntry(id, scoreId, scoreTitle, HandSelection.BOTH, null, tempoPercent, report, finishedAtMs)
+            ?.copy(performance = true, takeId = takeId)
 
     /**
      * A tempo ladder session (R11.7) over its finished [passes]: counts, timing and measure errors summed,
@@ -330,6 +350,8 @@ object PracticeHistory {
                     e.handsInTurn?.let { "handsInTurn" to handsJson(it) },
                     ("rhythm" to JsonPrimitive(true)).takeIf { e.rhythm },
                     e.evenness?.let { "evenness" to JsonPrimitive(it) },
+                    ("performance" to JsonPrimitive(true)).takeIf { e.performance },
+                    e.takeId?.let { "takeId" to JsonPrimitive(it) },
                 ),
         )
 
@@ -370,6 +392,8 @@ object PracticeHistory {
             handsInTurn = o["handsInTurn"]?.takeIf { it != JsonNull }?.let { handsFromJson(it.jsonObject) },
             rhythm = o["rhythm"]?.jsonPrimitive?.boolean ?: false,
             evenness = o["evenness"]?.jsonPrimitive?.int,
+            performance = o["performance"]?.jsonPrimitive?.boolean ?: false,
+            takeId = o["takeId"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content,
         )
     }
 
