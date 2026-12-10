@@ -359,7 +359,11 @@ and scored. Grading is R6 tempo mode with stars by R9; only what is listed here 
 
 - **Entry.** **Perform** on a library piece's detail screen, next to **Start** and **Listen** (not on scales). It opens
   the performance screen in its ready state: the score at its first page, one quiet line "Whole piece · both hands ·
-  90 % (♩ = 108)" and **Begin**. Back leaves without anything saved.
+  90 % (♩ = 108)" and **Begin**. Back leaves without anything saved. Begin stays off until the profile's settings of
+  the piece (which hold its target tempo) have been read; if the read fails, the line says "Your settings for this
+  piece could not be read." with **Try again** and **Back**, and it is never taken for no settings. The performance
+  setup (whole piece, both hands, target tempo, no ladder or metronome) is fixed once read: settings read later never
+  change it or a performance under way, and it is never saved as the piece's settings.
 - **What is played.** Every measure in performance order (R8.10), both hands, tempo mode (R6) at the piece's target
   tempo: the ladder's target when the tempo ladder is on, else its tempo percent (100 % for a piece never practised).
   Chunks, hands in turn, rhythm only and the section are not used, and the piece's settings are not changed. The
