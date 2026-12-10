@@ -101,13 +101,16 @@ final class NoteDrillUITests: XCTestCase {
     func testUnreadPastSetsStartNoSetUntilTheyAreRead() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // The profile's own read at launch and the drill's first read fail (one of them may be shared).
-        app.launchArguments = ["-uiTestFreshData", "YES", "-uiTestDrillReadFails", "2", "-uiTestDrillSeed", "7"]
+        // The profile's own read at launch and the drill's first read fail (one of them may be shared); only the
+        // note reading bank fails, so its alert is the only one.
+        app.launchArguments = ["-uiTestFreshData", "YES", "-uiTestNoteDrillReadFails", "2", "-uiTestDrillSeed", "7"]
         app.launch()
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 30))
         dismissAlert()
+        XCTAssertEqual(app.alerts.count, 0, "another alert is still up: \(app.alerts.firstMatch.label)")
         tap(app.buttons["drillStart"])
         XCTAssertTrue(app.buttons["drillHistoryRetry"].waitForExistence(timeout: 30), "no notice for unread sets")
+        XCTAssertTrue(app.buttons["drillHistoryBack"].exists, "the drill screen did not open")
         XCTAssertFalse(app.descendants(matching: .any)["drillStaff"].exists, "a set started without its history")
         XCTAssertFalse(app.staticTexts["drillProgress"].exists, "a set started without its history")
         snapshot("54-drill-history-unread")

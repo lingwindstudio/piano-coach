@@ -19,7 +19,10 @@ final class DrillSetsStore {
 
     init(kind: DrillKind = .notes, file: @escaping @Sendable (String) -> DrillSetsFile) {
         self.kind = kind
-        let failing = UserDefaults.standard.integer(forKey: "uiTestDrillReadFails")
+        // UI tests fail one bank's reads only (`-uiTestNoteDrillReadFails` or `-uiTestKeyDrillReadFails`), so the
+        // test sees that bank's notice and no other.
+        let failing = UserDefaults.standard.integer(
+            forKey: kind == .keys ? "uiTestKeyDrillReadFails" : "uiTestNoteDrillReadFails")
         if failing > 0 {
             // UI tests: the first reads fail, as an unreadable file would.
             let countdown = Countdown(failing)
@@ -91,7 +94,7 @@ final class DrillSetsStore {
     }
 }
 
-/// Counts down failures for `-uiTestDrillReadFails`.
+/// Counts down failures for `-uiTestNoteDrillReadFails` and `-uiTestKeyDrillReadFails`.
 private final class Countdown: @unchecked Sendable {
     private let lock = NSLock()
     private var left: Int
