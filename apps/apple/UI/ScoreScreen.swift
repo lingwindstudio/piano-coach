@@ -118,6 +118,95 @@ struct ScoreScreen: View {
     private static let noticeDuration = Duration.seconds(12)
 
     var body: some View {
+        // In two parts: one chain of every modifier is too much for the type checker.
+        observedScreen
+            .onChange(of: tempo.session?.isFinished) { _, finished in
+                guard finished == true else { return }
+                capture.endPass(monotonicMilliseconds(), accuracy: tempo.liveReport?.accuracy)
+                if tempo.ladder != nil {
+                    // The next pass starts at once (R11.2); the session is saved when the ladder finishes.
+                    guard !tempo.finishLadderPass() else { return }
+                    saveLadderHistory()
+                } else {
+                    saveTempoHistory()
+                }
+                showTempoReport = true
+            }
+            .onChange(of: tempo.runStartedAtMs) { _, startedAt in
+                // A tempo run (each ladder pass too) is a pass from its first event's due time.
+                guard let startedAt, let session = tempo.session, let first = session.due.first,
+                    let pass = takePass(
+                        hands: started?.context.hands ?? practice.hands, section: session.section,
+                        tempoPercent: session.tempoPercent)
+                else { return }
+                capture.startPass(startedAt + Int64(first.rounded()), pass, event: tempo.currentEvent)
+            }
+            .onChange(of: tempo.session?.nextEventIndex) { _, _ in
+                capture.cursor(monotonicMilliseconds(), event: tempo.currentEvent)
+            }
+            .onChange(of: midi.connection) { _, connection in
+                // A script belongs to the input it was started on.
+                fakePiano.stop()
+                // A piano plays the notes: the on-screen keyboard makes way for the score.
+                if case .connected = connection { showKeyboard = false }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { enterBackground() }
+            }
+            .onAppear {
+                applySettings()
+                attachMIDI()
+                capture.save = { [takes = profiles.takes] take, profileId in takes.add(take, profileId: profileId) }
+            }
+            .onChange(of: currentSettings) { _, settings in
+                guard settingsApplied else { return }
+                practiceSettings.set(settings, profileId: profiles.current?.id, scoreId: file.id)
+            }
+            .onChange(of: profiles.current?.id, initial: true) { _, id in
+                zoom = ScoreZoomPreference.zoom(for: id)
+            }
+            .onDisappear {
+                fakePiano.stop()
+                demo.stop()
+                saveRunningLadder()
+                tempo.stop()
+                capture.close()
+                midi.onNotes = nil
+                midi.onPedal = nil
+                midi.onDelivered = nil
+                midi.onConnectionLost = nil
+                fakePiano.onControl = nil
+            }
+            .sheet(
+                isPresented: $showReport,
+                onDismiss: {
+                    practice.clearEndedReport()
+                    leaveAfterReport()
+                },
+                content: {
+                    if let report = practice.endedReport ?? practice.report {
+                        ReportView(
+                            report: report, best: reportBest,
+                            completion: reportCompletion { ReportFocus(report: report, hands: $0, events: $1) })
+                    }
+                }
+            )
+            .sheet(
+                isPresented: $showTempoReport,
+                onDismiss: {
+                    tempo.clearEndedReport()
+                    leaveAfterReport()
+                },
+                content: {
+                    if let report = tempo.shownReport {
+                        TempoReportView(
+                            report: report, ladderSummary: tempo.ladder?.record?.summary, best: reportBest,
+                            completion: reportCompletion { ReportFocus(report: report, hands: $0, events: $1) })
+                    }
+                })
+    }
+
+    private var observedScreen: some View {
         VStack(spacing: 0) {
             topBar
             Divider()
@@ -209,90 +298,6 @@ struct ScoreScreen: View {
                 piano.map { String(localized: "Demo paused. Play continues on \($0.name).") }
                     ?? String(localized: "The piano disconnected. Demo paused; Play continues on this device."))
         }
-        .onChange(of: tempo.session?.isFinished) { _, finished in
-            guard finished == true else { return }
-            capture.endPass(monotonicMilliseconds(), accuracy: tempo.liveReport?.accuracy)
-            if tempo.ladder != nil {
-                // The next pass starts at once (R11.2); the session is saved when the ladder finishes.
-                guard !tempo.finishLadderPass() else { return }
-                saveLadderHistory()
-            } else {
-                saveTempoHistory()
-            }
-            showTempoReport = true
-        }
-        .onChange(of: tempo.runStartedAtMs) { _, startedAt in
-            // A tempo run (each ladder pass too) is a pass from its first event's due time.
-            guard let startedAt, let session = tempo.session, let first = session.due.first,
-                let pass = takePass(
-                    hands: started?.context.hands ?? practice.hands, section: session.section,
-                    tempoPercent: session.tempoPercent)
-            else { return }
-            capture.startPass(startedAt + Int64(first.rounded()), pass, event: tempo.currentEvent)
-        }
-        .onChange(of: tempo.session?.nextEventIndex) { _, _ in
-            capture.cursor(monotonicMilliseconds(), event: tempo.currentEvent)
-        }
-        .onChange(of: midi.connection) { _, connection in
-            // A script belongs to the input it was started on.
-            fakePiano.stop()
-            // A piano plays the notes: the on-screen keyboard makes way for the score.
-            if case .connected = connection { showKeyboard = false }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { enterBackground() }
-        }
-        .onAppear {
-            applySettings()
-            attachMIDI()
-            capture.save = { [takes = profiles.takes] take, profileId in takes.add(take, profileId: profileId) }
-        }
-        .onChange(of: currentSettings) { _, settings in
-            guard settingsApplied else { return }
-            practiceSettings.set(settings, profileId: profiles.current?.id, scoreId: file.id)
-        }
-        .onChange(of: profiles.current?.id, initial: true) { _, id in
-            zoom = ScoreZoomPreference.zoom(for: id)
-        }
-        .onDisappear {
-            fakePiano.stop()
-            demo.stop()
-            saveRunningLadder()
-            tempo.stop()
-            capture.close()
-            midi.onNotes = nil
-            midi.onPedal = nil
-            midi.onDelivered = nil
-            midi.onConnectionLost = nil
-            fakePiano.onControl = nil
-        }
-        .sheet(
-            isPresented: $showReport,
-            onDismiss: {
-                practice.clearEndedReport()
-                leaveAfterReport()
-            },
-            content: {
-                if let report = practice.endedReport ?? practice.report {
-                    ReportView(
-                        report: report, best: reportBest,
-                        completion: reportCompletion { ReportFocus(report: report, hands: $0, events: $1) })
-                }
-            }
-        )
-        .sheet(
-            isPresented: $showTempoReport,
-            onDismiss: {
-                tempo.clearEndedReport()
-                leaveAfterReport()
-            },
-            content: {
-                if let report = tempo.shownReport {
-                    TempoReportView(
-                        report: report, ladderSummary: tempo.ladder?.record?.summary, best: reportBest,
-                        completion: reportCompletion { ReportFocus(report: report, hands: $0, events: $1) })
-                }
-            })
     }
 
     // MARK: - Top bar
