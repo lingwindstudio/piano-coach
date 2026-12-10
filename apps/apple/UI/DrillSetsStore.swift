@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import Practice
 
-/// Each profile's note reading sets (docs/ux.md "Note reading drill", A36), saved in its `drills-<id>.json` beside
-/// its history and like it kept off device backups. `DrillSetsLedger` reads a profile's file when the profile is
+/// Each profile's sets of one drill (docs/ux.md "Note reading drill", A36, `drills-<id>.json`; "Keyboard geography
+/// drill", A37, `keys-<id>.json`), saved beside its history and like it kept off device backups. `DrillSetsLedger` reads a profile's file when the profile is
 /// chosen, keeps sets finished meanwhile, never writes over a file it could not read and writes nothing for a
 /// profile being deleted.
 @MainActor
@@ -11,15 +11,17 @@ import Practice
 final class DrillSetsStore {
     /// Shown once, e.g. when the saved sets could not be read or saved.
     var error: String?
+    let kind: DrillKind
 
     /// Bumped on every change, so views reading the sets update.
     private var revision = 0
     @ObservationIgnored private let ledger: DrillSetsLedger
 
-    init(file: @escaping @Sendable (String) -> DrillSetsFile) {
+    init(kind: DrillKind = .notes, file: @escaping @Sendable (String) -> DrillSetsFile) {
+        self.kind = kind
         ledger = DrillSetsLedger(file: file)
         ledger.onChange = { [weak self] in self?.revision += 1 }
-        ledger.onProblem = { [weak self] problem in self?.error = Self.message(problem) }
+        ledger.onProblem = { [weak self] problem in self?.error = self.map { Self.message(problem, $0.kind) } }
     }
 
     /// The profile's sets, newest first.
@@ -44,16 +46,30 @@ final class DrillSetsStore {
         try await ledger.deleting(profileId: profileId, delete)
     }
 
-    private static func message(_ problem: DrillSetsLedger.Problem) -> String {
+    private static func message(_ problem: DrillSetsLedger.Problem, _ kind: DrillKind) -> String {
+        if kind == .keys {
+            switch problem {
+            case .setAside(let keptAs):
+                return String(
+                    localized: "Your finding keys sets could not be read. They were kept as \(keptAs) and start again.")
+            case .unreadable:
+                return String(
+                    localized:
+                        "Your finding keys sets could not be read. New sets are kept and saved once they can be read.")
+            case .saveFailed(let reason):
+                return String(localized: "Could not save your finding keys set: \(reason)")
+            }
+        }
         switch problem {
         case .setAside(let keptAs):
-            String(localized: "Your note reading sets could not be read. They were kept as \(keptAs) and start again.")
+            return String(
+                localized: "Your note reading sets could not be read. They were kept as \(keptAs) and start again.")
         case .unreadable:
-            String(
+            return String(
                 localized:
                     "Your note reading sets could not be read. New sets are kept and saved once they can be read.")
         case .saveFailed(let reason):
-            String(localized: "Could not save your note reading set: \(reason)")
+            return String(localized: "Could not save your note reading set: \(reason)")
         }
     }
 }
