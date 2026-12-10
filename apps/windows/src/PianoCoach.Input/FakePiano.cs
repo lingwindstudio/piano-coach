@@ -14,7 +14,7 @@ public sealed record FakeOrigin(Func<long> Clock, long At);
 /// <summary>
 /// A fake piano's script, timed from <paramref name="Origin"/> if given, else from when it starts playing. With a
 /// <paramref name="Gate"/> it is closed-loop: each key press first waits for the gate (the app listening for notes), and the
-/// time spent waiting moves the rest of the script later, so a paused practice never loses notes the piano played meanwhile.
+/// rest of the script is timed from when the gate lets it go, so a paused practice never loses notes the piano played meanwhile.
 /// </summary>
 public sealed record FakePianoScript(IReadOnlyList<FakeStep> Steps, FakeOrigin? Origin = null, Func<CancellationToken, Task>? Gate = null);
 
@@ -75,9 +75,15 @@ public sealed class FakePiano(
             token.ThrowIfCancellationRequested();
             if (gate is not null && step.Kind == FakeStepKind.NoteOn)
             {
-                var before = Elapsed();
-                await gate(token).ConfigureAwait(false);
-                at += Elapsed() - before;
+                var pending = gate(token);
+                var held = !pending.IsCompleted;
+                await pending.ConfigureAwait(false);
+                if (held)
+                {
+                    // The rest of the script goes on from the release, so a worker that woke late before the gate does
+                    // not bring the notes after it forward.
+                    at = Math.Max(at, Elapsed());
+                }
             }
 
             switch (step.Kind)

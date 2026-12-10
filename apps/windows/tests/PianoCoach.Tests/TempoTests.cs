@@ -205,6 +205,43 @@ public class TempoTests
         Assert.Equal(FakePiano.EvenOffsetMs, Evenness.Ms([report]));
     }
 
+    // W43: the ladder E2E holds its second pass at a gate. A worker that woke late just before the gate must not bring the
+    // notes after the release forward (they were early by that lateness, so a busy runner failed the clean pass).
+    [Fact]
+    public async Task NotesAfterAHeldGateAreTimedFromTheRelease()
+    {
+        long now = 0;
+        var delays = 0;
+        var ons = 0;
+        var played = new List<(int Pitch, long At)>();
+        async Task Gate(CancellationToken token)
+        {
+            if (++ons == 2)
+            {
+                await Task.Yield();
+                now = 1000;
+            }
+        }
+
+        FakeStep[] script = [new(100, FakeStepKind.NoteOn, 60, 80), new(50, FakeStepKind.NoteOff, 60), new(0, FakeStepKind.NoteOn, 62, 80), new(200, FakeStepKind.NoteOn, 64, 80)];
+        var piano = new FakePiano(new FakePianoScript(script, new FakeOrigin(() => now, 0), Gate), (ms, _) =>
+        {
+            now += ms + (++delays == 2 ? 300 : 0); // the note-off is 300 ms late
+            return Task.CompletedTask;
+        });
+        piano.MessageSent += bytes =>
+        {
+            if (MidiParser.ParseMidi1(bytes) is { IsPlayedNote: true } note)
+            {
+                played.Add((note.Pitch, now));
+            }
+        };
+
+        await piano.PlayAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { (60, 100L), (62, 1000L), (64, 1200L) }, played);
+    }
+
     // P6: the rhythm E2E's script. Every key counts as the one rhythm pitch, so the wrong note of the tempo plan would
     // take the second event; it comes before the first window instead and is an extra tap of the first measure.
     [Fact]
