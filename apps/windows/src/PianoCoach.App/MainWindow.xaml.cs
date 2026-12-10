@@ -2043,6 +2043,7 @@ public sealed partial class MainWindow : Window
         Notice.Title = title;
         Notice.Message = message;
         Notice.ActionButton = null;
+        Notice.Content = null;
         Notice.IsOpen = true;
     }
 
