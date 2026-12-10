@@ -244,6 +244,62 @@ their best. Takes never change grading, stars or history; they only add listenin
   the 10 latest plus kept takes, the wait-mode gap rule and the MIDI file bytes; an E2E with the fake piano that plays
   a pass, plays the take back from the report to the output, keeps it, finds it under Takes and exports it.
 
+## Scales
+
+Backlog P11, first part: major and harmonic minor scales in every key with standard fingering, practised through the
+tempo ladder. Arpeggios and chords follow as a later part with their own fingering table. Each scale is a generated
+score practised exactly like a piece (R6, R9, R11, R14 unchanged); only what is listed here is new.
+
+- **Entry.** A **Scales** card on Home, under Play it back, shows the last scale practised ("D major · reached 68 %")
+  and **Choose a scale**. It opens the Scales screen (top bar title "Scales"): an **Octaves** choice (1 or 2, default
+  1) and a grid of the 24 keys in two rows in circle-of-fifths order, majors C G D A E B F♯ D♭ A♭ E♭ B♭ F, minors
+  a e b f♯ c♯ g♯ e♭ b♭ f c g d. Tapping a key opens that scale's piece detail (settings card, **Start**, **Listen**).
+  Keys are 48 dp touch targets and the columns keep that size; where the 12 columns do not fit (phones), the grid
+  scrolls horizontally rather than shrinking.
+- **Progress.** Each key in the grid, for the chosen octaves, shows nothing when never practised, a ring when
+  practised, and a filled dot once a tempo ladder (R11) on it was completed on the whole scale (every measure, not a
+  section) with both hands together at a target of 100 % or more.
+- **The score.** Grand staff, the key's signature (sharps for G D A E B F♯ and e b f♯ c♯ g♯; flats for F B♭ E♭ A♭ D♭
+  and d g c f b♭ e♭), 4/4, quarter = 60, title "D major scale" or "F♯ minor scale (harmonic)" with "· 2 octaves" when
+  two. The right hand starts on the tonic from C4 to B4 on the treble staff, the left hand one octave lower on the
+  bass staff, in parallel motion. Each hand goes up the given octaves and back down in eighth notes; the last note
+  lasts to the end of its measure (1 octave: 2 measures, 2 octaves: 4). Harmonic minor raises the 7th by an
+  accidental (G♯ in a minor, F𝄪 in g♯ minor, D♮ in e♭ minor). Every note shows its finger, above for the right hand,
+  below for the left.
+- **Fingering.** From the table below. Going up, each hand uses its fingers for scale degrees 1–7 in turn, except the
+  right hand's top tonic and the left hand's bottom tonic, which use the extra finger; coming down uses the same
+  finger on each note as going up.
+
+  | Keys | Right hand, degrees 1–7 · top | Left hand, bottom · degrees 1–7 |
+  | --- | --- | --- |
+  | C G D A E, a e d g c | 1231234 · 5 | 5 · 1432132 |
+  | F, f | 1234123 · 4 | 5 · 1432132 |
+  | B, b | 1231234 · 5 | 4 · 1321432 |
+  | F♯ | 2341231 · 2 | 4 · 4321321 |
+  | D♭ | 2312341 · 2 | 3 · 3214321 |
+  | A♭, E♭, B♭ (major) | A♭ 3412312, E♭ 3123412, B♭ 4123123; top as degree 1 | 3 · 3214321 |
+  | f♯ | 3412312 · 3 | 4 · 4321321 |
+  | c♯, g♯ | 3412312 · 3 | 3 · 3214321 |
+  | e♭ | 3123412 · 3 | 2 · 2143213 |
+  | b♭ | 4123123 · 4 | 2 · 2132143 |
+
+  Fingering is shown, not graded: MIDI cannot tell fingers apart.
+- **Practice.** A scale never practised starts in tempo mode with the tempo ladder on, both hands and the whole
+  score; after that the profile's last settings for it apply, as for any piece. Everything else (hands, tempo, wait
+  mode, metronome, Listen) works as for a piece.
+- **Evenness.** The report of a tempo-mode session on a scale adds "Evenness ±18 ms": the population standard
+  deviation of the R6 offsets (ms) of all events graded on time, early or late in its finished passes together,
+  rounded half up to whole ms; it is not shown with fewer than two such events. History keeps it with the session.
+  This is the onset-evenness subset of P18; the rest of P18 (inter-onset analysis, graphs, hand synchronisation) is
+  not part of Scales.
+- **Saved.** Sessions are saved per profile like a piece's, under the scale's title, with stars (R9) and ladder
+  records (R11); they show in History, not in the Library, and Home's Continue and recent pieces list only library
+  pieces.
+- **Acceptance.** Unit tests generating all 24 keys for 1 and 2 octaves: pitches and spelling, rhythm and measures,
+  the fingering of every note for both hands, the key signatures; evenness (none, one and several events, rounding);
+  the grid marks. An E2E with the fake piano: open Scales, pick D major, play two clean passes so the ladder moves up,
+  stop, and find the evenness in the report, the session in History and a ring on D in the grid.
+
 ## Visual style
 
 - One palette and type scale for every platform, in light and dark themes, following the Principle.

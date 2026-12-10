@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
         Root.PreviewKeyUp += (_, e) => OnKey(e, down: false);
         Root.GotFocus += (_, _) => UpdateIme();
         InitZoom();
+        VisibilityChanged += (_, a) => _log.Guard("Visibility", () => OnWindowVisibility(a.Visible), ReportFailure);
         Activated += (_, a) =>
         {
             if (a.WindowActivationState == WindowActivationState.Deactivated)
@@ -193,6 +194,7 @@ public sealed partial class MainWindow : Window
             StopWaitCountIn();
             _selection.Close();
             _demo.Dispose();
+            _earPlayer?.Dispose();
             _input.Dispose();
             _metronome.Dispose();
             _loader?.Dispose();
@@ -336,6 +338,7 @@ public sealed partial class MainWindow : Window
                     {
                         Text = (unsaved.Count > 1 ? $"{unsaved.Count} practices and drill sets"
                                 : unsaved[0] is PendingDrillSave d ? $"This {TrackOf(d.Store)?.What ?? "drill"} set"
+                                : unsaved[0] is PendingEarSave ? "This Play it back set"
                                 : unsaved[0] is PendingTakeSave ? "This take" : "This practice")
                             + $" could not be saved to {string.Join(" and ", unsaved.Select(OwnerOf).Distinct())}'s history. "
                             + string.Join(" ", unsaved.Select(u => u.Error).Distinct()),
@@ -1070,7 +1073,15 @@ public sealed partial class MainWindow : Window
     {
         if (_screen == Screen.Drill)
         {
-            OnDrillPlayed(pitch, time);
+            if (_playItBack)
+            {
+                OnEarPlayed(pitch, time);
+            }
+            else
+            {
+                OnDrillPlayed(pitch, time);
+            }
+
             return;
         }
 
@@ -2032,7 +2043,29 @@ public sealed partial class MainWindow : Window
         Notice.Title = title;
         Notice.Message = message;
         Notice.ActionButton = null;
+        Notice.Content = null;
         Notice.IsOpen = true;
+    }
+
+    /// <summary>
+    /// A file of sets could not be read: the notice offers Try again (reads it again) and Back (closes the notice; the Home
+    /// card keeps Try again). A failed read is never taken for no sets, so nothing starts below the level reached.
+    /// </summary>
+    private void ShowReadFailed(string title, string why, Action retry)
+    {
+        Show(InfoBarSeverity.Warning, title, $"{why} Your sets are kept; try again in a moment.");
+        var again = new Button { Content = "Try again" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(again, "NoticeRetry");
+        again.Click += (_, _) =>
+        {
+            Notice.IsOpen = false;
+            retry();
+        };
+        var back = new Button { Content = "Back" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(back, "NoticeBack");
+        back.Click += (_, _) => Notice.IsOpen = false;
+        Notice.ActionButton = again;
+        Notice.Content = back;
     }
 
     // ---- About ----

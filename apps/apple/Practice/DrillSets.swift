@@ -1,6 +1,6 @@
 import Foundation
 
-/// One finished note reading set, as saved for its profile. `misses` counts per `DrillPrompt.label`.
+/// One finished note reading or finding keys set, as saved for its profile. `misses` counts per `DrillPrompt.label`.
 public struct DrillRecord: Equatable, Sendable {
     public var finishedAtMs: Int64
     public var answered: Int
@@ -42,13 +42,16 @@ public struct DrillRecord: Equatable, Sendable {
     }
 
     /// The Home card's line for the last set: "92 % · 1.4 s · Bass".
-    public var summaryLine: String {
-        "\(accuracyPercent) % · \(medianText) · \(DrillLevels.name(endLevel))"
+    public var summaryLine: String { summaryLine(.notes) }
+
+    /// The line for the last set of kind's drill: "95 % · 1.1 s · Naturals".
+    public func summaryLine(_ kind: DrillKind) -> String {
+        "\(accuracyPercent) % · \(medianText) · \(kind.name(endLevel))"
     }
 
     /// The level the profile's next set starts at: where its last set ended, else 1.
-    public static func startLevel(after sets: [DrillRecord]) -> Int {
-        sets.max { $0.finishedAtMs < $1.finishedAtMs }.map { DrillLevels.clamp($0.endLevel) } ?? 1
+    public static func startLevel(after sets: [DrillRecord], kind: DrillKind = .notes) -> Int {
+        sets.max { $0.finishedAtMs < $1.finishedAtMs }.map { kind.clamp($0.endLevel) } ?? 1
     }
 
     /// The sets whose misses still weigh on the next set.
@@ -64,7 +67,7 @@ public struct DrillRecord: Equatable, Sendable {
     }
 }
 
-/// `drills-<profile id>.json`: every note reading set of one profile, newest first, in the same format as
+/// `drills-<profile id>.json` (or `keys-<profile id>.json` for finding keys): every set of one drill of one profile, newest first, in the same format as
 /// Android's. Like the history and the practice settings, saves replace the whole file atomically, an unreadable
 /// file is renamed `….unreadable` (or `-N`) and never written over, and before every read and write the directory
 /// is created and `protect` is applied to it.
@@ -72,10 +75,12 @@ public struct DrillSetsFile: Sendable {
     public static let version = 1
 
     public let url: URL
+    public let kind: DrillKind
     private let protect: @Sendable (URL) throws -> Void
 
-    public init(url: URL, protect: @escaping @Sendable (URL) throws -> Void = { _ in }) {
+    public init(url: URL, kind: DrillKind = .notes, protect: @escaping @Sendable (URL) throws -> Void = { _ in }) {
         self.url = url
+        self.kind = kind
         self.protect = protect
     }
 
@@ -86,7 +91,7 @@ public struct DrillSetsFile: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         let data = try Data(contentsOf: url)
         do {
-            return try Self.decode(data)
+            return try Self.decode(data, kind: kind)
         } catch {
             let directory = url.deletingLastPathComponent()
             let existing = Set((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])
@@ -125,17 +130,17 @@ public struct DrillSetsFile: Sendable {
 
     /// The sets in `data`, newest first; throws `HistoryFileError.unreadable` if it is not a drills file of this
     /// version. A set that cannot be read is left out.
-    public static func decode(_ data: Data) throws -> [DrillRecord] {
+    public static func decode(_ data: Data, kind: DrillKind = .notes) throws -> [DrillRecord] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             (object["version"] as? NSNumber)?.intValue == version, let sets = object["sets"] as? [Any]
         else { throw HistoryFileError.unreadable }
-        return sets.compactMap(Self.record).sorted { $0.finishedAtMs > $1.finishedAtMs }
+        return sets.compactMap { Self.record($0, kind: kind) }.sorted { $0.finishedAtMs > $1.finishedAtMs }
     }
 
-    private static func record(_ value: Any) -> DrillRecord? {
+    private static func record(_ value: Any, kind: DrillKind) -> DrillRecord? {
         guard let o = value as? [String: Any] else { return nil }
         func int(_ key: String) -> Int? { (o[key] as? NSNumber)?.intValue }
-        let levels = 1...DrillLevels.max
+        let levels = 1...kind.max
         guard let finished = (o["finishedAt"] as? NSNumber)?.int64Value, let answered = int("answered"),
             let right = int("rightFirstTry"), let start = int("startLevel"), let end = int("endLevel"),
             answered >= 0, (0...answered).contains(right), levels.contains(start), levels.contains(end)
@@ -168,7 +173,7 @@ public struct DrillSetsFile: Sendable {
     }
 }
 
-/// Each profile's note reading sets in memory, read from and written to its `drills-<id>.json` (A36). Reads and
+/// Each profile's sets of one drill in memory, read from and written to its `drills-<id>.json` (A36) or `keys-<id>.json` (A37). Reads and
 /// writes run off the main actor; writes one at a time, in order. The same rules as `PracticeSettingsLedger`:
 /// - A set finished while the profile's file is still being read is added to what the read brings back.
 /// - A read that fails is tried again (on the next `load` or set). Until one succeeds, new sets are kept in
@@ -218,6 +223,12 @@ public final class DrillSetsLedger {
 
     /// Whether the profile's file has been read (or found missing).
     public func isLoaded(_ profileId: String) -> Bool { loaded.contains(profileId) }
+
+    /// The level a new set starts at; nil until the profile's file has been read, so a failed read never starts
+    /// a set as if there were no history.
+    public func startLevel(_ profileId: String, kind: DrillKind) -> Int? {
+        loaded.contains(profileId) ? DrillRecord.startLevel(after: sets(profileId: profileId), kind: kind) : nil
+    }
 
     /// Reads the profile's file unless it has been read; a read in progress is awaited, a failed one tried again.
     public func load(_ profileId: String) async {

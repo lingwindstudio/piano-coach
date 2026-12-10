@@ -15,12 +15,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,8 +28,6 @@ import io.github.lingshf.pianocoach.input.FakePiano
 import io.github.lingshf.pianocoach.input.FakePianoScripts
 import io.github.lingshf.pianocoach.input.FakeStep
 import io.github.lingshf.pianocoach.input.OutMessage
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /**
  * The note input of the shared practice fixtures bundled into debug builds (assets/fakepiano/practice).
@@ -52,7 +48,8 @@ fun fakePianoFixtures(assets: AssetManager): List<Pair<String, List<FakeStep>>> 
  * Debug panel for the simulated piano: plays the current notes (with or without a wrong note) or
  * the MIDI input of a shared fixture against the current score (its expected notes, section and
  * goal are not loaded, so results are not the fixture's), unplugs and plugs it in, and shows how
- * many notes the app sent to it. A running performance ends with its connection.
+ * many notes the app sent to it. A running performance ends with its connection, and goes on when the screen is
+ * recreated (it runs in [AppCore.playOnFakePiano]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,23 +59,9 @@ fun FakePianoPanel(piano: FakePiano, core: AppCore, modifier: Modifier = Modifie
     val connected by piano.connected.collectAsState()
     val plugged by piano.plugged.collectAsState()
     val received by piano.received.collectAsState()
-    val scope = rememberCoroutineScope()
-    var job by remember { mutableStateOf<Job?>(null) }
     var menu by remember { mutableStateOf(false) }
 
-    fun play(steps: List<FakeStep>) {
-        job?.cancel()
-        job =
-            scope.launch {
-                piano.play(steps) { step ->
-                    val view = core.practice.view.value
-                    val paused = view != null && view.paused
-                    if ((step.type == FakeStep.Type.PAUSE) != paused) core.togglePause()
-                }
-            }
-    }
-
-    LaunchedEffect(connected) { if (!connected) job?.cancel() }
+    fun play(steps: List<FakeStep>) = core.playOnFakePiano(piano, steps)
 
     Card(modifier.testTag("fakePiano")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -117,7 +100,7 @@ fun FakePianoPanel(piano: FakePiano, core: AppCore, modifier: Modifier = Modifie
                         }
                     }
                 }
-                TextButton(onClick = { job?.cancel() }) { Text("Stop") }
+                TextButton(onClick = core::stopFakePiano) { Text("Stop") }
                 TextButton(onClick = { if (plugged) piano.unplug() else piano.plugIn() }, modifier = Modifier.testTag("fakePianoPlug")) {
                     Text(if (plugged) "Unplug" else "Plug in")
                 }

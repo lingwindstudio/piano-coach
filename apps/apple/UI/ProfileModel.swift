@@ -28,6 +28,8 @@ final class ProfileModel {
     @ObservationIgnored let practiceSettings: PracticeSettingsStore
     /// Each profile's note reading sets (A36), saved beside its history.
     @ObservationIgnored let drills: DrillSetsStore
+    /// Each profile's finding keys sets (A37), kept apart from note reading.
+    @ObservationIgnored let keyDrills: DrillSetsStore
     /// The one writer of each profile's history file.
     @ObservationIgnored private var histories: [String: HistoryModel] = [:]
     /// Only the latest choice of profile is committed once its settings are read.
@@ -41,6 +43,10 @@ final class ProfileModel {
         }
         drills = DrillSetsStore { id in
             DrillSetsFile(url: store.drillsURL(for: id), protect: { try HistoryModel.excludeFromBackup($0) })
+        }
+        keyDrills = DrillSetsStore(kind: .keys) { id in
+            DrillSetsFile(
+                url: store.keysURL(for: id), kind: .keys, protect: { try HistoryModel.excludeFromBackup($0) })
         }
         Task { await load() }
     }
@@ -110,10 +116,12 @@ final class ProfileModel {
         guard profiles.contains(where: { $0.id == id }) else { return }
         let practiceSettings = practiceSettings
         let drills = drills
+        let keyDrills = keyDrills
         guard
             await selection.choose({
                 await practiceSettings.load(id)
                 await drills.load(id)
+                await keyDrills.load(id)
             })
         else { return }
         if current?.id != id {
@@ -145,7 +153,7 @@ final class ProfileModel {
         if let updated = profiles.first(where: { $0.id == current?.id }) { current = updated }
     }
 
-    /// Deletes a profile and its history. Deleting the current profile first switches to another one.
+    /// Deletes a profile, its history and its drill sets. Deleting the current profile first switches to another one.
     /// The profile's history writer (current or not) finishes its pending writes and stops first, so the
     /// deleted file is not written again. Throws `historyNotRemoved` if the profile is gone but its file
     /// could not be removed yet.
@@ -161,9 +169,12 @@ final class ProfileModel {
         // The settings and drills files are not written while the profile is deleted; if deletion fails, the
         // profile keeps its settings and sets and they are written again.
         let drills = drills
+        let keyDrills = keyDrills
         let deletion = try await practiceSettings.deleting(profileId: id) {
             try await drills.deleting(profileId: id) {
-                try await Task.detached { try store.delete(id: id) }.value
+                try await keyDrills.deleting(profileId: id) {
+                    try await Task.detached { try store.delete(id: id) }.value
+                }
             }
         }
         profiles = deletion.profiles

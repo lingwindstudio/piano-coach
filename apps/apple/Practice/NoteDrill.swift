@@ -61,27 +61,134 @@ public struct DrillNote: Hashable, Sendable {
     }
 }
 
-/// One thing to read and play: a note or a chord on one clef.
+/// One thing to read and play: a note or a chord on one clef, or (finding keys) keys named in words, with no clef.
 public struct DrillPrompt: Hashable, Sendable {
-    public let clef: DrillClef
+    /// nil for a named prompt, which is shown as text, not engraved.
+    public let clef: DrillClef?
     /// Lowest first.
     public let notes: [DrillNote]
+    /// "Two black keys · octave 3", "Every F#"; nil when the notes' names say it.
+    public let name: String?
+    /// Whether the keys go down together (a chord, a black-key group) or are found one by one in any order
+    /// ("Every" prompts), each staying found once played.
+    public let together: Bool
 
     public init(_ clef: DrillClef, _ notes: [DrillNote]) {
         precondition(!notes.isEmpty)
         self.clef = clef
         self.notes = notes.sorted { $0.midi < $1.midi }
+        name = nil
+        together = true
+    }
+
+    /// A finding keys prompt: no clef, shown by `display`.
+    public init(named name: String? = nil, _ notes: [DrillNote], together: Bool = true) {
+        precondition(!notes.isEmpty)
+        clef = nil
+        self.notes = notes.sorted { $0.midi < $1.midi }
+        self.name = name
+        self.together = together
     }
 
     public var pitches: Set<Int> { Set(notes.map(\.midi)) }
 
-    /// "C4", or a chord low to high "C4 E4 G4"; what misses are counted by.
-    public var label: String { notes.map(\.name).joined(separator: " ") }
+    /// "C4", a chord low to high "C4 E4 G4", or the name; what misses are counted by.
+    public var label: String { name ?? notes.map(\.name).joined(separator: " ") }
 
     /// Unique within the drill: C4 on the treble clef is not C4 on the bass clef.
-    public var id: String { "\(clef.rawValue):\(label)" }
+    public var id: String { "\(clef?.rawValue ?? "keys"):\(label)" }
+
+    /// The label as shown: "F♯3", "Every E♭".
+    public var display: String {
+        var out = ""
+        var previous: Character?
+        for char in label {
+            if let previous, DrillNote.steps.contains(previous), char == "#" || char == "b" {
+                out.append(char == "#" ? "♯" : "♭")
+            } else {
+                out.append(char)
+            }
+            previous = char
+        }
+        return out
+    }
 
     public var isChord: Bool { notes.count > 1 }
+}
+
+/// Which drill: note reading (`DrillLevels`) or finding keys (`KeyLevels`); each has five levels.
+public enum DrillKind: String, Sendable, CaseIterable {
+    case notes, keys
+
+    public var max: Int { self == .notes ? DrillLevels.max : KeyLevels.max }
+    public func clamp(_ level: Int) -> Int { Swift.min(Swift.max(level, 1), max) }
+    public func name(_ level: Int) -> String { self == .notes ? DrillLevels.name(level) : KeyLevels.name(level) }
+    public func new(at level: Int) -> [DrillPrompt] {
+        self == .notes ? DrillLevels.new(at: level) : KeyLevels.new(at: level)
+    }
+    public func upTo(_ level: Int) -> [DrillPrompt] {
+        self == .notes ? DrillLevels.upTo(level) : KeyLevels.upTo(level)
+    }
+}
+
+/// The five finding keys levels; each adds to those before it (docs/ux.md "Keyboard geography drill").
+public enum KeyLevels {
+    public static let max = 5
+    public static let names = ["Middle octave", "Black-key groups", "Naturals", "Sharps and flats", "Every octave"]
+    /// C2 and C6: the keys the levels range over.
+    public static let low = 36
+    public static let high = 84
+
+    public static func clamp(_ level: Int) -> Int { Swift.min(Swift.max(level, 1), max) }
+
+    public static func name(_ level: Int) -> String { names[clamp(level) - 1] }
+
+    private static func natural(_ midi: Int) -> DrillNote? {
+        let note = DrillNote.parse(DrillNote.name(ofKey: midi))!
+        return note.alter == 0 ? note : nil
+    }
+
+    private static let level1 = (60...71).compactMap(natural).map { DrillPrompt(named: nil, [$0]) }
+
+    private static let level2 = (2...5).flatMap { octave in
+        [
+            DrillPrompt(
+                named: "Two black keys · octave \(octave)", [DrillNote("C", 1, octave), DrillNote("D", 1, octave)]),
+            DrillPrompt(
+                named: "Three black keys · octave \(octave)",
+                [DrillNote("F", 1, octave), DrillNote("G", 1, octave), DrillNote("A", 1, octave)]),
+        ]
+    }
+
+    private static let level3 = (low...high).filter { !(60...71).contains($0) }.compactMap(natural)
+        .map { DrillPrompt(named: nil, [$0]) }
+
+    /// Every black key C♯2–A♯5, named once as a sharp and once as a flat.
+    private static let level4 = (low..<high).filter(DrillLevels.isBlack).flatMap { midi -> [DrillPrompt] in
+        let sharp = DrillNote.parse(DrillNote.name(ofKey: midi))!
+        let up = DrillNote.steps[(DrillNote.steps.firstIndex(of: sharp.step)! + 1) % 7]
+        return [DrillPrompt(named: nil, [sharp]), DrillPrompt(named: nil, [DrillNote(up, -1, sharp.octave)])]
+    }
+
+    /// "Every X" for the 7 naturals, 5 sharps and 5 flats: all its keys from C2 to C6, found in any order.
+    private static let level5: [DrillPrompt] = {
+        let spellings: [(Character, Int)] =
+            DrillNote.steps.map { ($0, 0) } + ["C", "D", "F", "G", "A"].map { ($0, 1) }
+            + ["D", "E", "G", "A", "B"].map { ($0, -1) }
+        return spellings.map { step, alter in
+            let notes = (1...7).map { DrillNote(step, alter, $0) }.filter { (low...high).contains($0.midi) }
+            let accidental = alter > 0 ? "#" : alter < 0 ? "b" : ""
+            return DrillPrompt(named: "Every \(step)\(accidental)", notes, together: false)
+        }
+    }()
+
+    private static let added = [level1, level2, level3, level4, level5]
+
+    /// What `level` adds.
+    public static func new(at level: Int) -> [DrillPrompt] { added[clamp(level) - 1] }
+
+    /// Everything up to and including `level`.
+    public static func upTo(_ level: Int) -> [DrillPrompt] { added.prefix(clamp(level)).flatMap { $0 } }
 }
 
 /// The five levels; each adds to the notes of the levels before it (docs/ux.md "Note reading drill").
@@ -114,7 +221,7 @@ public enum DrillLevels {
     private static let level4 = (level1 + level2 + level3).flatMap { prompt in
         let note = prompt.notes[0]
         return [1, -1].map { DrillNote(note.step, $0, note.octave) }.filter { isBlack($0.midi) }
-            .map { DrillPrompt(prompt.clef, [$0]) }
+            .map { DrillPrompt(prompt.clef!, [$0]) }
     }
 
     /// Seconds to octaves and root-position triads from each clef's naturals, at most an octave wide.
@@ -165,7 +272,7 @@ public enum DrillAnswer: Equatable, Sendable {
     case right(prompt: DrillPrompt, responseMs: Int64, firstTry: Bool, levelChange: Int)
 }
 
-/// One one-minute note reading set (docs/ux.md "Note reading drill"): chooses prompts, grades the keys played
+/// One one-minute note reading or finding keys set (docs/ux.md "Note reading drill", "Keyboard geography drill"): chooses prompts, grades the keys played
 /// and adapts the level. Deterministic for a given seed; times are the caller's clock in ms.
 ///
 /// `next()` chooses a prompt; it is not on screen until `shown(at:)`, once it has been engraved. Keys are ignored
@@ -177,6 +284,7 @@ public struct NoteDrill: Sendable {
     public static let recent = 4
     public static let missesDown = 2
 
+    public let kind: DrillKind
     public let startLevel: Int
     public let setMs: Int64
     public private(set) var level: Int
@@ -186,6 +294,8 @@ public struct NoteDrill: Sendable {
     public private(set) var answered = 0
     public private(set) var rightFirstTry = 0
     public private(set) var misses: [String: Int] = [:]
+    /// The keys of the open "Every" prompt found so far.
+    public private(set) var found: Set<Int> = []
 
     private var random: DrillRandom
     private let weakNotes: [String: Int]
@@ -214,9 +324,10 @@ public struct NoteDrill: Sendable {
     /// `weakNotes` are earlier misses per `DrillPrompt.label`; those notes come up more often.
     public init(
         startLevel: Int = 1, seed: UInt64 = UInt64.random(in: 0...UInt64.max), weakNotes: [String: Int] = [:],
-        setMs: Int64 = NoteDrill.setMs
+        setMs: Int64 = NoteDrill.setMs, kind: DrillKind = .notes
     ) {
-        self.startLevel = DrillLevels.clamp(startLevel)
+        self.kind = kind
+        self.startLevel = kind.clamp(startLevel)
         level = self.startLevel
         random = DrillRandom(seed: seed)
         self.weakNotes = weakNotes
@@ -238,6 +349,7 @@ public struct NoteDrill: Sendable {
     public mutating func next(at nowMs: Int64) -> DrillPrompt? {
         isShown = false
         down = []
+        found = []
         missedThis = false
         if isOver(at: nowMs) {
             prompt = nil
@@ -262,7 +374,7 @@ public struct NoteDrill: Sendable {
     }
 
     private mutating func choose() -> DrillPrompt {
-        let pool = level > 1 && Bool.random(using: &random) ? DrillLevels.new(at: level) : DrillLevels.upTo(level)
+        let pool = level > 1 && Bool.random(using: &random) ? kind.new(at: level) : kind.upTo(level)
         let candidates = pool.filter { $0.id != previous }
         let weights = candidates.map { 1 + 2 * Double((weakNotes[$0.label] ?? 0) + (misses[$0.label] ?? 0)) }
         var r = Double.random(in: 0..<weights.reduce(0, +), using: &random)
@@ -279,6 +391,10 @@ public struct NoteDrill: Sendable {
         guard prompt.pitches.contains(pitch) else {
             missedThis = true
             return .wrong(played: pitch)
+        }
+        if !prompt.together {
+            guard found.insert(pitch).inserted else { return .ignored }
+            return found.isSuperset(of: prompt.pitches) ? answer(prompt, at: nowMs) : .partial
         }
         down.insert(pitch)
         guard down.isSuperset(of: prompt.pitches) else { return .partial }
@@ -306,7 +422,7 @@ public struct NoteDrill: Sendable {
         }
         outcomes.append(first)
         var change = 0
-        if streak >= Self.streakUp && level < DrillLevels.max {
+        if streak >= Self.streakUp && level < kind.max {
             change = 1
         } else if outcomes.suffix(Self.recent).filter({ !$0 }).count >= Self.missesDown && level > 1 {
             change = -1
@@ -338,7 +454,9 @@ public enum DrillNotation {
     /// The xml:id of the prompt's `index`th note, lowest first, so the screen can tint it.
     public static func noteId(_ index: Int) -> String { "drill-n\(index)" }
 
+    /// Only for a prompt with a clef; named prompts are shown as text.
     public static func mei(_ prompt: DrillPrompt) -> String {
+        precondition(prompt.clef != nil, "a named prompt is not engraved")
         let clef = prompt.clef == .treble ? #"clef.shape="G" clef.line="2""# : #"clef.shape="F" clef.line="4""#
         let notes = prompt.notes.enumerated().map { index, note in
             let accid = note.alter > 0 ? #" accid="s""# : note.alter < 0 ? #" accid="f""# : ""

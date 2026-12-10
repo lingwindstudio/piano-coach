@@ -195,8 +195,13 @@ public class DemoPlayerTests
     {
         private int _offs;
         private int _ons;
+        private int _allOff;
 
         public int Offs => Volatile.Read(ref _offs);
+
+        public int AllOff => Volatile.Read(ref _allOff);
+
+        public void AllNotesOff() => Interlocked.Increment(ref _allOff);
 
         public int Ons => Volatile.Read(ref _ons);
 
@@ -360,6 +365,7 @@ public class DemoPlayerTests
         }
         Assert.False(player.Active);
         Assert.Equal(failOn ? 1 : 2, output.Offs);
+        Assert.Equal(1, output.AllOff); // sustain off and All Notes Off still go out after a failed note off (P7)
         Assert.True(await player.StartAsync(Plan(67, 5)));
     }
 }

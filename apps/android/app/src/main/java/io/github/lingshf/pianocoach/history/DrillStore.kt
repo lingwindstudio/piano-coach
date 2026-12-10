@@ -51,8 +51,8 @@ class FileDrillStore(
                     generateSequence(0) { it + 1 }
                         .map { File(file.path + if (it == 0) ".unreadable" else ".unreadable-$it") }
                         .first { !it.exists() }
-                if (!file.renameTo(aside)) throw UnreadableHistoryException("The note reading sets could not be read", false, e)
-                throw UnreadableHistoryException("The note reading sets could not be read; they were kept as ${aside.name}", true, e)
+                if (!file.renameTo(aside)) throw UnreadableHistoryException("Your sets could not be read", false, e)
+                throw UnreadableHistoryException("Your sets could not be read; they were kept as ${aside.name}", true, e)
             }
         }
 

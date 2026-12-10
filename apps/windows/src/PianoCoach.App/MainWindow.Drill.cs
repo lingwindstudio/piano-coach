@@ -66,6 +66,11 @@ public sealed partial class MainWindow
 
         public bool Loaded { get; set; }
 
+        /// <summary>The sets could not be read: Start stays off until Try again reads them (never taken for no sets).</summary>
+        public bool ReadFailed { get; set; }
+
+        public bool Reading { get; set; }
+
         public DrillStore StoreOf(ProfileStore profiles, Profile p)
         {
             if (!Stores.TryGetValue(p.Id, out var store))
@@ -94,6 +99,7 @@ public sealed partial class MainWindow
         _input.FakeDrillScript = () => FakeDrillScript(_noteDrill);
         _input.FakeKeysScript = () => FakeDrillScript(_keyDrill);
         RefreshDrillSets();
+        InitEar();
     }
 
     /// <summary>A profile was chosen: its sets of each kind are read anew.</summary>
@@ -101,14 +107,19 @@ public sealed partial class MainWindow
     {
         foreach (var track in DrillTracks)
         {
-            track.Read = [];
-            track.Loaded = false;
             _ = LoadDrillSetsAsync(track, p);
         }
+
+        _ = LoadEarSetsAsync(p);
     }
 
     private async Task LoadDrillSetsAsync(DrillTrack track, Profile p)
     {
+        track.Read = [];
+        track.Loaded = false;
+        track.ReadFailed = false;
+        track.Reading = true;
+        RefreshDrillSets();
         try
         {
             var state = await track.StoreOf(_profiles, p).LoadAsync();
@@ -130,11 +141,36 @@ public sealed partial class MainWindow
                 return;
             }
 
-            Show(InfoBarSeverity.Error, $"Could not read the {track.What} sets", ex.Message);
+            _log.Info($"{track.Title} sets could not be read: {ex.Message}");
+            track.Reading = false;
+            track.ReadFailed = true;
+            ShowReadFailed($"Could not read the {track.What} sets", ex.Message, () => RetryDrillRead(track, p));
+            RefreshDrillSets();
+            return;
         }
 
-        track.Loaded = true; // a set starts at level 1 if they could not be read
+        track.Reading = false;
+        track.Loaded = true;
         RefreshDrillSets();
+    }
+
+    private void OnDrillRetry(object sender, RoutedEventArgs e)
+    {
+        if (_profile is { } p)
+        {
+            RetryDrillRead(ReferenceEquals(sender, KeysRetry) ? _keyDrill : _noteDrill, p);
+        }
+    }
+
+    private void RetryDrillRead(DrillTrack track, Profile p)
+    {
+        if (track.Reading || !track.ReadFailed || _profile?.Id != p.Id)
+        {
+            return;
+        }
+
+        _log.Info($"{track.Title} sets are read again");
+        _ = LoadDrillSetsAsync(track, p);
     }
 
     /// <summary>The current profile's sets of a kind: those read or saved, and those finished and not written yet (still saving, or failed and waiting for closing).</summary>
@@ -144,14 +180,17 @@ public sealed partial class MainWindow
     /// <summary>The Home cards' last sets and the sets in 记录, newest first.</summary>
     private void RefreshDrillSets()
     {
-        Refresh(_noteDrill, DrillHome, DrillStart, DrillRecords);
-        Refresh(_keyDrill, KeysHome, KeysStart, KeysRecords);
+        Refresh(_noteDrill, DrillHome, DrillStart, DrillRetry, DrillRecords);
+        Refresh(_keyDrill, KeysHome, KeysStart, KeysRetry, KeysRecords);
 
-        void Refresh(DrillTrack track, TextBlock home, Button start, TextBlock records)
+        void Refresh(DrillTrack track, TextBlock home, Button start, Button retry, TextBlock records)
         {
             var sets = DrillHistory.NewestFirst(SetsOf(track)).ToList();
-            home.Text = sets.Count > 0 ? $"Last set: {DrillHistory.Brief(sets[0], track.Bank)}" : track.Fresh;
+            home.Text = track.ReadFailed ? "Your sets could not be read. Try again to start where you left off."
+                : sets.Count > 0 ? $"Last set: {DrillHistory.Brief(sets[0], track.Bank)}" : track.Fresh;
             start.IsEnabled = track.Loaded;
+            retry.Visibility = track.ReadFailed ? Visibility.Visible : Visibility.Collapsed;
+            retry.IsEnabled = !track.Reading;
             records.Text = sets.Count == 0 ? "No sets yet."
                 : string.Join("\n", sets.Take(20).Select(s => $"{s.FinishedAt.ToLocalTime():yyyy-MM-dd HH:mm}    {DrillHistory.Brief(s, track.Bank)}    {s.Answered} answered"));
         }
@@ -159,12 +198,20 @@ public sealed partial class MainWindow
 
     private void OnDrillStart(object sender, RoutedEventArgs e)
     {
-        if (sender is Button b && (b == DrillStart || b == KeysStart))
+        if (sender is Button b && (b == DrillStart || b == KeysStart || b == EarStart))
         {
             _findingKeys = b == KeysStart; // Again keeps the kind
+            _playItBack = b == EarStart;
         }
 
-        StartDrill();
+        if (_playItBack)
+        {
+            StartEar();
+        }
+        else
+        {
+            StartDrill();
+        }
     }
 
     private void OnDrillBack(object sender, RoutedEventArgs e) => GoBack();
@@ -172,12 +219,18 @@ public sealed partial class MainWindow
     private void StartDrill()
     {
         var track = Track;
+        if (!track.Loaded)
+        {
+            return; // Start is enabled only once the sets are read
+        }
+
         var level = DrillHistory.StartLevel(SetsOf(track));
         _drill = new NoteDrill(level, DrillSeed is { } seed ? new Random(seed) : null, DrillSetMs, track.Bank);
         _drillGeneration++;
         _log.Info($"{track.Title} set started at level {level}");
         DrillStaff.Visibility = Shown(!_findingKeys);
         KeysPrompt.Visibility = Shown(_findingKeys);
+        EarPrompt.Visibility = Visibility.Collapsed;
         KeysPromptText.Text = KeysCount.Text = "";
         AutomationProperties.SetName(KeysPromptText, "");
         DrillKeyboard.ShowOctaveNames = !_findingKeys; // finding keys: the keys are never named
@@ -192,7 +245,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            PageTitle.Text = track.Title;
+            PageTitle.Text = DrillTitle;
         }
 
         ShowDrillPrompt(); // the minute starts when its first prompt is drawn
@@ -417,6 +470,7 @@ public sealed partial class MainWindow
         {
             track.Read = state.Sets;
             track.Loaded = true;
+            track.ReadFailed = false;
             if (state.SetAsideAs is { } aside)
             {
                 Show(InfoBarSeverity.Warning, $"The {track.What} sets could not be read", $"They were kept as {aside} in {HistoryDir}; this set starts a new list.");
@@ -454,6 +508,7 @@ public sealed partial class MainWindow
     /// <summary>Leaving the drill screen: an unfinished set is dropped, nothing of it kept.</summary>
     private void LeaveDrill()
     {
+        LeaveEar();
         if (_drill is null)
         {
             return;

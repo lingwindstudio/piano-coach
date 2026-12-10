@@ -99,6 +99,15 @@ struct RootView: View {
         } message: {
             Text(profiles.drills.error ?? "")
         }
+        .alert(
+            "Finding keys",
+            isPresented: Binding(
+                get: { profiles.keyDrills.error != nil }, set: { if !$0 { profiles.keyDrills.error = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(profiles.keyDrills.error ?? "")
+        }
         .tint(Style.accent)
         .preferredColorScheme(appearance.colorScheme)
         .sheet(isPresented: $profiles.showProfiles) {

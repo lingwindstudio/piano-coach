@@ -96,6 +96,39 @@ final class NoteDrillUITests: XCTestCase {
         XCTAssertTrue(app.buttons["drillStart"].waitForExistence(timeout: 10))
     }
 
+    /// Past sets that can't be read are not taken for none: no set starts (not even at level 1) until Try again
+    /// reads them, and Back leaves.
+    func testUnreadPastSetsStartNoSetUntilTheyAreRead() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        // The profile's own read at launch and the drill's first read fail (one of them may be shared).
+        app.launchArguments = ["-uiTestFreshData", "YES", "-uiTestDrillReadFails", "2", "-uiTestDrillSeed", "7"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 30))
+        dismissAlert()
+        tap(app.buttons["drillStart"])
+        XCTAssertTrue(app.buttons["drillHistoryRetry"].waitForExistence(timeout: 30), "no notice for unread sets")
+        XCTAssertFalse(app.descendants(matching: .any)["drillStaff"].exists, "a set started without its history")
+        XCTAssertFalse(app.staticTexts["drillProgress"].exists, "a set started without its history")
+        snapshot("54-drill-history-unread")
+        tap(app.buttons["drillHistoryBack"])
+        XCTAssertTrue(app.buttons["drillStart"].waitForExistence(timeout: 10))
+
+        tap(app.buttons["drillStart"])
+        let staff = app.descendants(matching: .any)["drillStaff"]
+        for _ in 0..<3 where !staff.waitForExistence(timeout: 10) {
+            tap(app.buttons["drillHistoryRetry"])
+        }
+        XCTAssertTrue(staff.exists, "Try again did not start the set once the sets were read")
+        XCTAssertEqual(app.staticTexts["drillLevel"].label, "Treble")
+        XCTAssertFalse(app.buttons["drillHistoryRetry"].exists)
+    }
+
+    private func dismissAlert() {
+        let ok = app.alerts.buttons["OK"]
+        if ok.waitForExistence(timeout: 3) { ok.tap() }
+    }
+
     /// Plays the open prompt until `answered` prompts are answered; a tap while the next prompt is engraved
     /// plays nothing, so it is tried again.
     private func answer(expecting answered: Int, file: StaticString = #filePath, line: UInt = #line) {

@@ -5,6 +5,8 @@ import io.github.lingshf.pianocoach.history.MemoryHistoryStore
 import io.github.lingshf.pianocoach.history.MemoryProfileStore
 import io.github.lingshf.pianocoach.history.ProfileStore
 import io.github.lingshf.pianocoach.history.UnreadableHistoryException
+import io.github.lingshf.pianocoach.input.FakePiano
+import io.github.lingshf.pianocoach.input.FakeStep
 import io.github.lingshf.pianocoach.playback.DemoPlayer
 import io.github.lingshf.pianocoach.playback.DemoSchedule
 import io.github.lingshf.pianocoach.playback.DemoStep
@@ -50,6 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pianocoach.drill.EarDrill
 import pianocoach.drill.KeyLevels
 import pianocoach.input.KeyEvent
+import pianocoach.practice.Evenness
 import pianocoach.practice.HandsPlan
 import pianocoach.practice.HistoryEntry
 import pianocoach.practice.Hotspots
@@ -82,6 +85,8 @@ import pianocoach.score.ImportDetails
 import pianocoach.score.LibraryCatalog
 import pianocoach.score.LibraryFilter
 import pianocoach.score.PerformanceScore
+import pianocoach.score.ScaleKey
+import pianocoach.score.Scales
 import pianocoach.take.Take
 import pianocoach.take.TakeEvent
 import pianocoach.take.TakeEventKind
@@ -101,7 +106,7 @@ enum class PracticeMode { WAIT, TEMPO }
  * Where the player is (docs/ux.md "Navigation"): the top-level destinations, a piece's detail and
  * the practice screen, which is full screen; both go back to where they were opened from.
  */
-enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS, EAR }
+enum class Screen { HOME, LIBRARY, HISTORY, SETTINGS, DETAIL, PRACTICE, DRILL, KEYS, EAR, SCALES }
 
 /** The practice screen's hardware-keyboard shortcuts (docs/ux.md "Practice screen"). */
 enum class PracticeShortcut { PLAY_PAUSE, RESTART, DEMO, HANDS, PREVIOUS_SECTION, NEXT_SECTION, BACK, ZOOM_IN, ZOOM_OUT }
@@ -185,6 +190,8 @@ data class AppUiState(
     /** Bumped when History's "Practise these measures" starts practice, so History closes. */
     val historyPractised: Int = 0,
     val mode: PracticeMode = PracticeMode.WAIT,
+    /** The Scales screen's Octaves choice (ux.md "Scales"): 1 or 2. */
+    val scaleOctaves: Int = 1,
     /** Tempo mode: percent of the marked tempo (R6.1). */
     val tempoPercent: Int = 100,
     /**
@@ -331,8 +338,16 @@ class AppCore(
                 info.imported -> "imported:${info.asset}"
                 // The asset is already "private:<id>": the piece's own id, whatever folder it is read from.
                 info.isPrivate -> info.asset
+                // A generated scale (ux.md "Scales"): its asset is its id, "scale:d-major:1".
+                Scales.isScale(info.asset) -> info.asset
                 else -> "bundled:${info.asset}"
             }
+
+        /** The piece Scales opens for [key] in [octaves]. */
+        fun scaleInfo(
+            key: ScaleKey,
+            octaves: Int,
+        ) = ScoreInfo(Scales.id(key, octaves), Scales.title(key, octaves))
     }
 
     /** Where the demo plays now: the piano it started on, or [synth]. */
@@ -765,6 +780,8 @@ class AppCore(
                 while (true) {
                     val s = slot ?: break
                     s.settingsRead.await()
+                    // A scale never practised opens with its own defaults (ux.md "Scales"): its history is read first.
+                    if (Scales.isScale(info.asset)) s.loaded.await()
                     if (slot === s) break
                 }
                 if (sel != selection) return@launch
@@ -1236,6 +1253,29 @@ class AppCore(
         navigate(Screen.DETAIL)
     }
 
+    /** Scales' key grid: opens [key]'s scale in the chosen octaves as a piece; Back returns to Scales. */
+    fun openScale(key: ScaleKey) = openPiece(scaleInfo(key, _ui.value.scaleOctaves))
+
+    /** Scales' Octaves choice, 1 or 2. */
+    fun setScaleOctaves(octaves: Int) {
+        if (octaves in 1..2) _ui.update { it.copy(scaleOctaves = octaves) }
+    }
+
+    /**
+     * The evenness of the tempo report shown now (ux.md "Scales"), on a scale only: over the finished passes of the
+     * ladder session it belongs to (finished or under way), else of the one run; null for a rhythm run or with fewer
+     * than two graded events.
+     */
+    fun reportEvenness(): Int? {
+        val u = _ui.value
+        val info = u.selected ?: return null
+        val report = u.tempoReport ?: return null
+        if (!Scales.isScale(historyId(info))) return null
+        val run = if (u.ladderReport != null) lastLadder else ladderRun
+        if (run != null) return Evenness.ms(run.passes)
+        return if (tempoRhythmEvents != null) null else Evenness.ms(listOf(report))
+    }
+
     /**
      * Listen (P2, D8/R7): the practice screen playing the selected hands and section with the
      * cursor following. Tapped while the piece loads, it plays once the piece has loaded.
@@ -1517,6 +1557,33 @@ class AppCore(
         return s.section?.select(events) ?: events
     }
 
+    private var fakePerformance: Job? = null
+
+    /**
+     * Debug builds: [piano] plays [steps], replacing a performance still running. It runs in the app's scope, not the
+     * screen's, so like a real piano it goes on when the activity is recreated (a configuration change). Pause and
+     * resume steps pause and resume practice.
+     */
+    fun playOnFakePiano(
+        piano: FakePiano,
+        steps: List<FakeStep>,
+    ) {
+        fakePerformance?.cancel()
+        fakePerformance =
+            scope.launch {
+                piano.play(steps) { step ->
+                    val view = practice.view.value
+                    val paused = view != null && view.paused
+                    if ((step.type == FakeStep.Type.PAUSE) != paused) togglePause()
+                }
+            }
+    }
+
+    fun stopFakePiano() {
+        fakePerformance?.cancel()
+        fakePerformance = null
+    }
+
     fun restartPractice() {
         stopWaitCountIn()
         waitCountInPending = false
@@ -1747,16 +1814,17 @@ class AppCore(
     ) {
         val slot = slot ?: return
         val entry =
-            PracticeHistory.ladderEntry(
-                id = run.id,
-                scoreId = historyId(run.info),
-                scoreTitle = run.info.title,
-                hands = run.hands,
-                section = run.section,
-                ladder = record,
-                passes = run.passes,
-                finishedAtMs = wallClockMs(),
-            ) ?: return
+            PracticeHistory
+                .ladderEntry(
+                    id = run.id,
+                    scoreId = historyId(run.info),
+                    scoreTitle = run.info.title,
+                    hands = run.hands,
+                    section = run.section,
+                    ladder = record,
+                    passes = run.passes,
+                    finishedAtMs = wallClockMs(),
+                )?.let { e -> e.copy(evenness = if (Scales.isScale(e.scoreId)) Evenness.ms(run.passes) else null) } ?: return
         if (run.passes.size == 1) _ui.update { it.copy(bestBefore = PracticeHistory.bestStars(slot.entries, entry.scoreId)) }
         slot.entries = PracticeHistory.add(slot.entries, entry)
         slot.publish()
@@ -2427,7 +2495,7 @@ class AppCore(
                 tempoPercent,
                 report,
                 slot.entries.firstOrNull { it.id == id }?.finishedAtMs ?: wallClockMs(),
-            ) ?: return null
+            )?.let { e -> e.copy(evenness = if (!e.rhythm && Scales.isScale(e.scoreId)) Evenness.ms(listOf(report)) else null) } ?: return null
         // A rhythm run gives no stars, so it has no best to beat.
         if (id == null) _ui.update { it.copy(bestBefore = if (entry.rhythm) null else it.bestBefore) }
         if (id == null && !entry.rhythm) _ui.update { it.copy(bestBefore = PracticeHistory.bestStars(slot.entries, entry.scoreId)) }
@@ -2625,10 +2693,14 @@ class AppCore(
     ) {
         val s = slot
         val id = historyId(info)
-        val saved = s?.settings?.get(id) ?: PieceSettings()
+        val stored = s?.settings?.get(id)
+        val saved = stored ?: defaultSettings(s, id)
         val section = saved.section?.takeIf { it.select(score.events(HandSelection.BOTH)).isNotEmpty() }
+        // A scale never practised starts in tempo mode with the tempo ladder on (ux.md "Scales").
+        val firstScale = stored == null && Scales.isScale(id) && s?.entries.orEmpty().none { it.scoreId == id }
         _ui.update {
             it.copy(
+                mode = if (firstScale) PracticeMode.TEMPO else it.mode,
                 hands = saved.hands,
                 section = section,
                 tempoPercent = saved.tempoPercent,
@@ -2641,6 +2713,8 @@ class AppCore(
             )
         }
         settingsFor = s?.let { it to id }
+        // The first-use defaults are kept as the scale's own: they would turn the ladder off once it has history.
+        if (s != null && firstScale && s.settingsRead.isCompleted) keepShownSettings(s, id)
     }
 
     /** Keeps the practice settings shown now as the active profile's settings of the piece (AN31). */
@@ -2649,7 +2723,7 @@ class AppCore(
         if (s !== slot) return
         val u = _ui.value
         val now = PieceSettings(u.hands, u.section, u.tempoPercent, u.tempoLadder, u.chunks, u.handsInTurn, u.metronome)
-        if ((s.settings[id] ?: PieceSettings()) == now) return
+        if ((s.settings[id] ?: defaultSettings(s, id)) == now) return
         if (!s.settingsRead.isCompleted || s.settingsFailed) s.settingsEditedEarly += id
         keepShownSettings(s, id)
     }
@@ -2660,10 +2734,19 @@ class AppCore(
     ) {
         val u = _ui.value
         val now = PieceSettings(u.hands, u.section, u.tempoPercent, u.tempoLadder, u.chunks, u.handsInTurn, u.metronome)
-        if ((s.settings[id] ?: PieceSettings()) == now) return
-        s.settings = if (now == PieceSettings()) s.settings - id else s.settings + (id to now)
+        val unsavedScale = Scales.isScale(id) && id !in s.settings
+        if (!unsavedScale && (s.settings[id] ?: defaultSettings(s, id)) == now) return
+        // A scale's settings are always kept: its defaults change once it has been practised.
+        s.settings = if (now == PieceSettings() && !Scales.isScale(id)) s.settings - id else s.settings + (id to now)
         saveSettings(s)
     }
+
+    /** What a piece with no saved settings opens with: for a scale never practised, the tempo ladder on (ux.md "Scales"). */
+    private fun defaultSettings(
+        s: Slot?,
+        id: String,
+    ): PieceSettings =
+        if (Scales.isScale(id) && s?.entries.orEmpty().none { it.scoreId == id }) PieceSettings(tempoLadder = true) else PieceSettings()
 
     private fun loadSettings(slot: Slot) {
         scope.launch {

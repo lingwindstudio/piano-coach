@@ -69,6 +69,8 @@ fun PianoCoachScreen(
     val takes by core.takes.collectAsState()
     val drillSets by core.drill.sets.collectAsState()
     val keySets by core.keys.sets.collectAsState()
+    val drillRead by core.drill.historyRead.collectAsState()
+    val keysRead by core.keys.historyRead.collectAsState()
     val earSets by core.ear.sets.collectAsState()
 
     val context = LocalContext.current
@@ -149,6 +151,17 @@ fun PianoCoachScreen(
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp, drill = core.keys)
                     } else if (state.screen == Screen.EAR) {
                         EarScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
+                    } else if (state.screen == Screen.SCALES) {
+                        NavigationShell(Screen.HOME, rail, core::navigate) { m ->
+                            ScalesScreen(
+                                history,
+                                state.scaleOctaves,
+                                onOctaves = core::setScaleOctaves,
+                                onOpen = core::openScale,
+                                onBack = core::back,
+                                modifier = m,
+                            )
+                        }
                     } else if (state.screen == Screen.DETAIL) {
                         NavigationShell(state.detailBack, rail, core::navigate) { m ->
                             Column(m) {
@@ -233,10 +246,15 @@ fun PianoCoachScreen(
                                             modifier = body,
                                             lastDrill = drillSets.firstOrNull(),
                                             onStartDrill = core::startDrill,
+                                            drillRead = drillRead,
+                                            onRetryDrill = { core.drill.retryRead() },
                                             lastKeys = keySets.firstOrNull(),
                                             onStartKeys = core::startKeys,
+                                            keysRead = keysRead,
+                                            onRetryKeys = { core.keys.retryRead() },
                                             lastEar = earSets.firstOrNull(),
                                             onStartEar = core::startEar,
+                                            onScales = { core.navigate(Screen.SCALES) },
                                         )
                                 }
                             }
@@ -299,6 +317,7 @@ fun PianoCoachScreen(
                 }
                 state.tempoReport?.let { r ->
                     val rhythmRows = remember(r) { core.rhythmRows() }
+                    val evenness = remember(r, state.ladderReport) { core.reportEvenness() }
                     TempoReportScreen(
                         r,
                         state.ladderReport,
@@ -311,6 +330,7 @@ fun PianoCoachScreen(
                         core::dismissReport,
                         if (rhythmRows != null) ({}) else takeRow,
                         rhythmRows,
+                        evenness,
                     )
                 }
             }

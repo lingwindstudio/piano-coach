@@ -90,21 +90,11 @@ class EmulatorJourneyTest {
     private fun waitFor(
         what: String,
         timeoutMs: Long = 20_000,
-        panelClock: Boolean = false,
         condition: () -> Boolean,
     ) {
-        val start = SystemClock.uptimeMillis()
-        val end = start + timeoutMs
-        val clockStart = compose.mainClock.currentTime
+        val end = SystemClock.uptimeMillis() + timeoutMs
         while (!condition()) {
             if (SystemClock.uptimeMillis() > end) throw AssertionError("Timed out after $timeoutMs ms waiting for: $what")
-            // The fake piano panel plays in the composition's scope, whose delays follow the compose
-            // test clock rather than wall time; while a panel performance runs that clock keeps up with
-            // wall time (AN38: a fixed step per poll played slower than real time, slower still on a busy emulator).
-            if (panelClock) {
-                val behind = clockStart + (SystemClock.uptimeMillis() - start) - compose.mainClock.currentTime
-                if (behind > 0) compose.mainClock.advanceTimeBy(behind)
-            }
             compose.waitForIdle()
             SystemClock.sleep(50)
         }
@@ -317,14 +307,16 @@ class EmulatorJourneyTest {
 
         openPianoSheet()
         compose.onNodeWithText("Play with a mistake").performScrollTo().performClick()
-        waitFor("first pass played", 30_000, panelClock = true) {
+        // Soon after boot the emulator reconfigures its keyboards, recreating the activity; the performance goes on.
+        compose.activityRule.scenario.recreate()
+        waitFor("first pass played", 30_000) {
             vm.practice.view.value!!
                 .passNumber >= 2
         }
         shot("emu-wait-1-after-mistake-pass")
 
         compose.onNodeWithTag("fakePianoPlay").performScrollTo().performClick()
-        waitFor("report after the clean pass", 30_000, panelClock = true) { vm.ui.value.report != null }
+        waitFor("report after the clean pass", 30_000) { vm.ui.value.report != null }
         val report = vm.ui.value.report!!
         assertEquals(listOf(1 to false, 0 to true), report.passes.map { it.wrongNotes to it.clean })
         assertTrue(
@@ -385,7 +377,7 @@ class EmulatorJourneyTest {
 
             openPianoSheet()
             compose.onNodeWithTag("fakePianoPlay").performScrollTo().performClick()
-            waitFor("report after a clean pass", 60_000, panelClock = true) { vm.ui.value.report != null }
+            waitFor("report after a clean pass", 60_000) { vm.ui.value.report != null }
             compose.onNodeWithTag("report").assertIsDisplayed()
             compose.onNodeWithTag("stars-3").assertIsDisplayed()
             compose.onNodeWithTag("newBest").assertIsDisplayed()
@@ -961,7 +953,7 @@ class EmulatorJourneyTest {
         connectFakePiano()
         openPianoSheet()
         compose.onNodeWithTag("fakePianoPlay").performScrollTo().performClick()
-        waitFor("report after the pass", 30_000, panelClock = true) { vm.ui.value.report != null }
+        waitFor("report after the pass", 30_000) { vm.ui.value.report != null }
         runCatching {
             waitFor("the pass is a take") {
                 val id = vm.ui.value.lastTakeId

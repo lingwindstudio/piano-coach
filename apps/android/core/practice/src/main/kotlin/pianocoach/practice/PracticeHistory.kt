@@ -58,6 +58,8 @@ data class HistoryEntry(
     val handsInTurn: HandsRecord? = null,
     /** A rhythm practice run (ux.md "Rhythm practice"): no stars, no measure mistakes, not a section best. */
     val rhythm: Boolean = false,
+    /** A tempo-mode session on a scale (ux.md "Scales"): its evenness in ms, else null. */
+    val evenness: Int? = null,
 ) {
     val tempo: Boolean get() = tempoPercent != null
 }
@@ -327,6 +329,7 @@ object PracticeHistory {
                     e.chunks?.let { "chunks" to chunksJson(it) },
                     e.handsInTurn?.let { "handsInTurn" to handsJson(it) },
                     ("rhythm" to JsonPrimitive(true)).takeIf { e.rhythm },
+                    e.evenness?.let { "evenness" to JsonPrimitive(it) },
                 ),
         )
 
@@ -366,6 +369,7 @@ object PracticeHistory {
             chunks = o["chunks"]?.takeIf { it != JsonNull }?.let { chunksFromJson(it.jsonObject) },
             handsInTurn = o["handsInTurn"]?.takeIf { it != JsonNull }?.let { handsFromJson(it.jsonObject) },
             rhythm = o["rhythm"]?.jsonPrimitive?.boolean ?: false,
+            evenness = o["evenness"]?.jsonPrimitive?.int,
         )
     }
 
