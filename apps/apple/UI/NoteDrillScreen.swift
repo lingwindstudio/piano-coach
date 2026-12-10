@@ -246,8 +246,8 @@ struct NoteDrillScreen: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("keysFound")
         }
-        .id(token)
-        .onAppear { drawn(prompt, token: token) }
+        // Runs once on screen and again for each new prompt; onAppear alone can miss a prompt replaced in place.
+        .task(id: token) { drawn(prompt, token: token) }
     }
 
     // MARK: - Summary
@@ -400,7 +400,7 @@ struct NoteDrillScreen: View {
         }
     }
 
-    /// The finding keys prompt prompt is on screen: its keys and time count from now; the first starts the minute.
+    /// The finding keys prompt is on screen: its keys and time count from now; the first starts the minute.
     private func drawn(_ prompt: DrillPrompt, token: Int) {
         guard token == promptToken, drill?.prompt == prompt, drill?.isShown == false else { return }
         nowMs = Self.clockMs()
