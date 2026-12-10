@@ -31,6 +31,7 @@ import pianocoach.score.PlayedMeasure
 import pianocoach.score.PreparedScore
 import pianocoach.score.PrivateLibrary
 import pianocoach.score.RendererXml
+import pianocoach.score.Scales
 import pianocoach.score.ScoreImport
 import pianocoach.score.ScoreRejectedException
 import pianocoach.score.TempoPoint
@@ -643,7 +644,7 @@ class ScoreEngine(
         when {
             info.imported -> importedFile(info).readText()
             info.isPrivate -> readPrivate(info)
-            else -> readBundled(info.asset)
+            else -> Scales.parseId(info.asset)?.let { (key, octaves) -> Scales.musicXml(key, octaves) } ?: readBundled(info.asset)
         }
 
     private fun loadInto(

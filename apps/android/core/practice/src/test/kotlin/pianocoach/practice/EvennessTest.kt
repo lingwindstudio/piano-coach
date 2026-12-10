@@ -3,6 +3,7 @@ package pianocoach.practice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import pianocoach.score.HandSelection
 
 class EvennessTest {
     private fun pass(
@@ -54,6 +55,14 @@ class EvennessTest {
     fun aStoppedPassIsLeftOut() {
         assertEquals(10, Evenness.ms(listOf(pass(-10.0, 10.0), pass(500.0, -500.0, finished = false))))
         assertNull(Evenness.ms(listOf(pass(5.0), pass(-90.0, 90.0, finished = false))))
+    }
+
+    @Test
+    fun historyKeepsTheEvennessOnlyWhenThereIsOne() {
+        val e = HistoryEntry("a", "scale:d-major:1", "D major scale", HandSelection.BOTH, null, 1, 1, 1, true, 1.0, 0, 0, 1000, evenness = 18)
+        val json = PracticeHistory.encode(listOf(e, e.copy(id = "b", evenness = null)))
+        assertEquals(1, Regex("\"evenness\"").findAll(json).count())
+        assertEquals(listOf(18, null), PracticeHistory.decode(json).map { it.evenness })
     }
 
     @Test

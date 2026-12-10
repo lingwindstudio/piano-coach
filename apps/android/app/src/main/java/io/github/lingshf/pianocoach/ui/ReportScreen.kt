@@ -79,6 +79,8 @@ fun TempoReportScreen(
     onClose: () -> Unit,
     takeRow: @Composable () -> Unit = {},
     rhythm: List<RhythmMeasure>? = null,
+    /** A scale's evenness in ms (ux.md "Scales"), else null. */
+    evenness: Int? = null,
 ) {
     val title =
         when {
@@ -94,6 +96,7 @@ fun TempoReportScreen(
             Text(ladder.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ladderReached"))
             Text("Last pass", style = MaterialTheme.typography.labelLarge)
         }
+        evenness?.let { Text("Evenness ±$it ms", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("evenness")) }
         if (rhythm != null) RhythmReportBody(report, rhythm) else TempoReportBody(report)
     }
 }

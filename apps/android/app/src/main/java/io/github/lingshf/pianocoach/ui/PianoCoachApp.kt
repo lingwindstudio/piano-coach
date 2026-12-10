@@ -149,6 +149,17 @@ fun PianoCoachScreen(
                         DrillScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp, drill = core.keys)
                     } else if (state.screen == Screen.EAR) {
                         EarScreen(core, connection, wide = wide, compactHeight = maxHeight < 480.dp)
+                    } else if (state.screen == Screen.SCALES) {
+                        NavigationShell(Screen.HOME, rail, core::navigate) { m ->
+                            ScalesScreen(
+                                history,
+                                state.scaleOctaves,
+                                onOctaves = core::setScaleOctaves,
+                                onOpen = core::openScale,
+                                onBack = core::back,
+                                modifier = m,
+                            )
+                        }
                     } else if (state.screen == Screen.DETAIL) {
                         NavigationShell(state.detailBack, rail, core::navigate) { m ->
                             Column(m) {
@@ -237,6 +248,7 @@ fun PianoCoachScreen(
                                             onStartKeys = core::startKeys,
                                             lastEar = earSets.firstOrNull(),
                                             onStartEar = core::startEar,
+                                            onScales = { core.navigate(Screen.SCALES) },
                                         )
                                 }
                             }
@@ -299,6 +311,7 @@ fun PianoCoachScreen(
                 }
                 state.tempoReport?.let { r ->
                     val rhythmRows = remember(r) { core.rhythmRows() }
+                    val evenness = remember(r, state.ladderReport) { core.reportEvenness() }
                     TempoReportScreen(
                         r,
                         state.ladderReport,
@@ -311,6 +324,7 @@ fun PianoCoachScreen(
                         core::dismissReport,
                         if (rhythmRows != null) ({}) else takeRow,
                         rhythmRows,
+                        evenness,
                     )
                 }
             }

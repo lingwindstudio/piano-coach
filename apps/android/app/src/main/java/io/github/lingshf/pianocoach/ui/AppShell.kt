@@ -77,6 +77,7 @@ import pianocoach.practice.PracticeDays
 import pianocoach.profile.Profile
 import pianocoach.profile.Profiles
 import pianocoach.score.FingeringDisplay
+import pianocoach.score.Scales
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -354,7 +355,9 @@ fun continuePiece(
     selected: ScoreInfo?,
 ): ScoreInfo? {
     val byId = scores.associateBy { AppCore.historyId(it) }
-    return history.maxByOrNull { it.finishedAtMs }?.let { byId[it.scoreId] } ?: selected
+    // Only library pieces: a scale practised last is not Continue (ux.md "Scales").
+    return history.filter { it.scoreId in byId }.maxByOrNull { it.finishedAtMs }?.let { byId[it.scoreId] }
+        ?: selected?.takeUnless { Scales.isScale(it.asset) }
 }
 
 /** Pieces practised most recently first, each once. */
@@ -390,6 +393,7 @@ fun HomeScreen(
     onStartKeys: (() -> Unit)? = null,
     lastEar: EarRecord? = null,
     onStartEar: (() -> Unit)? = null,
+    onScales: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
     val recent = remember(scores, history) { recentPieces(scores, history) }
@@ -442,6 +446,7 @@ fun HomeScreen(
         onStartDrill?.let { DrillCard(lastDrill, it) }
         onStartKeys?.let { DrillCard(lastKeys, it, keys = true) }
         onStartEar?.let { EarCard(lastEar, it) }
+        onScales?.let { ScalesCard(remember(history) { ScaleProgress.lastLine(history) }, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)
             Card(Modifier.fillMaxWidth()) {

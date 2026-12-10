@@ -46,6 +46,7 @@ import io.github.lingshf.pianocoach.score.ScoreInfo
 import pianocoach.practice.HistoryEntry
 import pianocoach.practice.TempoSession
 import pianocoach.score.HandSelection
+import pianocoach.score.Scales
 
 /** The tempo presets on the settings card (docs/ux.md "Practice settings"). */
 val TempoPresets = listOf(50, 75, 90, 100)
@@ -116,7 +117,8 @@ fun PieceDetailScreen(
         val facts = @Composable { m: Modifier ->
             Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column { BothTitles(info, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall, chinese) }
-                PieceFacts(info, state.library, Modifier.testTag("detail-facts"))
+                // A scale is generated, not a library piece: it has no library facts (ux.md "Scales").
+                if (!Scales.isScale(info.asset)) PieceFacts(info, state.library, Modifier.testTag("detail-facts"))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Best ", style = MaterialTheme.typography.bodyMedium)
                     if (best == null) Text("not practised yet", style = MaterialTheme.typography.bodyMedium) else StarsRow(best, size = 18)
