@@ -231,8 +231,11 @@
                         <TextBlock Text="Note reading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock x:Name="DrillHome" AutomationProperties.AutomationId="DrillHome" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button x:Name="DrillStart" AutomationProperties.AutomationId="DrillStart" Grid.Column="1" VerticalAlignment="Center" Content="Start a set"
-                            Click="OnDrillStart" IsEnabled="False" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="DrillRetry" AutomationProperties.AutomationId="DrillRetry" AutomationProperties.Name="Read the note reading sets again"
+                                Content="Try again" Click="OnDrillRetry" Visibility="Collapsed" />
+                        <Button x:Name="DrillStart" AutomationProperties.AutomationId="DrillStart" Content="Start a set" Click="OnDrillStart" IsEnabled="False" />
+                    </StackPanel>
                 </Grid>
             </Border>
             <!-- The keyboard geography drill (docs/ux.md, P4). -->
@@ -246,8 +249,12 @@
                         <TextBlock Text="Finding keys" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock x:Name="KeysHome" AutomationProperties.AutomationId="KeysHome" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button x:Name="KeysStart" AutomationProperties.AutomationId="KeysStart" AutomationProperties.Name="Start a finding keys set" Grid.Column="1"
-                            VerticalAlignment="Center" Content="Start a set" Click="OnDrillStart" IsEnabled="False" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="KeysRetry" AutomationProperties.AutomationId="KeysRetry" AutomationProperties.Name="Read the finding keys sets again"
+                                Content="Try again" Click="OnDrillRetry" Visibility="Collapsed" />
+                        <Button x:Name="KeysStart" AutomationProperties.AutomationId="KeysStart" AutomationProperties.Name="Start a finding keys set"
+                                Content="Start a set" Click="OnDrillStart" IsEnabled="False" />
+                    </StackPanel>
                 </Grid>
             </Border>
             <!-- Ear basics, Play it back (docs/ux.md "Play it back", P7). -->
