@@ -58,6 +58,7 @@ struct PieceDetailView: View {
                 }
             }
             PracticeSettingsCard(settings: settings, score: preview)
+            TakesSection(file: file)
         }
         .navigationTitle(file.title)
         .navigationBarTitleDisplayMode(.inline)

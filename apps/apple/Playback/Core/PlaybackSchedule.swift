@@ -85,6 +85,18 @@ public struct PlaybackSchedule: Sendable {
         pedals = controls.pedals
     }
 
+    /// A schedule made of its parts, e.g. a take's (`TakePlayback`).
+    public init(
+        notes: [ScheduledNote], pedals: [PedalChange], frames: [HighlightFrame], measures: [MeasureMark],
+        durationMs: Double
+    ) {
+        self.notes = notes.sorted { ($0.startMs, $0.pitch) < ($1.startMs, $1.pitch) }
+        self.pedals = pedals
+        self.frames = frames
+        self.measures = measures
+        self.durationMs = durationMs
+    }
+
     /// Share of the written length a note sounds: staccato half, staccatissimo and spiccato a quarter.
     static let lengthFactors: [String: Double] = ["stacc": 0.5, "stacciss": 0.25, "spicc": 0.25]
     /// Velocity added by an accent or marcato.

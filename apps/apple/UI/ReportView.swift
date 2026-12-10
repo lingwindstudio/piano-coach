@@ -16,6 +16,7 @@ struct ReportView: View {
             List {
                 ReportSummarySection(
                     stars: Stars.of(report), best: best, elapsedMs: report.elapsedMs, accuracy: report.accuracy)
+                ReportTakeSection(actions: completion.take) { action in finish(action) }
                 MostMistakesSection(focus: completion.focus) { target in finish { completion.practise(target) } }
                 SwiftUI.Section("Details") {
                     LabeledContent("Events completed", value: "\(report.completedEvents)")

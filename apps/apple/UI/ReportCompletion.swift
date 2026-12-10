@@ -12,6 +12,64 @@ struct ReportCompletion {
     var back: () -> Void
     /// A new session on the hotspot section, with the hands R10.7 chose.
     var practise: (Hotspots.Target) -> Void
+    /// The last pass's take (P17): Play my take, Compare and Keep; `nil` where nothing was recorded.
+    var take: ReportTakeActions? = nil
+}
+
+/// The report's quiet take row (docs/ux.md "Record and compare").
+struct ReportTakeActions {
+    /// The last pass's take (`latest`) once sealed, and whether it is still sealing.
+    var capture: TakeCapture
+    /// Whether the saved take is kept (read from the profile's takes).
+    var isKept: (Take) -> Bool
+    var play: (Take) -> Void
+    var compare: (Take) -> Void
+    var keep: (Take, Bool) -> Void
+}
+
+/// "Your take": Play my take and Compare close the report and play on the score; ★ Keep keeps it.
+struct ReportTakeSection: View {
+    let actions: ReportTakeActions?
+    /// Closes the report, then runs the action.
+    let finish: (@escaping () -> Void) -> Void
+
+    var body: some View {
+        if let actions, actions.capture.latest != nil || actions.capture.sealing {
+            SwiftUI.Section("Your take") {
+                if let take = actions.capture.latest {
+                    let kept = actions.isKept(take)
+                    HStack(spacing: 16) {
+                        Button {
+                            finish { actions.play(take) }
+                        } label: {
+                            Label("Play my take", systemImage: "play.circle")
+                        }
+                        .accessibilityIdentifier("reportPlayTake")
+                        Button {
+                            finish { actions.compare(take) }
+                        } label: {
+                            Label("Compare", systemImage: "rectangle.split.2x1")
+                        }
+                        .accessibilityIdentifier("reportCompareTake")
+                        Spacer(minLength: 0)
+                        Button {
+                            actions.keep(take, !kept)
+                        } label: {
+                            Label(kept ? "Kept" : "Keep", systemImage: kept ? "star.fill" : "star")
+                        }
+                        .accessibilityIdentifier("reportKeepTake")
+                        .accessibilityValue(kept ? Text("Kept") : Text("Not kept"))
+                    }
+                    .buttonStyle(.borderless)
+                    .labelStyle(.titleAndIcon)
+                } else {
+                    Label("Saving your take…", systemImage: "waveform")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("reportTakeSaving")
+                }
+            }
+        }
+    }
 }
 
 /// "Most mistakes" (R10's hotspots) and its "Practise these measures" button: the report's latest view, or the

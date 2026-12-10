@@ -24,6 +24,10 @@ final class DemoPlayer {
     var speed: Double = 1.0 {
         didSet { rebase() }
     }
+    /// Plays at this rate instead of `speed` while set: a take plays as it was recorded (P17).
+    var fixedRate: Double? {
+        didSet { rebase() }
+    }
 
     @ObservationIgnored private var cursor: DemoCursor?
     @ObservationIgnored private var output: NoteOutput?
@@ -98,7 +102,7 @@ final class DemoPlayer {
         guard state == .playing, cursor != nil else {
             return
         }
-        let elapsed = (ProcessInfo.processInfo.systemUptime - anchorUptime) * 1000 * speed
+        let elapsed = (ProcessInfo.processInfo.systemUptime - anchorUptime) * 1000 * (fixedRate ?? speed)
         apply(cursor?.advance(to: anchorPositionMs + elapsed) ?? [])
         positionMs = cursor?.positionMs ?? 0
         updateHighlight()

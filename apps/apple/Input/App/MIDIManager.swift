@@ -43,6 +43,8 @@ final class MIDIManager {
     /// arrival receipt `inputTimeline` stamped in the CoreMIDI callback before decoding and the
     /// main-thread hop. Only queue the notes here; grade them in `onDelivered`.
     @ObservationIgnored var onNotes: (([NoteMessage], InputTimeline.Receipt) -> Void)?
+    /// Sustain pedal values (CC64) from the connected piano, for recording takes.
+    @ObservationIgnored var onPedal: ((UInt8) -> Void)?
     /// Called on the main actor once each callback's receipt is released (also for empty or ignored
     /// callbacks), so queued notes can be graded.
     @ObservationIgnored var onDelivered: (() -> Void)?
@@ -88,7 +90,9 @@ final class MIDIManager {
         let inputStatus = MIDIInputPortCreateWithProtocol(client, "Input" as CFString, ._1_0, &inputPort) {
             @Sendable [weak self] list, refCon in
             let receipt = inputTimeline.receive()
-            let messages = Self.decode(list)
+            let words = Self.words(list)
+            let messages = MIDIDecoder.decode(words: words)
+            let pedals = MIDIDecoder.sustain(words: words)
             let source = Int(bitPattern: refCon)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -96,8 +100,10 @@ final class MIDIManager {
                     inputTimeline.deliver(
                         receipt,
                         enqueue: {
-                            guard let self, !messages.isEmpty, self.gate.accepts(tag: source) else { return }
-                            self.onNotes?(messages, receipt)
+                            guard let self, !messages.isEmpty || !pedals.isEmpty, self.gate.accepts(tag: source)
+                            else { return }
+                            for value in pedals { self.onPedal?(value) }
+                            if !messages.isEmpty { self.onNotes?(messages, receipt) }
                         },
                         completed: { self?.onDelivered?() })
                 }

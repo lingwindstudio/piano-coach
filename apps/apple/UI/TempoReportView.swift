@@ -27,6 +27,7 @@ struct TempoReportView: View {
                 ReportSummarySection(
                     stars: Stars.of(report), best: best, elapsedMs: Int64(report.elapsedMs),
                     accuracy: report.accuracy)
+                ReportTakeSection(actions: completion.take) { action in finish(action) }
                 MostMistakesSection(focus: completion.focus) { target in finish { completion.practise(target) } }
                 SwiftUI.Section("Details") {
                     LabeledContent("Events played", value: "\(report.completedEvents) of \(report.totalEvents)")

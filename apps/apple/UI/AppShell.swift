@@ -27,9 +27,11 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
     }
 }
 
-/// How the practice screen opens: ready to start, starting a pass, or playing the demo.
+/// How the practice screen opens: ready to start, starting a pass, playing the demo, or playing one of the piece's
+/// takes (P17), then the demo after it when comparing.
 enum PracticeLaunch: Hashable {
     case ready, start, listen
+    case take(id: String, compare: Bool)
 }
 
 /// A screen opened on top of a destination: a piece's detail, or its practice screen.

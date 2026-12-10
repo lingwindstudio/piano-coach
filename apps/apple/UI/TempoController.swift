@@ -29,6 +29,9 @@ final class TempoController {
     private(set) var pausedForDeviceLoss = false
     /// Song time of the last clock tick, for the beat display.
     private(set) var songMs = 0.0
+    /// When the running pass started (`timeline` time), set anew by every start, restart and ladder pass; its events
+    /// are due `session.due` after it. Takes are timed from it (P17).
+    private(set) var runStartedAtMs: Int64?
     /// Report frozen when the player ends early.
     private(set) var endedReport: TempoReport?
 
@@ -243,6 +246,7 @@ final class TempoController {
     func stop() {
         stopClock()
         input = nil
+        runStartedAtMs = nil
         lastResult = nil
         pausedForDeviceLoss = false
         songMs = 0
@@ -258,7 +262,9 @@ final class TempoController {
         clickAudioFailed = !clicks.start()
         clickFailureReason = clicks.failureReason
         input?.clear()
-        input?.session.start(atMs: timeline.now())
+        let now = timeline.now()
+        input?.session.start(atMs: now)
+        runStartedAtMs = now
         runClock()
     }
 

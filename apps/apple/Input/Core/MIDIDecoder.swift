@@ -55,6 +55,27 @@ public enum MIDIDecoder {
         return entries
     }
 
+    /// The sustain pedal (control change 64) values in a sequence of UMP words, in order, as
+    /// 7-bit values (a MIDI 2.0 32-bit value is scaled down). Takes record these.
+    public static func sustain(words: [UInt32]) -> [UInt8] {
+        var values: [UInt8] = []
+        var index = 0
+        while index < words.count {
+            let count = packetWordCount(words[index])
+            let packet = Array(words[index..<min(index + count, words.count)])
+            let type = packet[0] >> 28
+            if (packet[0] >> 20) & 0xF == 0xB, (packet[0] >> 8) & 0x7F == 64 {
+                if type == 0x2 {
+                    values.append(UInt8(packet[0] & 0x7F))
+                } else if type == 0x4, packet.count >= 2 {
+                    values.append(UInt8(packet[1] >> 25))
+                }
+            }
+            index += count
+        }
+        return values
+    }
+
     /// Decodes one UMP: MIDI 1.0 channel voice (type 0x2) or MIDI 2.0 channel voice (type 0x4).
     public static func decode(packet: [UInt32]) -> NoteMessage? {
         guard let first = packet.first else { return nil }

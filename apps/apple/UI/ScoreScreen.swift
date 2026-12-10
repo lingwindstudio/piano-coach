@@ -104,6 +104,15 @@ struct ScoreScreen: View {
     @State private var unplayableNotice: String?
     /// The reported session's hotspot measures (MEI ids), tinted beside its report until practice starts (R10.6).
     @State private var hotspotTint: Set<String> = []
+    /// Records each pass as a take (P17).
+    @State private var capture = TakeCapture()
+    /// The take the demo transport plays instead of the demo, and where its demo starts when comparing.
+    @State private var takeRun: TakeRun?
+
+    private struct TakeRun: Equatable {
+        var take: Take
+        var demoFromMs: Double?
+    }
 
     /// How long a demo notice stays before it hides itself.
     private static let noticeDuration = Duration.seconds(12)
@@ -122,7 +131,10 @@ struct ScoreScreen: View {
                     expected: mode == .practice
                         ? (tempo.isActive ? tempo.expectedPitches : practice.expectedPitches) : [],
                     onPress: keyboardPressed,
-                    onRelease: { sampler.noteOff(pitch: $0) }
+                    onRelease: { pitch in
+                        sampler.noteOff(pitch: pitch)
+                        capture.noteOff(monotonicMilliseconds(), pitch: pitch)
+                    }
                 )
                 .frame(height: 150)
                 .background(.bar)
@@ -136,6 +148,7 @@ struct ScoreScreen: View {
         .onChange(of: mode) { _, newMode in
             if newMode == .practice {
                 demo.stop()
+                endTakePlayback()
             } else {
                 practice.pause()
                 tempo.pause()
@@ -198,6 +211,7 @@ struct ScoreScreen: View {
         }
         .onChange(of: tempo.session?.isFinished) { _, finished in
             guard finished == true else { return }
+            capture.endPass(monotonicMilliseconds(), accuracy: tempo.liveReport?.accuracy)
             if tempo.ladder != nil {
                 // The next pass starts at once (R11.2); the session is saved when the ladder finishes.
                 guard !tempo.finishLadderPass() else { return }
@@ -206,6 +220,18 @@ struct ScoreScreen: View {
                 saveTempoHistory()
             }
             showTempoReport = true
+        }
+        .onChange(of: tempo.runStartedAtMs) { _, startedAt in
+            // A tempo run (each ladder pass too) is a pass from its first event's due time.
+            guard let startedAt, let session = tempo.session, let first = session.due.first,
+                let pass = takePass(
+                    hands: started?.context.hands ?? practice.hands, section: session.section,
+                    tempoPercent: session.tempoPercent)
+            else { return }
+            capture.startPass(startedAt + Int64(first.rounded()), pass, event: tempo.currentEvent)
+        }
+        .onChange(of: tempo.session?.nextEventIndex) { _, _ in
+            capture.cursor(monotonicMilliseconds(), event: tempo.currentEvent)
         }
         .onChange(of: midi.connection) { _, connection in
             // A script belongs to the input it was started on.
@@ -219,6 +245,7 @@ struct ScoreScreen: View {
         .onAppear {
             applySettings()
             attachMIDI()
+            capture.save = { [takes = profiles.takes] take, profileId in takes.add(take, profileId: profileId) }
         }
         .onChange(of: currentSettings) { _, settings in
             guard settingsApplied else { return }
@@ -232,7 +259,9 @@ struct ScoreScreen: View {
             demo.stop()
             saveRunningLadder()
             tempo.stop()
+            capture.close()
             midi.onNotes = nil
+            midi.onPedal = nil
             midi.onDelivered = nil
             midi.onConnectionLost = nil
             fakePiano.onControl = nil
@@ -468,6 +497,16 @@ struct ScoreScreen: View {
     /// permanent panel.
     private var banners: some View {
         VStack(spacing: 8) {
+            if let takeLabel {
+                PracticeBanner(
+                    text: takeLabel, systemImage: "waveform", tint: .accentColor, identifier: "takePlaybackLabel"
+                ) {
+                    Button("Done") { mode = .practice }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("takePlaybackDone")
+                }
+                .transition(bannerTransition)
+            }
             if let disconnect = disconnectNotice {
                 PracticeBanner(text: disconnect, systemImage: "cable.connector.slash", tint: Style.tryAgain) {
                     Button("Reconnect") { showDevices = true }
@@ -541,7 +580,7 @@ struct ScoreScreen: View {
 
     /// Whether any banner shows; with none the strip above the score takes no room.
     private var hasBanners: Bool {
-        disconnectNotice != nil
+        takeLabel != nil || disconnectNotice != nil
             || (mode == .practice && (tempo.enabled ? tempo.setupError : practice.setupError) != nil)
             || (mode == .practice && clickAudioError != nil) || fingering.warning != nil || renderError != nil
             || (mode == .demo && demoNotice.map { $0.text != dismissedNotice } == true)
@@ -555,7 +594,7 @@ struct ScoreScreen: View {
     /// What the banners say, so their changes animate.
     private var bannerSignature: [String] {
         [
-            disconnectNotice ?? "", renderError ?? "", demoNotice?.text ?? "", dismissedNotice ?? "",
+            takeLabel ?? "", disconnectNotice ?? "", renderError ?? "", demoNotice?.text ?? "", dismissedNotice ?? "",
             "\(midi.health.unreleased.count) \(midi.health.cleanupFailures.count)",
             practice.setupError ?? "", tempo.setupError ?? "", clickAudioError ?? "", fingering.warning ?? "",
         ]
@@ -1167,6 +1206,7 @@ struct ScoreScreen: View {
     /// Restart begins the pass again; with changed settings, or after a finished tempo ladder, it starts a new
     /// session.
     private func restartPractice() {
+        capture.newRun()
         if settingsChanged || tempo.ladder?.finished == true {
             startPractice()
         } else if tempo.isActive {
@@ -1183,6 +1223,12 @@ struct ScoreScreen: View {
         switch launch {
         case .ready, .listen: break
         case .start: startPractice()
+        case .take(let id, let compare):
+            if let take = profiles.takes.takes(profileId: profiles.current?.id, scoreId: file.id)?.first(where: {
+                $0.id == id
+            }) {
+                playTake(take, compare: compare)
+            }
         }
         if listenQueued, mode == .demo {
             listenQueued = false
@@ -1202,7 +1248,7 @@ struct ScoreScreen: View {
 
     /// The demo of the chosen hands, only the section's measures when one is set.
     private func loadDemo() {
-        guard let score else { return }
+        guard let score, takeRun == nil else { return }
         let schedule = PlaybackSchedule(
             timemap: score.timemap, mei: score.mei, pitches: score.pitches, hands: practice.hands)
         let range = schedule.listenRange(of: practice.section, measureNumbers: score.mei.measureNumberByID)
@@ -1274,6 +1320,54 @@ struct ScoreScreen: View {
         demo.play(through: output)
     }
 
+    /// Plays a take through the demo's output with the cursor following its recorded moves; comparing, the demo of
+    /// the same section and hands follows at the take's tempo after a short pause (P17). Keys played meanwhile are not
+    /// graded: the screen is in demo mode.
+    private func playTake(_ take: Take, compare: Bool) {
+        guard let score else { return }
+        let events = score.events(for: take.hands)
+        var compareDemo: TakePlayback.Demo?
+        if compare {
+            let schedule = PlaybackSchedule(
+                timemap: score.timemap, mei: score.mei, pitches: score.pitches, hands: take.hands)
+            let range = schedule.listenRange(of: take.section, measureNumbers: score.mei.measureNumberByID)
+            compareDemo = TakePlayback.Demo(
+                schedule: schedule, span: range.span, speed: Double(take.tempoPercent ?? 100) / 100)
+        }
+        let plan = TakePlayback.plan(
+            take,
+            cursor: { index in
+                guard events.indices.contains(index) else { return nil }
+                let event = events[index]
+                return (event.noteIDs, score.measureIDs(numbered: [event.measure]).sorted().first)
+            }, demo: compareDemo)
+        listenQueued = false
+        takeRun = TakeRun(take: take, demoFromMs: plan.demoFromMs)
+        demoLoaded = nil
+        demo.fixedRate = 1
+        demo.load(plan.schedule)
+        mode = .demo
+        playDemo()
+    }
+
+    /// Back to the piece's demo after a take played.
+    private func endTakePlayback() {
+        guard takeRun != nil else { return }
+        demo.stop()
+        takeRun = nil
+        demo.fixedRate = nil
+        loadDemo()
+    }
+
+    /// "Your take" or "Demo" while a take plays, by where the playback is.
+    private var takeLabel: String? {
+        guard mode == .demo, let takeRun else { return nil }
+        if let from = takeRun.demoFromMs, demo.positionMs >= from {
+            return String(localized: "Demo")
+        }
+        return String(localized: "Your take")
+    }
+
     static func describe(_ notice: DemoNotice) -> String {
         switch notice {
         case .notUsable(let piano, let cause):
@@ -1291,6 +1385,7 @@ struct ScoreScreen: View {
         guard let score else { return }
         // A ladder session being replaced keeps its finished passes (R11.4).
         saveRunningLadder()
+        capture.newRun()
         following = true
         hotspotTint = []
         started = (
@@ -1343,7 +1438,26 @@ struct ScoreScreen: View {
             focus: focus(hands) { score?.events(for: $0) ?? [] },
             again: practiseAgain,
             back: { leavingAfterReport = true },
-            practise: { target in practise(target.section, hands: target.hands) })
+            practise: { target in practise(target.section, hands: target.hands) },
+            take: reportTake)
+    }
+
+    /// The report's take row: the last pass's take once sealed, or "Saving your take…" until it is.
+    private var reportTake: ReportTakeActions {
+        let takes = profiles.takes
+        let profileId = profiles.current?.id
+        let scoreId = file.id
+        return ReportTakeActions(
+            capture: capture,
+            isKept: { take in
+                takes.takes(profileId: profileId, scoreId: scoreId)?.first { $0.id == take.id }?.kept ?? false
+            },
+            play: { playTake($0, compare: false) },
+            compare: { playTake($0, compare: true) },
+            keep: { take, keep in
+                guard let profileId = profiles.current?.id else { return }
+                profiles.takes.setKept(keep, take: take, profileId: profileId)
+            })
     }
 
     /// "Practise these measures": a new session on `section` for the reported hands; the rest of the current
@@ -1376,6 +1490,8 @@ struct ScoreScreen: View {
     /// Ends a running session; one ended after at least one pass is saved (R9.1) and shows its report. A tempo
     /// ladder discards the pass in progress and keeps the finished ones (R11.4).
     private func endPractice() {
+        // The pass in progress is a take too: the report offers it.
+        capture.endPass(monotonicMilliseconds(), accuracy: tempo.isActive ? tempo.liveReport?.accuracy : nil)
         if tempo.isActive {
             let laddering = tempo.ladder != nil
             showTempoReport = tempo.end()
@@ -1449,19 +1565,76 @@ struct ScoreScreen: View {
 
     private func routeNote(_ message: NoteMessage, arrival: InputTimeline.Receipt) {
         if tempo.isActive {
+            record(message, atMs: arrival.atMs)
             tempo.handle(message, arrival: arrival)
         } else {
-            practice.handle(message)
+            playWait(message, atMs: arrival.atMs)
         }
+    }
+
+    /// Wait mode: a key opens a take at the current event when no pass is being recorded, is graded, then ends the
+    /// pass or moves the take's cursor (P17).
+    private func playWait(_ message: NoteMessage, atMs t: Int64) {
+        guard case .on = message, let session = practice.session, !session.isPaused, !session.isFinished else {
+            record(message, atMs: t)
+            practice.handle(message)
+            return
+        }
+        if !capture.isRecording, let pass = waitPass(session) {
+            capture.startPass(t, pass, event: session.currentEvent)
+        }
+        record(message, atMs: t)
+        practice.handle(message)
+        capture.graded(practice.lastResult)
+        switch practice.lastResult {
+        case .passCompleted, .goalReached, .passLimitReached: capture.endPass(t)
+        default: capture.cursor(t, event: practice.session?.currentEvent)
+        }
+    }
+
+    private func record(_ message: NoteMessage, atMs t: Int64) {
+        switch message {
+        case .on(let pitch, let velocity): capture.noteOn(t, pitch: pitch, velocity: velocity)
+        case .off(let pitch): capture.noteOff(t, pitch: pitch)
+        }
+    }
+
+    /// The running wait session's pass: its stage's hands with the hands in turn, a chunk step's measures.
+    private func waitPass(_ session: PracticeSession) -> TakeCapture.Pass? {
+        let section =
+            session.section
+            ?? (practice.chunks != nil
+                ? session.events.first.flatMap { first in
+                    session.events.last.map { Practice.Section(from: first.measure, to: $0.measure) }
+                } : nil)
+        return takePass(
+            hands: practice.handsInTurn?.hands ?? started?.context.hands ?? practice.hands, section: section,
+            tempoPercent: nil)
+    }
+
+    private func takePass(hands: HandSelection, section: Practice.Section?, tempoPercent: Int?) -> TakeCapture.Pass? {
+        guard let score, let profileId = profiles.current?.id else { return nil }
+        return TakeCapture.Pass(
+            scoreId: file.id, profileId: profileId, hands: hands, section: section, tempoPercent: tempoPercent,
+            events: score.events(for: hands))
     }
 
     private func attachMIDI() {
         midi.onNotes = { messages, arrival in
-            guard mode == .practice else { return }
+            guard mode == .practice else {
+                for case .off(let pitch) in messages { capture.noteOff(arrival.atMs, pitch: pitch) }
+                return
+            }
             for message in messages {
-                if tempo.isActive { tempo.enqueue(message, arrival: arrival) } else { practice.handle(message) }
+                if tempo.isActive {
+                    record(message, atMs: arrival.atMs)
+                    tempo.enqueue(message, arrival: arrival)
+                } else {
+                    playWait(message, atMs: arrival.atMs)
+                }
             }
         }
+        midi.onPedal = { value in capture.pedal(monotonicMilliseconds(), value: value) }
         midi.onDelivered = { tempo.inputDelivered() }
         midi.onConnectionLost = {
             practice.deviceLost()

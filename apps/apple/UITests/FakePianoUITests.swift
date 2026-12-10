@@ -896,6 +896,53 @@ final class FakePianoUITests: XCTestCase {
         XCTAssertTrue(waitForCount(entries, 1), "the session was not saved exactly once")
     }
 
+    /// Takes (P17, docs/ux.md "Record and compare"): the fake piano plays a pass; the report's take is kept, played back
+    /// to the piano with the "Your take" label, and is found under the piece's Takes marked ★, then exported.
+    func testTakeIsKeptPlayedBackAndExported() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-fakePiano", "YES", "-uiTestFreshData", "YES", "-uiTestExportTakes", "YES"]
+        app.launch()
+
+        app.openPiece("C Major Scale")
+        app.reveal(app.staticTexts["takesEmpty"])
+        XCTAssertTrue(app.staticTexts["takesEmpty"].exists, "no empty Takes list")
+        connectOnDetail()
+        tapOnDetail(app.buttons["Right"])
+        setGoalToOne()
+        app.startFromDetail()
+        playFromMenu("Clear demo-out log")
+        playFromMenu("Play this piece")
+        let report = app.navigationBars["Practice report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 30), "the goal was not reached")
+        let keep = app.buttons["reportKeepTake"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 20), "the report offers no take")
+        XCTAssertFalse(demoLog.contains("+"), "the pass sent notes to the piano: \(demoLog)")
+        tap(keep)
+        let kept = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Kept'"), object: keep)
+        XCTAssertEqual(XCTWaiter.wait(for: [kept], timeout: 10), .completed, "Keep did not keep the take")
+        snapshot("60-report-take")
+
+        tap(app.buttons["reportPlayTake"])
+        XCTAssertTrue(waitUntilGone(report), "Play my take did not close the report")
+        XCTAssertTrue(routeLabel("Your take").waitForExistence(timeout: 10), "no Your take label")
+        let played = waitForLog(timeout: 15) { $0.contains("+60") }
+        XCTAssertTrue(played.contains("+60"), "the take did not play on the piano: \(played)")
+        snapshot("61-take-playing")
+        tap(app.buttons["takePlaybackDone"])
+        XCTAssertTrue(waitUntilGone(routeLabel("Your take")), "Done kept the take playing")
+
+        tap(app.buttons["practiceBack"])
+        let row = app.descendants(matching: .any)["takeRowKept"].firstMatch
+        app.reveal(row)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the kept take is not under Takes")
+        snapshot("62-detail-takes")
+        tapOnDetail(app.buttons["takeExport"].firstMatch)
+        let exported = app.staticTexts["takeExported"]
+        XCTAssertTrue(exported.waitForExistence(timeout: 10), "the take was not exported")
+        XCTAssertTrue(exported.label.hasPrefix("C Major Scale ") && exported.label.hasSuffix(".mid"), exported.label)
+    }
+
     /// "Practise these measures" (docs/report-completion.md E3): the report lists the measure with the wrong
     /// note, practises it with one measure either side (R10.7), and the detail keeps that as the section.
     func testReportPractisesTheMeasuresWithMistakes() {

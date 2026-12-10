@@ -108,6 +108,15 @@ struct RootView: View {
         } message: {
             Text(profiles.keyDrills.error ?? "")
         }
+        .alert(
+            "Takes",
+            isPresented: Binding(
+                get: { profiles.takes.error != nil }, set: { if !$0 { profiles.takes.error = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(profiles.takes.error ?? "")
+        }
         .tint(Style.accent)
         .preferredColorScheme(appearance.colorScheme)
         .sheet(isPresented: $profiles.showProfiles) {

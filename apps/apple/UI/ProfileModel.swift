@@ -30,6 +30,8 @@ final class ProfileModel {
     @ObservationIgnored let drills: DrillSetsStore
     /// Each profile's finding keys sets (A37), kept apart from note reading.
     @ObservationIgnored let keyDrills: DrillSetsStore
+    /// Each profile's takes (P17), one file per piece in a folder beside its history.
+    @ObservationIgnored let takes: TakesStore
     /// The one writer of each profile's history file.
     @ObservationIgnored private var histories: [String: HistoryModel] = [:]
     /// Only the latest choice of profile is committed once its settings are read.
@@ -47,6 +49,9 @@ final class ProfileModel {
         keyDrills = DrillSetsStore(kind: .keys) { id in
             DrillSetsFile(
                 url: store.keysURL(for: id), kind: .keys, protect: { try HistoryModel.excludeFromBackup($0) })
+        }
+        takes = TakesStore { id in
+            TakeFolder(directory: store.takesURL(for: id), protect: { try HistoryModel.excludeFromBackup($0) })
         }
         Task { await load() }
     }
@@ -170,10 +175,13 @@ final class ProfileModel {
         // profile keeps its settings and sets and they are written again.
         let drills = drills
         let keyDrills = keyDrills
+        let takes = takes
         let deletion = try await practiceSettings.deleting(profileId: id) {
             try await drills.deleting(profileId: id) {
                 try await keyDrills.deleting(profileId: id) {
-                    try await Task.detached { try store.delete(id: id) }.value
+                    try await takes.deleting(profileId: id) {
+                        try await Task.detached { try store.delete(id: id) }.value
+                    }
                 }
             }
         }
