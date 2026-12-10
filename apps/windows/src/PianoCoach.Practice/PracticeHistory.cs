@@ -21,6 +21,7 @@ public sealed record TimingCounts(int OnTime, int Early, int Late, int Missed);
 /// <paramref name="Chunks"/> is set for a wait-mode session practised in chunks (R12.8).
 /// <paramref name="HandsInTurn"/> is set for a wait-mode session practised hands in turn (R13.7), saved with both hands.
 /// <paramref name="MeasureMistakes"/> are the wrong notes per written measure in ascending order (R10.2), empty for a session without one and null in entries saved before they were kept.
+/// <paramref name="EvennessMs"/> is set for a tempo-mode session on a scale (docs/ux.md "Scales", <see cref="Evenness"/>).
 /// <paramref name="Rhythm"/> marks a rhythm practice run (docs/ux.md "Rhythm practice"): a tempo entry that gives no stars and keeps no measure mistakes, since only the timing was graded.
 /// </summary>
 public sealed record HistoryEntry(
@@ -47,7 +48,8 @@ public sealed record HistoryEntry(
     LadderRecord? Ladder = null,
     ChunksRecord? Chunks = null,
     HandsInTurnRecord? HandsInTurn = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rhythm = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rhythm = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EvennessMs = null);
 
 /// <summary>Practice history rules (R4.4): finished reports only, newest first, at most <see cref="MaxEntries"/>; never uploaded.</summary>
 public static class PracticeHistory
@@ -193,7 +195,8 @@ public static class PracticeHistory
         && (e.Ladder is null || IsValidLadder(e.Ladder, e))
         && (e.Chunks is null || IsValidChunks(e.Chunks, e))
         && (e.HandsInTurn is null || (e.Chunks is null && IsValidHandsInTurn(e.HandsInTurn, e)))
-        && (!e.Rhythm || (e is { Mode: PracticeMode.Tempo, Ladder: null, Chunks: null, HandsInTurn: null } && e.MeasureMistakes is null or []));
+        && (!e.Rhythm || (e is { Mode: PracticeMode.Tempo, Ladder: null, Chunks: null, HandsInTurn: null } && e.MeasureMistakes is null or []))
+        && (e.EvennessMs is null || (e.EvennessMs >= 0 && e.Mode == PracticeMode.Tempo && !e.Rhythm));
 
     private static readonly string[] StageHands = [HandsInTurn.Right, HandsInTurn.Left, HandsInTurn.Both];
 
