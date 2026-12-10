@@ -27,6 +27,9 @@
    11. Finding keys (W39): "Fake piano, finds keys" answers a short set of named keys in large type (one miss, then right)
        that climbs to Black-key groups; Again starts there; the summary, Home and 记录 show it apart from note reading, and
        another profile has none.
+   11b. Play it back (W42, docs/ux.md "Play it back"): "Fake piano, plays it back" hears each phrase on its MIDI in, plays
+       one wrong key in the first, then every phrase right; each phrase ends with sustain off and All Notes Off; the
+       summary, Home and 记录 show the set, and another profile has none.
    12. Takes (W40, docs/ux.md "Record and compare"): the goal-reached practice of step 2 offers its last pass; Play my take
        plays it as "Your take"; Keep stars it; the piece's page lists it under Takes; Export writes a MIDI file
        (PIANOCOACH_EXPORT_DIR, test mode only); Compare plays the take, then the demo.
@@ -48,6 +51,7 @@ public static class PcWin {
   public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, out uint pid);
   [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
@@ -159,8 +163,8 @@ function Find-Once([string]$Id) {
 $PageOf = @{}
 foreach ($id in 'RefreshButton', 'DeviceBox', 'ConnectButton', 'DisconnectButton', 'DeviceStatus', 'MidiActivity', 'ManageProfilesButton', 'AboutButton') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'HistoryList', 'DeleteHistoryButton', 'ClearHistoryButton', 'HistoryStatus', 'RecordsSummary') { $PageOf[$id] = 'Records' }
-foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart') { $PageOf[$id] = 'Home' }
-foreach ($id in 'DrillRecords', 'KeysRecords') { $PageOf[$id] = 'Records' }
+foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart', 'EarHome', 'EarStart') { $PageOf[$id] = 'Home' }
+foreach ($id in 'DrillRecords', 'KeysRecords', 'EarRecords') { $PageOf[$id] = 'Records' }
 foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', 'LibraryLevel', 'LibrarySort', 'LibraryAdd') { $PageOf[$id] = 'Library' }
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'NavHome', 'NavLibrary', 'NavRecords', 'NavSettings', 'ProfileButton', 'DevicePill') { $PageOf[$id] = 'Shell' }
@@ -391,6 +395,7 @@ $env:PIANOCOACH_FAKE_PIANO = '1'
 # The note reading drill: a fixed seed (its fake piano rehearses the same prompts) and a 20-second set.
 $env:PIANOCOACH_DRILL_SEED = '1'
 $env:PIANOCOACH_DRILL_SECONDS = '20'
+$env:PIANOCOACH_EAR_PHRASES = '4'
 $env:PIANOCOACH_SCORES_DIR = $scores
 # Practice history likewise goes to this run's folder (PIANOCOACH_HISTORY_DIR, test mode only).
 $historyDir = Join-Path $work 'history'
@@ -461,7 +466,7 @@ try {
     Check ($report -match 'goal reached') "report shows the goal reached`n$report"
     Check ($report -match 'pass 1: 1 wrong note') 'report shows the wrong note in pass 1'
     Check ($report -match 'Wrong\s+1\b') 'exactly one wrong note'
-    $pauseLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $pauseLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     Check ($pauseLog -match 'Practice paused: Pause button' -and $pauseLog -match 'Practice resumed: Pause button') "a pause in $midPass held the fake piano (no extra wrong notes) and the log names it"
     $wait = Wait-Until { (History-Items) | Where-Object { $_ -like '* · Wait · goal reached*1 wrong*' } } 15 'the finished session in the history'
     Check ($true) "the finished wait session is in the history list: $wait"
@@ -899,7 +904,7 @@ try {
     $soundedAfter = if ($activity -match 'sounded on this PC: (\d+)') { [int]$Matches[1] } else { 0 }
     Check ([bool]$tigers -and (Text 'LastResultText') -notlike 'Wrong*' -and (Text 'DemoButton') -eq 'Listen') "C D E C typed through an input method are matched, the demo stays off: $tigers"
     Check ($soundedAfter - $soundedBefore -eq 4) "each typed note sounds on this PC ($soundedBefore → $soundedAfter): $activity"
-    $inputLog = Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Get-Content -Raw
+    $inputLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
     Check ($inputLog -match 'INFO  \[\d+\] Practice started: Frère Jacques \(Two Tigers\)' -and $inputLog -match 'DEBUG \[\d+\] Input \d+: On E4 velocity 80') 'the log has a line per practice start and the input notes at debug level'
     Check ($inputLog -match 'DEBUG \[\d+\] Input method off for computer-keyboard notes') 'the input method is switched off while the computer keyboard plays notes on the practice page'
     Check ($inputLog -notmatch 'DEBUG \[\d+\] Key [A-Z] ') 'letter keys that are not played (typed text) are never written to the log'
@@ -1604,6 +1609,47 @@ try {
     Click 'ProfileButton'
     (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-Until { (Text 'ProfileButton') -eq 'Profile: Me' -and (Text 'KeysHome') -like 'Last set:*' } 15 "Me's finding keys set again" | Out-Null
+
+    # W42 (docs/ux.md Play it back): the fake piano plays a phrase back only once it heard it; it plays one wrong key in the
+    # first phrase, then all four right: three in a row reach level 2. The window is minimised as the first phrase is
+    # about to play: the phrase stops and waits for Replay, which is not counted.
+    $earFile = Join-Path $historyDir 'ear-default.json'
+    Check ((Text 'EarHome') -like 'Short phrases*') "Play it back starts with no sets ($(Text 'EarHome'))"
+    Select-Device 'Fake piano, plays it back (test)'
+    Click 'ConnectButton'
+    Click 'EarStart'
+    $hwnd = [IntPtr]$script:Window.Current.NativeWindowHandle
+    [void][PcWin]::ShowWindow($hwnd, 6) # SW_MINIMIZE, within the phrase's 600 ms lead or while it sounds
+    Start-Sleep -Seconds 3
+    [void][PcWin]::ShowWindow($hwnd, 9) # SW_RESTORE
+    [void][PcWin]::SetForegroundWindow($hwnd)
+    $starts = Wait-Until { $t = Text 'EarStarts'; if ($t -match '^Starts on [A-G]#?[0-9]$') { $t } } 15 'the first phrase'
+    $stopped = Wait-Until { $t = Text 'EarStatus'; if ($t -like 'Stopped*') { $t } } 15 'the first phrase stopped by minimising'
+    $hidden = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
+    Check ($hidden -match 'Phrase 1 stopped: the window was hidden' -and $hidden -notmatch 'Phrase 1 released on the piano') "minimising stops the phrase, which does not resume ($stopped)"
+    Shot '14f-ear' 200
+    Click 'EarReplay'
+    $summary = Wait-Until { $t = Text 'DrillSummary'; if ($t) { $t } } 90 'the end of the Play it back set'
+    Shot '14g-ear-summary' 800
+    Check ($summary -like '3/4 right at the first try*' -and $summary -like '*0 replays*' -and $summary -like '*Median *' -and $summary -like '*Level 1 → 2 · Three notes*') "the set ($starts) climbs to level 2: $($summary -replace "`n", ' / ')"
+    $earLog = (Get-ChildItem (Join-Path $historyDir 'logs') -Filter 'app-*.log' | Sort-Object Name | Get-Content -Raw) -join "`n"
+    $released = ([regex]::Matches($earLog, 'Phrase \d+ released on the piano: sustain off, all notes off')).Count
+    Check ($earLog -match 'Phrase [A-G]#?\d( [A-G]#?\d)+ right in \d+ ms after a miss') 'the wrong key in the first phrase is graded a miss'
+    Check ($released -ge 4 -and $earLog -notmatch 'NOT released on the piano') "every phrase ended with sustain off and All Notes Off on the piano ($released)"
+    $sets = @(Wait-Until { if (Test-Path $earFile) { $s = @((Get-Content $earFile -Raw | ConvertFrom-Json).sets); if ($s.Count) { ,$s } } } 15 'the saved Play it back set')
+    Check ($sets.Count -eq 1 -and $sets[0].answered -eq 4 -and $sets[0].rightFirstTry -eq 3 -and $sets[0].startLevel -eq 1 -and $sets[0].endLevel -eq 2) 'the finished set is saved to the profile''s ear file'
+    Click 'PracticeBack'
+    $earHome = Wait-Until { $t = Text 'EarHome'; if ($t -eq 'Last set: 3/4 · Level 2') { $t } } 15 'the last Play it back set on Home'
+    $records = Wait-Until { $t = Text 'EarRecords'; if ($t -like '*3/4 · Level 2*0 replays') { $t } } 15 'the Play it back set in 记录'
+    Check ((Text 'KeysRecords') -notlike '*3/4*') "记录 lists it under Play it back only ($earHome; $records)"
+    Click 'DisconnectButton'
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Mia' } 15 'Mia in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $miaEar = Wait-Until { if ((Text 'ProfileButton') -eq 'Profile: Mia') { $t = Text 'EarHome'; if ($t -like 'Short phrases*') { $t } } } 15 "Mia's Play it back card"
+    Check ((Text 'EarRecords') -eq 'No sets yet.') "another profile has none of the Play it back sets ($miaEar)"
+    Click 'ProfileButton'
+    (Wait-Until { Find-Pick 'Me' } 15 'Me in the picker').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { (Text 'ProfileButton') -eq 'Profile: Me' -and (Text 'EarHome') -like 'Last set:*' } 15 "Me's Play it back set again" | Out-Null
 
     # M0 #55: a stopped practice (one completed pass, goal not reached) whose save fails is never lost silently. Me's history
     # file is replaced by a folder, so every write to it fails.

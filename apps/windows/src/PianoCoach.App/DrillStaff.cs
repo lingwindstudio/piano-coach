@@ -32,6 +32,7 @@ public sealed partial class DrillStaff : UserControl
     private int _generation;
     private TaskCompletionSource<DrillShown>? _drawn;
     private string _name = "";
+    private Func<int, string> _noteId = DrillScore.NoteId;
 
     public DrillStaff()
     {
@@ -55,7 +56,17 @@ public sealed partial class DrillStaff : UserControl
     /// once; the task ends when this one is on screen (its first draw), when it cannot be engraved or drawn, or when a
     /// later call replaced it. The automation name says the prompt only once it is drawn.
     /// </summary>
-    public async Task<DrillShown> ShowAsync(DrillPrompt? prompt, Func<string, int, Task<IReadOnlyList<SvgForDirect2D.Page>>> render)
+    public Task<DrillShown> ShowAsync(DrillPrompt? prompt, Func<string, int, Task<IReadOnlyList<SvgForDirect2D.Page>>> render) =>
+        prompt is null ? ShowAsync(null, 0, DrillScore.NoteId, "", render)
+            : ShowAsync(DrillScore.MusicXml(prompt), prompt.Notes.Count, DrillScore.NoteId,
+                $"Note to play: {(prompt.Clef == Clef.Treble ? "treble" : "bass")} {prompt.Label}", render);
+
+    /// <summary>
+    /// Shows the one-measure score <paramref name="xml"/> (nothing if null) whose <paramref name="notes"/> notes have the ids
+    /// <paramref name="noteId"/>, named <paramref name="name"/> once drawn; otherwise as <see cref="ShowAsync(DrillPrompt?, Func{string, int, Task{IReadOnlyList{SvgForDirect2D.Page}}})"/>.
+    /// </summary>
+    public async Task<DrillShown> ShowAsync(string? xml, int notes, Func<int, string> noteId, string name,
+        Func<string, int, Task<IReadOnlyList<SvgForDirect2D.Page>>> render)
     {
         var generation = ++_generation;
         _drawn?.TrySetResult(DrillShown.Replaced);
@@ -63,7 +74,7 @@ public sealed partial class DrillStaff : UserControl
         _tint = null;
         SetPage(null, 0);
         AutomationProperties.SetName(this, "Note to play: none");
-        if (prompt is null)
+        if (xml is null)
         {
             return DrillShown.Drawn;
         }
@@ -71,7 +82,7 @@ public sealed partial class DrillStaff : UserControl
         IReadOnlyList<SvgForDirect2D.Page> pages;
         try
         {
-            pages = await render(DrillScore.MusicXml(prompt), PageWidth);
+            pages = await render(xml, PageWidth);
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or ObjectDisposedException)
         {
@@ -90,8 +101,9 @@ public sealed partial class DrillStaff : UserControl
 
         var drawn = new TaskCompletionSource<DrillShown>(TaskCreationOptions.RunContinuationsAsynchronously);
         _drawn = drawn;
-        _name = $"Note to play: {(prompt.Clef == Clef.Treble ? "treble" : "bass")} {prompt.Label}";
-        SetPage(page, prompt.Notes.Count);
+        _name = name;
+        _noteId = noteId;
+        SetPage(page, notes);
         return await drawn.Task;
     }
 
@@ -138,7 +150,7 @@ public sealed partial class DrillStaff : UserControl
             CanvasSvgNamedElement? element;
             try
             {
-                element = doc.FindElementById(DrillScore.NoteId(i));
+                element = doc.FindElementById(_noteId(i));
             }
             catch (ArgumentException)
             {

@@ -118,7 +118,7 @@ public sealed partial class MainWindow
             Screen.Records => "记录",
             Screen.Settings => "设置",
             Screen.Practice or Screen.Detail => PracticeTitle(),
-            Screen.Drill => Track.Title,
+            Screen.Drill => DrillTitle,
             _ => "首页",
         };
         if (screen != Screen.Practice)
@@ -293,6 +293,7 @@ public sealed partial class MainWindow
         RecordsSongs.Text = string.Join("\n", s.Scores.Select(x => $"{x.Title}    {Stars.Text(x.BestStars)}    {x.Sessions} 次 · 最近 {x.LastPlayed.ToLocalTime():yyyy-MM-dd}"));
         RecordsSongs.Visibility = Shown(s.Scores.Count > 0);
         RefreshDrillSets();
+        RefreshEarSets();
         RefreshRecordsHotspots();
     }
 }

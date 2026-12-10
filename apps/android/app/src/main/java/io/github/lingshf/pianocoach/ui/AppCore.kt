@@ -5,6 +5,8 @@ import io.github.lingshf.pianocoach.history.MemoryHistoryStore
 import io.github.lingshf.pianocoach.history.MemoryProfileStore
 import io.github.lingshf.pianocoach.history.ProfileStore
 import io.github.lingshf.pianocoach.history.UnreadableHistoryException
+import io.github.lingshf.pianocoach.input.FakePiano
+import io.github.lingshf.pianocoach.input.FakeStep
 import io.github.lingshf.pianocoach.playback.DemoPlayer
 import io.github.lingshf.pianocoach.playback.DemoSchedule
 import io.github.lingshf.pianocoach.playback.DemoStep
@@ -1515,6 +1517,33 @@ class AppCore(
         val s = _ui.value
         val events = score.events(practiceHands(s))
         return s.section?.select(events) ?: events
+    }
+
+    private var fakePerformance: Job? = null
+
+    /**
+     * Debug builds: [piano] plays [steps], replacing a performance still running. It runs in the app's scope, not the
+     * screen's, so like a real piano it goes on when the activity is recreated (a configuration change). Pause and
+     * resume steps pause and resume practice.
+     */
+    fun playOnFakePiano(
+        piano: FakePiano,
+        steps: List<FakeStep>,
+    ) {
+        fakePerformance?.cancel()
+        fakePerformance =
+            scope.launch {
+                piano.play(steps) { step ->
+                    val view = practice.view.value
+                    val paused = view != null && view.paused
+                    if ((step.type == FakeStep.Type.PAUSE) != paused) togglePause()
+                }
+            }
+    }
+
+    fun stopFakePiano() {
+        fakePerformance?.cancel()
+        fakePerformance = null
     }
 
     fun restartPractice() {
