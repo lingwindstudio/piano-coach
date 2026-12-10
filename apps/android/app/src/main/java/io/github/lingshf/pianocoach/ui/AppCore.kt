@@ -61,6 +61,7 @@ import pianocoach.practice.MeasureErrors
 import pianocoach.practice.Metronome
 import pianocoach.practice.MetronomePlan
 import pianocoach.practice.NoteResult
+import pianocoach.practice.Performance
 import pianocoach.practice.PieceSettings
 import pianocoach.practice.PracticeHistory
 import pianocoach.practice.PracticeReport
@@ -222,9 +223,21 @@ data class AppUiState(
     val fingerPick: FingerPick? = null,
     /** The user's fingering could not be read or saved. */
     val fingeringError: String? = null,
+    /** A performance (P20, ux.md "Performance") on the practice screen, else null. */
+    val performance: PerformanceUi? = null,
 ) {
     val showFingering: Boolean get() = fingering != FingeringDisplay.OFF
 }
+
+/**
+ * The performance screen (ux.md "Performance"): ready until Begin, then playing until its report. [line] reads
+ * "Whole piece · both hands · 90 % (♩ = 108)"; [stopped] shows that an unfinished one was discarded.
+ */
+data class PerformanceUi(
+    val line: String,
+    val begun: Boolean = false,
+    val stopped: Boolean = false,
+)
 
 /** A running ladder session's progress text (R11.6): the pass being played, its tempo and step. */
 data class LadderStatus(
@@ -374,7 +387,15 @@ class AppCore(
         val section: Section?,
         val tempoPercent: Int?,
         val accuracy: Int,
+        /** A performance's take, saved under the id its History entry already names. */
+        val performanceTakeId: String? = null,
     )
+
+    /** The settings shown before a performance, put back when it is left; a performance never changes them. */
+    private var beforePerformance: AppUiState? = null
+
+    /** The take id of the performance being played, fixed at Begin. */
+    private var performanceTakeId: String? = null
 
     /** Records each pass of practice as a take; keys are fed to it in [onKey], the cursor as it moves. */
     private val recorder = TakeRecorder<TakeTag>(::onTake)
@@ -517,6 +538,9 @@ class AppCore(
     ) {
         var entries: List<HistoryEntry> = emptyList()
         val loaded = CompletableDeferred<Boolean>()
+
+        /** The saved history could not be read (nor set aside), so nothing is saved for this profile now. */
+        var unreadable = false
 
         /** Set once the profile is deleted: nothing of it is written again. */
         var retired = false
@@ -676,6 +700,8 @@ class AppCore(
                 } else if (!opened) {
                     opened = true
                     val r = tempo.report()
+                    // A performance with no note played leaves no take (P17), so its entry names none.
+                    val took = passOpen
                     if (passOpen) endTakePass(clockMs(), r?.let { (it.accuracy * 100).roundToInt() } ?: 0, v.tempoPercent)
                     val run = ladderRun
                     val done = lastLadder
@@ -686,7 +712,7 @@ class AppCore(
                         if (r != null) ladderRegraded(done, r)
                     } else {
                         _ui.update { it.copy(tempoReport = r) }
-                        saved = r?.let { recordTempo(it, v.tempoPercent, null) }
+                        saved = r?.let { recordTempo(it, v.tempoPercent, null, performanceTakeId?.takeIf { took }) }
                     }
                 } else if (_ui.value.tempoReport != null) {
                     val r = tempo.report()
@@ -1181,6 +1207,7 @@ class AppCore(
         }
         if (to == Screen.PRACTICE && startDeferred && loaded != null) restartPractice()
         if (to == Screen.PRACTICE) startWaitCountIn()
+        if (from == Screen.PRACTICE) leavePerformance()
         drillOn(to)?.start()
         if (to == Screen.EAR) ear.start()
     }
@@ -1299,6 +1326,7 @@ class AppCore(
      * queued Listen, else Listens like the piece page, waiting for a piece still loading.
      */
     fun toggleDemo() {
+        if (_ui.value.performance != null) return
         when {
             _ui.value.demoPlaying -> playOrStopDemo()
             pendingListen != null -> pendingListen = null
@@ -1319,6 +1347,99 @@ class AppCore(
     fun practise(info: ScoreInfo) {
         if (info != _ui.value.selected) selectScore(info)
         navigate(Screen.PRACTICE)
+    }
+
+    /**
+     * The detail screen's Perform (P20, ux.md "Performance"): the performance screen, ready to Begin. It plays the whole
+     * piece with both hands in tempo mode at the piece's target tempo, the count-in and no metronome after it; the
+     * piece's settings are shown again, unchanged, when it is left. Not offered on scales.
+     */
+    fun perform() {
+        val info = _ui.value.selected ?: return
+        val score = loaded ?: return
+        if (Scales.isScale(historyId(info)) || _ui.value.loading) return
+        stopDemo()
+        if (_ui.value.performance == null) {
+            val s = _ui.value
+            beforePerformance = s
+            val percent = Performance.tempoPercent(PieceSettings(s.hands, s.section, s.tempoPercent, s.tempoLadder, s.chunks, s.handsInTurn, s.metronome))
+            val bpm = (score.tempoMap.first().bpm * percent / 100).roundToInt()
+            _ui.update {
+                it.copy(
+                    performance = PerformanceUi("Whole piece · both hands · $percent % (♩ = $bpm)"),
+                    mode = PracticeMode.TEMPO,
+                    hands = HandSelection.BOTH,
+                    section = null,
+                    tempoPercent = percent,
+                    tempoLadder = false,
+                    chunks = false,
+                    handsInTurn = false,
+                    rhythm = false,
+                    // The count-in still plays (R14); no clicks follow it.
+                    metronome = false,
+                )
+            }
+        }
+        navigate(Screen.PRACTICE)
+        readyPerformance(stopped = false)
+    }
+
+    /** The performance screen's ready state: a fresh run at the first page, waiting for Begin. */
+    private fun readyPerformance(stopped: Boolean) {
+        val p = _ui.value.performance ?: return
+        performanceTakeId = null
+        _ui.update { it.copy(performance = p.copy(begun = false, stopped = stopped)) }
+        restartPractice()
+    }
+
+    /** Begin: the count-in, then the performance; nothing pauses it. */
+    fun beginPerformance() {
+        val p = _ui.value.performance ?: return
+        if (p.begun || tempo.view.value == null) return
+        performanceTakeId = UUID.randomUUID().toString()
+        _ui.update { it.copy(performance = p.copy(begun = true, stopped = false)) }
+        startTempo()
+    }
+
+    /** A performance under way: begun and not yet finished. */
+    private fun performing(): Boolean = _ui.value.performance?.begun == true && tempo.view.value?.finished != true
+
+    /** End, confirmed: the unfinished performance is discarded, with no notice since the player ended it. */
+    fun endPerformance() {
+        if (performing()) readyPerformance(stopped = false)
+    }
+
+    /** The report's Perform again. */
+    fun performAgain() {
+        if (_ui.value.performance == null) return
+        closeTake()
+        dismissReport()
+        readyPerformance(stopped = false)
+    }
+
+    /** Leaves a performance (any way off the practice screen): the piece's own settings are shown again. */
+    private fun leavePerformance() {
+        val before = beforePerformance ?: return
+        beforePerformance = null
+        performanceTakeId = null
+        closeTake()
+        stopTempo()
+        _ui.update {
+            it.copy(
+                performance = null,
+                tempoReport = null,
+                mode = before.mode,
+                hands = before.hands,
+                section = before.section,
+                tempoPercent = before.tempoPercent,
+                tempoLadder = before.tempoLadder,
+                chunks = before.chunks,
+                handsInTurn = before.handsInTurn,
+                rhythm = before.rhythm,
+                metronome = before.metronome,
+            )
+        }
+        restartPractice()
     }
 
     private fun leavePractice() {
@@ -1348,6 +1469,7 @@ class AppCore(
 
     /** The settings chip pauses practice before its settings open (docs/ux.md "Practice settings"). */
     fun pausePractice() {
+        if (_ui.value.performance != null) return
         pausedForPiano = false
         pauseRunning()
     }
@@ -1359,12 +1481,16 @@ class AppCore(
      * A demo carries on through this device's speaker.
      */
     fun pianoLost() {
+        if (_ui.value.performance != null) {
+            if (_ui.value.screen == Screen.PRACTICE && performing()) readyPerformance(stopped = true)
+            return
+        }
         if (_ui.value.screen == Screen.PRACTICE && pauseRunning(keepDemo = true)) pausedForPiano = true
     }
 
     /** The piano is connected again: practice paused by [pianoLost] carries on. */
     fun pianoBack() {
-        if (!pausedForPiano) return
+        if (!pausedForPiano || _ui.value.performance != null) return
         pausedForPiano = false
         if (_ui.value.screen != Screen.PRACTICE) return
         if (_ui.value.mode == PracticeMode.TEMPO) {
@@ -1407,6 +1533,8 @@ class AppCore(
     fun shortcut(s: PracticeShortcut): Boolean {
         val ui = _ui.value
         if (ui.screen != Screen.PRACTICE || ui.report != null || ui.tempoReport != null) return false
+        // A performance has only Back and the zoom; nothing else may pause or change it.
+        if (ui.performance != null && s !in setOf(PracticeShortcut.BACK, PracticeShortcut.ZOOM_IN, PracticeShortcut.ZOOM_OUT)) return false
         when (s) {
             PracticeShortcut.PLAY_PAUSE ->
                 if (ui.mode == PracticeMode.TEMPO && tempo.view.value?.started != true) {
@@ -1481,6 +1609,8 @@ class AppCore(
     fun practiseWorstMeasures() {
         val target = hotspotTarget(reportHotspots(), reportHands()) ?: return
         dismissReport()
+        // After a performance the piece's own settings come back first; then mode and tempo stay as R10.7 says.
+        leavePerformance()
         practiseTarget(target)
     }
 
@@ -1942,7 +2072,7 @@ class AppCore(
     }
 
     fun togglePause() {
-        if (_ui.value.demoPlaying) return
+        if (_ui.value.demoPlaying || _ui.value.performance != null) return
         if (_ui.value.mode == PracticeMode.TEMPO) {
             val t = tempo.view.value ?: return
             if (t.paused) tempo.resume() else tempo.pause()
@@ -1996,6 +2126,8 @@ class AppCore(
                 tempo.onKey(if (key is KeyEvent.Played) key.copy(pitch = Rhythm.PITCH) else key)
                 return
             }
+            // Keys before Begin are not graded or recorded.
+            if (_ui.value.performance?.begun == false) return
             recordKey(key, v != null && v.started && !v.paused && !v.finished)
             tempo.onKey(key)
         } else {
@@ -2086,7 +2218,8 @@ class AppCore(
         if (profileId == null || scoreId == null) return recorder.close(timeMs)
         _ui.update { it.copy(lastTakeId = null) }
         val sealedBefore = takesSealed
-        recorder.endPass(timeMs, TakeTag(profileId, scoreId, passHands, passSection, tempoPercent, accuracy.coerceIn(0, 100)))
+        val performance = performanceTakeId?.takeIf { _ui.value.performance?.begun == true }
+        recorder.endPass(timeMs, TakeTag(profileId, scoreId, passHands, passSection, tempoPercent, accuracy.coerceIn(0, 100), performance))
         if (takesSealed != sealedBefore) return
         // Keys still down (or a piano unplugged before their release) do not hold the take back for long.
         val serial = passSerial
@@ -2107,9 +2240,12 @@ class AppCore(
         events: List<TakeEvent>,
     ) {
         takesSealed++
+        // Like its History entry, a performance is saved only once the profile's history has been read.
+        val history = slots[tag.profileId]
+        if (tag.performanceTakeId != null && (history == null || history.unreadable)) return
         val take =
             Take(
-                id = UUID.randomUUID().toString(),
+                id = tag.performanceTakeId ?: UUID.randomUUID().toString(),
                 scoreId = tag.scoreId,
                 recordedAtMs = wallClockMs(),
                 hands = tag.hands,
@@ -2119,7 +2255,13 @@ class AppCore(
                 kept = false,
                 events = events,
             )
-        shelf.add(tag.profileId, take)
+        if (tag.performanceTakeId == null) {
+            shelf.add(tag.profileId, take)
+        } else if (history != null && !history.loaded.isCompleted) {
+            scope.launch { if (history.loaded.await() && !history.retired) shelf.addPerformance(tag.profileId, take) }
+        } else {
+            shelf.addPerformance(tag.profileId, take)
+        }
         if (slot?.profileId == tag.profileId && _ui.value.selected?.let(::historyId) == tag.scoreId) {
             _ui.update { it.copy(lastTakeId = take.id) }
         }
@@ -2400,6 +2542,7 @@ class AppCore(
      * for Replay, and a Listen queued for a loading piece never starts by itself.
      */
     fun onBackground() {
+        if (_ui.value.screen == Screen.PRACTICE && performing()) readyPerformance(stopped = true)
         pendingListen = null
         stopDemo()
         ear.interrupt()
@@ -2480,22 +2623,36 @@ class AppCore(
         report: TempoReport,
         tempoPercent: Int,
         id: String?,
+        takeId: String? = null,
     ): String? {
         val s = _ui.value
         val info = s.selected ?: return null
         val slot = slot ?: return null
         val save = if (tempoRhythmEvents != null) PracticeHistory::rhythmEntry else PracticeHistory::tempoEntry
+        val before = slot.entries.firstOrNull { it.id == id }
         val entry =
-            save(
-                id ?: UUID.randomUUID().toString(),
-                historyId(info),
-                info.title,
-                s.hands,
-                s.section,
-                tempoPercent,
-                report,
-                slot.entries.firstOrNull { it.id == id }?.finishedAtMs ?: wallClockMs(),
-            )?.let { e -> e.copy(evenness = if (!e.rhythm && Scales.isScale(e.scoreId)) Evenness.ms(listOf(report)) else null) } ?: return null
+            if (s.performance != null) {
+                PracticeHistory.performanceEntry(
+                    id ?: UUID.randomUUID().toString(),
+                    historyId(info),
+                    info.title,
+                    tempoPercent,
+                    report,
+                    before?.finishedAtMs ?: wallClockMs(),
+                    if (id != null) before?.takeId else takeId,
+                ) ?: return null
+            } else {
+                save(
+                    id ?: UUID.randomUUID().toString(),
+                    historyId(info),
+                    info.title,
+                    s.hands,
+                    s.section,
+                    tempoPercent,
+                    report,
+                    before?.finishedAtMs ?: wallClockMs(),
+                )?.let { e -> e.copy(evenness = if (!e.rhythm && Scales.isScale(e.scoreId)) Evenness.ms(listOf(report)) else null) } ?: return null
+            }
         // A rhythm run gives no stars, so it has no best to beat.
         if (id == null) _ui.update { it.copy(bestBefore = if (entry.rhythm) null else it.bestBefore) }
         if (id == null && !entry.rhythm) _ui.update { it.copy(bestBefore = PracticeHistory.bestStars(slot.entries, entry.scoreId)) }
@@ -2593,6 +2750,7 @@ class AppCore(
                 }
             // A history that could not be read is read again the next time its profile is chosen.
             if (!writable) slots.remove(slot.profileId, slot)
+            slot.unreadable = !writable
             slot.loaded.complete(writable)
             if (writable && (dropped || slot.entries.isNotEmpty())) saveHistory(slot)
         }
@@ -2719,6 +2877,7 @@ class AppCore(
 
     /** Keeps the practice settings shown now as the active profile's settings of the piece (AN31). */
     private fun rememberSettings() {
+        if (_ui.value.performance != null) return
         val (s, id) = settingsFor ?: return
         if (s !== slot) return
         val u = _ui.value

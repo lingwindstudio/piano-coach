@@ -81,9 +81,12 @@ fun TempoReportScreen(
     rhythm: List<RhythmMeasure>? = null,
     /** A scale's evenness in ms (ux.md "Scales"), else null. */
     evenness: Int? = null,
+    /** A performance's report (ux.md "Performance"): titled so, with Perform again for Again. */
+    performance: Boolean = false,
 ) {
     val title =
         when {
+            performance -> "Performance"
             rhythm != null -> if (report.finished) "Rhythm run finished" else "Rhythm report"
             ladder != null -> "Tempo ladder finished"
             report.finished -> "Tempo run finished"
@@ -91,7 +94,20 @@ fun TempoReportScreen(
         }
     // A rhythm run gives no stars (ux.md "Rhythm practice").
     val stars = if (rhythm != null) null else ladder?.stars ?: Stars.of(report)
-    ReportFrame("tempoReport", title, stars, bestBefore, hotspots, canPractiseHotspots, onAgain, onMeasures, onBack, onClose, takeRow) {
+    ReportFrame(
+        "tempoReport",
+        title,
+        stars,
+        bestBefore,
+        hotspots,
+        canPractiseHotspots,
+        onAgain,
+        onMeasures,
+        onBack,
+        onClose,
+        takeRow,
+        againLabel = if (performance) "Perform again" else "Again",
+    ) {
         if (ladder != null) {
             Text(ladder.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ladderReached"))
             Text("Last pass", style = MaterialTheme.typography.labelLarge)
@@ -114,6 +130,7 @@ private fun ReportFrame(
     onBack: () -> Unit,
     onClose: () -> Unit,
     takeRow: @Composable () -> Unit,
+    againLabel: String = "Again",
     body: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -158,7 +175,7 @@ private fun ReportFrame(
                     if (canPractiseHotspots) {
                         OutlinedButton(onClick = onMeasures, modifier = Modifier.testTag("reportMeasures")) { Text("Practise these measures") }
                     }
-                    Button(onClick = onAgain, modifier = Modifier.testTag("reportAgain")) { Text("Again") }
+                    Button(onClick = onAgain, modifier = Modifier.testTag("reportAgain")) { Text(againLabel) }
                 }
             }
         }

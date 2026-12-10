@@ -86,7 +86,7 @@ fun TakesList(
     }
 }
 
-/** "★ 2026-12-09 14.05 · m. 3–8 · Both hands · Tempo 75% · 92% · 0:34". */
+/** "★ 2026-12-09 14.05 · m. 3–8 · Both hands · Tempo 75% · 92% · 0:34"; a performance's reads "Performance" after its date. */
 fun takeLabel(take: Take): String {
     val date = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date(take.recordedAtMs))
     val section = take.section?.let { "m. ${it.from}–${it.to}" } ?: "Whole piece"
@@ -99,7 +99,8 @@ fun takeLabel(take: Take): String {
     val mode = take.tempoPercent?.let { "Tempo $it%" } ?: "Wait"
     val seconds = (take.lengthMs + 500) / 1000
     val length = "%d:%02d".format(Locale.ROOT, seconds / 60, seconds % 60)
-    return listOfNotNull("★".takeIf { take.kept }, date, section, hands, mode, "${take.accuracyPercent}%", length).joinToString(" · ")
+    return listOfNotNull("★".takeIf { take.kept }, date, "Performance".takeIf { take.performance }, section, hands, mode, "${take.accuracyPercent}%", length)
+        .joinToString(" · ")
 }
 
 /** [bytes] written as the MIDI file [name] (replacing the last one), as a content URI other apps can be granted. */

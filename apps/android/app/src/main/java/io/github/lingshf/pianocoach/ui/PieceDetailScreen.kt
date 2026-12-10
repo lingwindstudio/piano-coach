@@ -168,6 +168,14 @@ fun PieceDetailScreen(
                     enabled = !state.loading && state.error == null,
                     modifier = Modifier.weight(1f).testTag("detail-listen"),
                 ) { Text("Listen") }
+                // A performance plays the whole piece as on stage (ux.md "Performance"); scales are not performed.
+                if (!Scales.isScale(info.asset)) {
+                    OutlinedButton(
+                        onClick = core::perform,
+                        enabled = !state.loading && state.error == null,
+                        modifier = Modifier.weight(1f).testTag("detail-perform"),
+                    ) { Text("Perform") }
+                }
             }
         }
         if (wide) {
