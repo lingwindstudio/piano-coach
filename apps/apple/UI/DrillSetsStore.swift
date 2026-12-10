@@ -19,9 +19,26 @@ final class DrillSetsStore {
 
     init(kind: DrillKind = .notes, file: @escaping @Sendable (String) -> DrillSetsFile) {
         self.kind = kind
-        ledger = DrillSetsLedger(file: file)
+        let failing = UserDefaults.standard.integer(forKey: "uiTestDrillReadFails")
+        if failing > 0 {
+            // UI tests: the first reads fail, as an unreadable file would.
+            let countdown = Countdown(failing)
+            ledger = DrillSetsLedger(
+                read: { id in
+                    if countdown.take() { throw CocoaError(.fileReadNoPermission) }
+                    return try file(id).load()
+                }, write: { id, sets in try file(id).save(sets) })
+        } else {
+            ledger = DrillSetsLedger(file: file)
+        }
         ledger.onChange = { [weak self] in self?.revision += 1 }
         ledger.onProblem = { [weak self] problem in self?.error = self.map { Self.message(problem, $0.kind) } }
+    }
+
+    /// The level a new set starts at; nil while the profile's sets have not been read, so no set starts then.
+    func startLevel(_ profileId: String) -> Int? {
+        _ = revision
+        return ledger.startLevel(profileId, kind: kind)
     }
 
     /// The profile's sets, newest first.
@@ -70,6 +87,22 @@ final class DrillSetsStore {
                     "Your note reading sets could not be read. New sets are kept and saved once they can be read.")
         case .saveFailed(let reason):
             return String(localized: "Could not save your note reading set: \(reason)")
+        }
+    }
+}
+
+/// Counts down failures for `-uiTestDrillReadFails`.
+private final class Countdown: @unchecked Sendable {
+    private let lock = NSLock()
+    private var left: Int
+
+    init(_ count: Int) { left = count }
+
+    func take() -> Bool {
+        lock.withLock {
+            guard left > 0 else { return false }
+            left -= 1
+            return true
         }
     }
 }

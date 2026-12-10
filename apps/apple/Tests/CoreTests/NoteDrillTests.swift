@@ -403,6 +403,8 @@ struct DrillSetsTests {
 
         await ledger.load("mia")
         #expect(problems == [.unreadable] && !ledger.isLoaded("mia"))
+        // Not read is not empty: no set may start, not even at level 1.
+        #expect(ledger.startLevel("mia", kind: .notes) == nil)
         // A set finished meanwhile is kept and shown, not written over the unread file.
         ledger.add(Self.set(5, end: 3), profileId: "mia")
         await ledger.settle()
@@ -417,6 +419,7 @@ struct DrillSetsTests {
         #expect(ledger.sets(profileId: "mia") == [Self.set(5, end: 3), Self.set(1)])
         #expect(await disk.sets == [Self.set(5, end: 3), Self.set(1)])
         #expect(DrillRecord.startLevel(after: ledger.sets(profileId: "mia")) == 3)
+        #expect(ledger.startLevel("mia", kind: .notes) == 3)
     }
 
     @Test func aSetFinishedDuringASlowReadIsAddedToWhatItBringsBack() async {
