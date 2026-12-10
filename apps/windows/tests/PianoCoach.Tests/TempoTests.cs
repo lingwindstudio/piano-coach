@@ -169,6 +169,42 @@ public class TempoTests
         Assert.Equal(n - 2, report.FirstTryEvents);
     }
 
+    // W43: the scales E2E's ladder passes are clean, so the ladder moves up, and their evenness is the alternating offset.
+    [Fact]
+    public async Task FakePianoPlaysAnEvenCleanPass()
+    {
+        var timeline = FixtureTests.LoadTimeline("minuet-in-g");
+        var events = timeline.ExpectedEvents(Hands.Both).Select(e => new PracticeEvent(e.Measure, e.Beat, e.Pitches, e.Quarter)).ToList();
+        var session = new TempoSession(events, new Section(1, 4), timeline.Tempo, 60, 3);
+        var n = session.Events.Count;
+        long now = 0;
+        var piano = new FakePiano(new FakePianoScript(
+            FakePiano.Even([.. Enumerable.Range(0, n).Select(session.Due)], [.. session.Events.Select(e => e.Pitches)], FakePiano.EvenOffsetMs),
+            new FakeOrigin(() => now, 0)), (ms, _) =>
+        {
+            now += ms;
+            return Task.CompletedTask;
+        });
+        piano.MessageSent += bytes =>
+        {
+            if (MidiParser.ParseMidi1(bytes) is { IsPlayedNote: true } note)
+            {
+                session.Play(note.Pitch, now);
+            }
+        };
+
+        session.Start(0);
+        await piano.PlayAsync(CancellationToken.None);
+        session.Update(now + 10_000);
+
+        var report = session.Report(now + 10_000);
+        Assert.True(report.Finished);
+        Assert.True(TempoLadder.IsClean(report));
+        Assert.Equal(n, report.Timing.OnTime);
+        Assert.Equal(new[] { 20.0, -20.0, 20.0 }, report.Grades.Take(3).Select(g => Math.Round(g.OffsetMs!.Value)));
+        Assert.Equal(FakePiano.EvenOffsetMs, Evenness.Ms([report]));
+    }
+
     // P6: the rhythm E2E's script. Every key counts as the one rhythm pitch, so the wrong note of the tempo plan would
     // take the second event; it comes before the first window instead and is an extra tap of the first measure.
     [Fact]

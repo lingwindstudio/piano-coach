@@ -230,4 +230,37 @@ public sealed class FakePiano(
 
         return steps;
     }
+
+    /// <summary>The offset of <see cref="Even"/> in the app's scales E2E, which is the evenness it reports.</summary>
+    public const int EvenOffsetMs = 20;
+
+    /// <summary>
+    /// A clean tempo pass (no wrong or missed notes, R11.2): each event's chord pressed together at its due time
+    /// <paramref name="offsetMs"/> late, then early, in turn, and released 80 ms later. The scales E2E plays it so the
+    /// ladder moves up and evenness (docs/ux.md Scales) has a known spread.
+    /// </summary>
+    public static IReadOnlyList<FakeStep> Even(IReadOnlyList<double> dueMs, IReadOnlyList<IReadOnlyList<int>> events, int offsetMs)
+    {
+        ArgumentNullException.ThrowIfNull(dueMs);
+        ArgumentNullException.ThrowIfNull(events);
+        var steps = new List<FakeStep>();
+        long last = 0;
+        for (var i = 0; i < events.Count; i++)
+        {
+            var on = Math.Max((long)Math.Round(dueMs[i] + (i % 2 == 0 ? offsetMs : -offsetMs)), last);
+            for (var n = 0; n < events[i].Count; n++)
+            {
+                steps.Add(new FakeStep(n == 0 ? (int)(on - last) : 0, FakeStepKind.NoteOn, events[i][n], 80));
+            }
+
+            for (var n = 0; n < events[i].Count; n++)
+            {
+                steps.Add(new FakeStep(n == 0 ? 80 : 0, FakeStepKind.NoteOff, events[i][n]));
+            }
+
+            last = on + 80;
+        }
+
+        return steps;
+    }
 }

@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private bool _historySaved;
 
     private static string ScoreIdOf(ScoreEntry entry) =>
-        entry.Piece.Source == "private" ? "private:" + entry.Piece.Id : (entry.Imported ? "imported:" : "bundled:") + Path.GetFileName(entry.Path);
+        IsScale(entry) ? entry.Piece.Id : entry.Piece.Source == "private" ? "private:" + entry.Piece.Id : (entry.Imported ? "imported:" : "bundled:") + Path.GetFileName(entry.Path);
 
     /// <summary>A row of the history list; its text is also its UI Automation name.</summary>
     private sealed record HistoryRow(HistoryEntry Entry)
@@ -53,7 +53,8 @@ public sealed partial class MainWindow
                 : e.GoalReached ? $"goal reached ({e.CleanPasses} of {e.Passes} passes clean)" : $"stopped after {e.Passes} passes, {e.CleanPasses} clean";
             var mode = e.Ladder is not null ? $"Tempo ladder {e.TempoPercent}%" : e.Rhythm ? $"Rhythm {e.TempoPercent}%" : e.Mode == PracticeMode.Tempo ? $"Tempo {e.TempoPercent}%" : e.Chunks is not null ? "Wait, in chunks" : e.HandsInTurn is not null ? "Wait, hands in turn" : "Wait";
             var part = (e.Section is { } s ? $"m{s.From}–{s.To}" : "whole score") + (e.Hands == "Both" ? "" : $", {e.Hands.ToLowerInvariant()} hand");
-            return $"{e.FinishedAt.ToLocalTime():yyyy-MM-dd HH:mm} · {e.ScoreTitle} ({part}) · {mode} · {result} · " +
+            var evenness = e.EvennessMs is { } ms ? $" · evenness ±{ms} ms" : "";
+            return $"{e.FinishedAt.ToLocalTime():yyyy-MM-dd HH:mm} · {e.ScoreTitle} ({part}) · {mode} · {result}{evenness} · " +
                 $"{e.Accuracy:P0}, {e.WrongNotes} {(e.Rhythm ? "extra" : "wrong")}, {Durations.Clock(time)}" + (e.Rhythm ? "" : $" · {Stars.Text(Stars.For(e))}");
         }
     }
@@ -79,8 +80,9 @@ public sealed partial class MainWindow
         var entry = _ladder is not null ? LadderEntry(s)
             : _tempo is { } rhythm && _rhythmRun
             ? PracticeHistory.FromRhythm(id, s.ScoreId, s.ScoreTitle, s.Hands, s.Section, rhythm.TempoPercent, rhythm.Report(_played.Watermark), DateTimeOffset.Now)
-            : _tempo is { } tempo
-            ? PracticeHistory.FromTempo(id, s.ScoreId, s.ScoreTitle, s.Hands, s.Section, tempo.TempoPercent, tempo.Report(_played.Watermark), DateTimeOffset.Now)
+            : _tempo is { } tempo && tempo.Report(_played.Watermark) is var report
+            ? PracticeHistory.FromTempo(id, s.ScoreId, s.ScoreTitle, s.Hands, s.Section, tempo.TempoPercent, report, DateTimeOffset.Now) is { } run
+                ? WithEvenness(run, [report]) : null
             : _session is { } session
                 ? PracticeHistory.FromWait(id, s.ScoreId, s.ScoreTitle, s.Hands, s.Section, s.Goal, session.Report(_played.Watermark), DateTimeOffset.Now,
                     chunks: session.ChunksRecord(), handsInTurn: session.HandsRecord())
@@ -203,6 +205,12 @@ public sealed partial class MainWindow
             _entries = state.Entries;
             ShowHistory(state.Entries);
             RefreshToday();
+            RefreshScalesHome();
+            if (_screen == Screen.Scales)
+            {
+                RefreshScales();
+            }
+
             RefreshLadderStart();
             if (state.SetAsideAs is { } aside)
             {

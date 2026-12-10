@@ -163,7 +163,7 @@ function Find-Once([string]$Id) {
 $PageOf = @{}
 foreach ($id in 'RefreshButton', 'DeviceBox', 'ConnectButton', 'DisconnectButton', 'DeviceStatus', 'MidiActivity', 'ManageProfilesButton', 'AboutButton') { $PageOf[$id] = 'Settings' }
 foreach ($id in 'HistoryList', 'DeleteHistoryButton', 'ClearHistoryButton', 'HistoryStatus', 'RecordsSummary') { $PageOf[$id] = 'Records' }
-foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart', 'EarHome', 'EarStart') { $PageOf[$id] = 'Home' }
+foreach ($id in 'TodayText', 'HomeContinue', 'DrillHome', 'DrillStart', 'KeysHome', 'KeysStart', 'EarHome', 'EarStart', 'ScalesHome', 'ScalesChoose') { $PageOf[$id] = 'Home' }
 foreach ($id in 'DrillRecords', 'KeysRecords', 'EarRecords') { $PageOf[$id] = 'Records' }
 foreach ($id in 'LibrarySearch', 'LibraryList', 'LibraryCount', 'LibraryOpen', 'LibraryLevel', 'LibrarySort', 'LibraryAdd') { $PageOf[$id] = 'Library' }
 foreach ($id in 'SettingsImport', 'SettingsOmrImport', 'ThemeBox', 'ZoomDefaultBox', 'FingeringBox') { $PageOf[$id] = 'Settings' }
@@ -175,7 +175,7 @@ foreach ($id in 'ScoreBox', 'HandsBox', 'GoalBox', 'SpeedBox', 'ModeBox', 'Tempo
     'SettingsDone', 'PendingNote') { $PageOf[$id] = 'PracticeSettings' }
 foreach ($id in 'ImportItem', 'OmrImportItem', 'QuickFixItem', 'DeleteScoreItem', 'FingeringOffItem', 'FingeringKeyItem', 'FingeringAllItem') { $PageOf[$id] = 'PracticeMenu' }
 foreach ($id in 'ZoomResetButton', 'ZoomInButton', 'ZoomOutButton') { $PageOf[$id] = 'PracticeView' }
-function Page-Of([string]$Id) { if ($Id -like 'Tag-*' -or $Id -like 'Length-*') { 'Library' } else { $PageOf[$Id] } }
+function Page-Of([string]$Id) { if ($Id -like 'Tag-*' -or $Id -like 'Length-*') { 'Library' } elseif ($Id -like 'ScaleKey-*' -or $Id -eq 'ScalesOctaves') { 'Scales' } else { $PageOf[$Id] } }
 function Invoke-Element($e) {
     try { $e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
     catch { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
@@ -196,6 +196,11 @@ function Go-Page([string]$Page) {
     if ($Page -in 'PracticeSettings', 'PracticeMenu', 'PracticeView') {
         if (-not (Find-Once 'PracticeChip')) { Go-Page 'Practice' }
         Open-Flyout @{ PracticeSettings = 'PracticeChip'; PracticeMenu = 'PracticeMore'; PracticeView = 'ViewMore' }[$Page]
+        return
+    }
+    if ($Page -eq 'Scales') {
+        Click 'ScalesChoose'
+        Start-Sleep -Milliseconds 500
         return
     }
     if ($Page -eq 'Practice') {
@@ -1450,6 +1455,56 @@ try {
     Click 'ClearHistoryButton'
     Click 'PrimaryButton'
     Wait-Until { (History-Items).Count -eq 0 -and (Saved-History).Count -eq 0 } 15 'the history to be cleared again' | Out-Null
+
+    # 8c. Scales (W43, P11, docs/ux.md "Scales"): open D major from the Scales grid; a scale never practised starts in
+    #     tempo mode with the ladder on. Two clean, even passes move the ladder up; leaving for another piece stops and
+    #     saves it, and coming back keeps the ladder on (Android #337 R1). A tempo run's report shows the evenness, the
+    #     history keeps it, and Home and the grid show D major as practised.
+    Check ((Text 'ScalesHome') -eq 'Major and harmonic minor scales in every key, through the tempo ladder.') "the Scales card says what Scales is before any scale: $(Text 'ScalesHome')"
+    $dKey = Wait-Until { Find 'ScaleKey-d-major' } 15 'the D major key in the Scales grid'
+    Check ($dKey.Current.Name -eq 'D major, not practised') "D major is not practised yet: $($dKey.Current.Name)"
+    $scaleKeys = @($script:Window.FindAll('Descendants', (New-Object $PC ($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.AutomationId -like 'ScaleKey-*' })
+    Check ($scaleKeys.Count -eq 24) "the grid has the 24 keys: $($scaleKeys.Count)"
+    Check ($dKey.Current.BoundingRectangle.Width -ge 48 -and $dKey.Current.BoundingRectangle.Height -ge 48) "a key is at least 48 px: $($dKey.Current.BoundingRectangle)"
+    Shot 'w43-scales'
+    $dKey.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { (Text 'DetailTitle') -eq 'D major scale' } 15 'the D major scale detail' | Out-Null
+    Click 'DetailStart'
+    $scaleFirst = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Pass 1 · 60 % · step 1 of 5 · Tempo*ready*') { $t } } 30 'the scale in tempo mode with the ladder'
+    Check ([bool]$scaleFirst) "a scale never practised starts in tempo mode with the ladder on: $scaleFirst"
+    Shot 'w43-scale-practice' 800
+    Select-Device 'Fake piano (test)'
+    Click 'ConnectButton'
+    $scaleStep2 = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Pass 3 · 70 % · step 2 of 5*') { $t } } 180 'two clean passes to move the ladder up'
+    Check ([bool]$scaleStep2) "two clean passes move the scale's ladder up a step: $scaleStep2"
+    Click 'DisconnectButton'
+    Select-Item 'ScoreBox' $current
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*ready*' -and (Text 'ProgressText') -notlike '*step*' } 30 "'$current' in tempo mode" | Out-Null
+    $scaleLadderRow = Wait-Until { (History-Items) | Where-Object { $_ -like '* · D major scale (*' } } 15 'the stopped scale ladder in the history'
+    Check ($scaleLadderRow -match 'evenness ±\d+ ms') "the stopped ladder is saved with its evenness: $scaleLadderRow"
+    $dKey = Wait-Until { $k = Find 'ScaleKey-d-major'; if ($k -and $k.Current.Name -eq 'D major, practised') { $k } } 15 'D major practised in the grid'
+    $dKey.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Click 'DetailStart'
+    $scaleBack = Wait-Until { $t = Text 'ProgressText'; if ($t -like 'Pass 1 · * % · step * of 5 · Tempo*ready*') { $t } } 30 'the scale again with its ladder'
+    Check ([bool]$scaleBack -and (Find 'LadderCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On') "after a session and another piece the scale keeps its ladder on (#337 R1): $scaleBack"
+    (Find 'LadderCheck').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Wait-Until { (Text 'ProgressText') -like 'Tempo*ready*' -and (Text 'ProgressText') -notlike '*step*' } 15 'a plain tempo run on the scale' | Out-Null
+    Click 'ConnectButton'
+    Wait-Until { (Text 'ProgressText') -like '*· finished*' } 180 'the scale tempo run to finish' | Out-Null
+    $evenness = Text 'ReportEvenness'
+    Check ($evenness -match '^Evenness ±\d+ ms$') "the scale's tempo report shows its evenness: $evenness"
+    Shot 'w43-scale-report' 800
+    Click 'DisconnectButton'
+    $scaleRows = Wait-Until { $r = @(History-Items | Where-Object { $_ -like '* · D major scale (*' }); if ($r.Count -eq 2) { $r } } 15 'both scale sessions in the history'
+    Check (@($scaleRows | Where-Object { $_ -match 'evenness ±\d+ ms' }).Count -eq 2 -and @(Saved-History | Where-Object { $null -ne $_.evennessMs }).Count -eq 2) "the history keeps the evenness of both scale sessions: $($scaleRows -join ' | ')"
+    Check ((Text 'ScalesHome') -like 'D major*') "the Scales card shows the last scale: $(Text 'ScalesHome')"
+    Check ((Find 'ScaleKey-d-major').Current.Name -eq 'D major, practised') 'the grid rings D major as practised'
+    Select-Item 'ScoreBox' $current
+    Select-Item 'ModeBox' 'Wait'
+    Wait-Until { (Text 'ProgressText') -notlike 'Tempo*' } 15 'wait mode again' | Out-Null
+    Click 'ClearHistoryButton'
+    Click 'PrimaryButton'
+    Wait-Until { (History-Items).Count -eq 0 -and (Saved-History).Count -eq 0 } 15 'the history to be cleared after scales' | Out-Null
 
     # 9. Profiles (W16, W23): plain named profiles, each with its own history and stars; everyone sees the same app.
     Click 'ManageProfilesButton'

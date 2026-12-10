@@ -619,13 +619,13 @@ public sealed partial class MainWindow : Window
         }
 
         // The current score and its practice stay as they are until the new one has loaded; input and settings wait.
-        _log.Info($"Loading score \"{entry.Title}\" from {entry.Path}");
+        _log.Info($"Loading score \"{entry.Title}\" from {(IsScale(entry) ? "the scale generator" : entry.Path)}");
         try
         {
             var select = _selection.SelectAsync(entry, async () =>
             {
-                var xml = await Task.Run(() => entry.Piece.Source == "private"
-                    ? ScoreImport.MusicXml(File.ReadAllBytes(entry.Path)) : File.ReadAllText(entry.Path));
+                var xml = await Task.Run(() => ScaleXml(entry) ?? (entry.Piece.Source == "private"
+                    ? ScoreImport.MusicXml(File.ReadAllBytes(entry.Path)) : File.ReadAllText(entry.Path)));
                 var doc = await LoadWithFingeringAsync(loader, entry, xml);
                 if (SlowLoad(entry)) { await Task.Delay(5000); }
                 return doc.Timeline.ExpectedEvents(Hands.Both).Any() ? doc : throw new FormatException("The score has no notes to practise.");
@@ -1328,6 +1328,7 @@ public sealed partial class MainWindow : Window
     {
         PlanTempoClicks(tempo);
         tempo.Start(Advance());
+        Interlocked.Exchange(ref _lastTempoStart, tempo.StartedAt!.Value);
         StartTempoTake(tempo);
         StartButton.IsEnabled = false;
         LastResultText.Text = "Count-in…";
@@ -1434,8 +1435,10 @@ public sealed partial class MainWindow : Window
             (tempo.Paused ? " · paused" : "");
         TempoInfo.Text = $"Count-in {tempo.CountInBeats} beats · metronome {(MetronomeCheck.IsChecked == true ? "on" : "off")} · " +
             $"{_metronome.Clicks} click{(_metronome.Clicks == 1 ? "" : "s")}{(MidiInputService.FakePianoEnabled ? " (silent in test mode)" : "")}";
+        var report = tempo.Report(now);
         ReportText.Text = _ladder is { Finished: true } ladder ? FormatLadderReport(ladder)
-            : _rhythmRun ? FormatRhythmReport(tempo.Report(now)) : FormatTempoReport(tempo.Report(now));
+            : _rhythmRun ? FormatRhythmReport(report) : FormatTempoReport(report);
+        RefreshEvenness(tempo, report);
     }
 
     private static string GradeName(TempoGrade grade) => grade switch
@@ -1689,6 +1692,11 @@ public sealed partial class MainWindow : Window
             {
                 StartTempo(tempo);
                 var pitches = tempo.Events.Select(ev => ev.Pitches).ToList();
+                if (_ladder is not null && _selection.CurrentKey is ScoreEntry scale && IsScale(scale))
+                {
+                    return EvenLadderScript(tempo, pitches);
+                }
+
                 var wrongTempo = Enumerable.Range(1, 24).Select(d => pitches[Math.Min(1, pitches.Count - 1)].Max() + d)
                     .FirstOrDefault(p => p <= 108 && !pitches.Any(c => c.Contains(p)), 21);
                 // Due times count from the tempo start, so the piano times its script from that same instant.
@@ -1710,6 +1718,42 @@ public sealed partial class MainWindow : Window
         SyncFakeGate();
         // The dropping fake tests a lost connection, not practice: it plays and drops even while the practice is paused.
         return new FakePianoScript(FakePiano.PlayThrough(events, _session.Goal + 1, wrongAt, wrong, loseAtEnd), Gate: loseAtEnd ? null : FakeGate);
+    }
+
+    /// <summary>When the latest tempo run or ladder pass started (the clock of <see cref="Now"/>); read by the fake piano's worker.</summary>
+    private long _lastTempoStart = -1;
+
+    /// <summary>
+    /// The scales E2E's ladder (W43): two clean, even passes, so the ladder moves up. The second starts when the ladder's
+    /// next pass has counted in: its first note waits for that pass's start, and the rest keep their times after it.
+    /// </summary>
+    private FakePianoScript EvenLadderScript(TempoSession first, List<IReadOnlyList<int>> pitches)
+    {
+        var due = Enumerable.Range(0, pitches.Count).Select(first.Due).ToList();
+        var pass = FakePiano.Even(due, pitches, FakePiano.EvenOffsetMs);
+        var perPass = pass.Count(step => step.Kind == FakeStepKind.NoteOn);
+        var firstStart = first.StartedAt!.Value;
+        var ons = 0;
+        async Task Gate(CancellationToken token)
+        {
+            if (Interlocked.Increment(ref ons) != perPass + 1)
+            {
+                return;
+            }
+
+            while (Interlocked.Read(ref _lastTempoStart) == firstStart)
+            {
+                await Task.Delay(10, token);
+            }
+
+            var wait = Interlocked.Read(ref _lastTempoStart) + pass[0].DelayMs - Now;
+            if (wait > 0)
+            {
+                await Task.Delay((int)wait, token);
+            }
+        }
+
+        return new FakePianoScript([.. pass, pass[0] with { DelayMs = 0 }, .. pass.Skip(1)], new FakeOrigin(() => Now, firstStart), Gate);
     }
 
     // ---- Input devices (D5: explicit choice, lost devices are reported, never swapped) ----

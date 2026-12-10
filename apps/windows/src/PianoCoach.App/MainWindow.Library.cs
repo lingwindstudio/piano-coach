@@ -232,5 +232,6 @@ public sealed partial class MainWindow
         return panel;
     }
 
-    private IEnumerable<ScoreEntry> Scores => ScoreBox.Items.OfType<ScoreEntry>();
+    /// <summary>The library's pieces: every entry but the scales (docs/ux.md Scales), which only show in History.</summary>
+    private IEnumerable<ScoreEntry> Scores => ScoreBox.Items.OfType<ScoreEntry>().Where(s => !IsScale(s));
 }

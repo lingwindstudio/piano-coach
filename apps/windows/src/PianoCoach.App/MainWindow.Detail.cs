@@ -75,9 +75,10 @@ public sealed partial class MainWindow
         var composer = new[] { piece.Composer.Zh, piece.Composer.En }.Where(c => c.Length > 0).Distinct().ToList();
         DetailComposer.Text = string.Join(" · ", composer);
         DetailComposer.Visibility = Shown(composer.Count > 0);
-        var meta = new List<string> { LevelName(piece.Level) };
+        // A scale is no library piece: no level or length (docs/ux.md Scales).
+        var meta = IsScale(entry) ? [] : new List<string> { LevelName(piece.Level) };
         meta.AddRange(new[] { piece.Key, piece.Metre }.Where(p => p.Length > 0));
-        if (!entry.Imported || piece.DurationSeconds > 0)
+        if (!IsScale(entry) && (!entry.Imported || piece.DurationSeconds > 0))
         {
             meta.Add(LengthName(piece.Length));
         }

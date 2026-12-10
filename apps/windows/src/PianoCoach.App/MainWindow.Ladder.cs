@@ -94,7 +94,8 @@ public sealed partial class MainWindow
     /// <summary>The saved entry of the ladder session (R11.7), or null before a pass finished.</summary>
     private HistoryEntry? LadderEntry(SessionSetup s) =>
         _ladder is { } ladder
-            ? PracticeHistory.FromLadder(Guid.NewGuid().ToString("N"), s.ScoreId, s.ScoreTitle, s.Hands, s.Section, ladder, _ladderPasses, DateTimeOffset.Now)
+            && PracticeHistory.FromLadder(Guid.NewGuid().ToString("N"), s.ScoreId, s.ScoreTitle, s.Hands, s.Section, ladder, _ladderPasses, DateTimeOffset.Now) is { } entry
+            ? WithEvenness(entry, _ladderPasses)
             : null;
 
     private void RememberLadderEnd(SessionSetup s, HistoryEntry entry)

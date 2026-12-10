@@ -269,12 +269,43 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            <!-- Scales (docs/ux.md "Scales", P11; MainWindow.Scales.cs). -->
+            <Border Style="{StaticResource PcCard}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="Scales" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ScalesHome" AutomationProperties.AutomationId="ScalesHome" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <Button x:Name="ScalesChoose" AutomationProperties.AutomationId="ScalesChoose" Grid.Column="1" VerticalAlignment="Center" Content="Choose a scale"
+                            Click="OnScalesChoose" />
+                </Grid>
+            </Border>
             <TextBlock x:Name="HomeRecentHeading" Text="最近练习" Style="{ThemeResource BodyStrongTextBlockStyle}" />
             <StackPanel x:Name="HomeRecent" AutomationProperties.AutomationId="HomeRecent" Spacing="4" />
             <TextBlock x:Name="HomeSuggestHeading" Text="推荐下一首" Style="{ThemeResource BodyStrongTextBlockStyle}" />
             <StackPanel x:Name="HomeSuggest" AutomationProperties.AutomationId="HomeSuggest" Spacing="4" />
         </StackPanel>
         </Grid>
+    </ScrollViewer>
+
+    <!-- Scales (docs/ux.md "Scales"): the octaves and the 24 keys in circle-of-fifths order; 48 px keys scroll sideways rather than shrink. -->
+    <ScrollViewer x:Name="ScalesPage" AutomationProperties.AutomationId="ScalesPage" Visibility="Collapsed">
+        <StackPanel Padding="24,4,24,24" Spacing="16" MaxWidth="1040" HorizontalAlignment="Left">
+            <RadioButtons x:Name="ScalesOctaves" AutomationProperties.AutomationId="ScalesOctaves" Header="Octaves" MaxColumns="2" SelectedIndex="0"
+                          SelectionChanged="OnScalesOctaves">
+                <x:String>1</x:String>
+                <x:String>2</x:String>
+            </RadioButtons>
+            <TextBlock Text="Majors on top, harmonic minors below. A ring: practised; a dot: tempo ladder completed on the whole scale, hands together, at 100 % or more."
+                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                <Grid x:Name="ScalesGrid" AutomationProperties.AutomationId="ScalesGrid" HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </StackPanel>
     </ScrollViewer>
 
     <!-- Piece detail (docs/ux.md): titles and details, the practice settings card, Start and Listen, and the score tools (MainWindow.Detail.cs). -->
@@ -521,6 +552,8 @@
                         <ScrollViewer Grid.Row="3" MaxHeight="260">
                             <StackPanel Spacing="8">
                                 <TextBlock x:Name="ReportText" AutomationProperties.AutomationId="ReportText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Consolas" FontSize="12" />
+                                <!-- Scales: the onset evenness of a tempo-mode session (MainWindow.Scales.cs). -->
+                                <TextBlock x:Name="ReportEvenness" AutomationProperties.AutomationId="ReportEvenness" Visibility="Collapsed" />
                                 <!-- P6: one row of beats per played measure of a rhythm run (MainWindow.Rhythm.cs). -->
                                 <StackPanel x:Name="RhythmRows" AutomationProperties.AutomationId="RhythmRows" Spacing="2" Visibility="Collapsed" />
                             </StackPanel>
