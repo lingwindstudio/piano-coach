@@ -41,6 +41,8 @@ data class Take(
     val accuracyPercent: Int,
     val kept: Boolean,
     val events: List<TakeEvent>,
+    /** Recorded as a performance (ux.md "Performance"). */
+    val performance: Boolean = false,
 ) {
     val lengthMs: Long get() = events.lastOrNull()?.timeMs ?: 0L
     val waitMode: Boolean get() = tempoPercent == null
@@ -76,6 +78,12 @@ object Takes {
     }
 
     fun canKeep(takes: List<Take>) = takes.count { it.kept } < MAX_KEPT
+
+    /** [take] marked as a performance, kept automatically while the piece's other [takes] leave room (ux.md "Performance"). */
+    fun asPerformance(
+        take: Take,
+        takes: List<Take>,
+    ) = take.copy(performance = true, kept = canKeep(takes.filter { it.id != take.id }))
 
     /**
      * [take]'s events as played back. In a wait-mode take each silence with no key down, from a release to the next

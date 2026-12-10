@@ -57,6 +57,7 @@ object TakeFile {
                 "tempoPercent" to (t.tempoPercent?.let(::JsonPrimitive) ?: JsonNull),
                 "accuracy" to JsonPrimitive(t.accuracyPercent),
                 "kept" to JsonPrimitive(t.kept),
+                "performance" to JsonPrimitive(t.performance),
                 "events" to
                     JsonArray(
                         t.events.map { e ->
@@ -88,6 +89,7 @@ object TakeFile {
                 tempoPercent = o["tempoPercent"]?.takeIf { it != JsonNull }?.jsonPrimitive?.int,
                 accuracyPercent = p("accuracy").int.also { require(it in 0..100) },
                 kept = p("kept").boolean,
+                performance = o["performance"]?.jsonPrimitive?.boolean ?: false,
                 events =
                     o
                         .getValue("events")
