@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using PianoCoach.Input;
@@ -106,7 +105,7 @@ public sealed partial class MainWindow
             _log.Info($"Play it back sets could not be read: {ex.Message}");
             _earReading = false;
             _earReadFailed = true;
-            ShowEarReadFailed(p, ex.Message);
+            ShowReadFailed("Could not read the Play it back sets", ex.Message, () => RetryEarRead(p));
             RefreshEarSets();
             return;
         }
@@ -114,24 +113,6 @@ public sealed partial class MainWindow
         _earReading = false;
         _earLoaded = true;
         RefreshEarSets();
-    }
-
-    /// <summary>The sets could not be read: Try again reads them again, Back closes the notice (Home keeps Try again).</summary>
-    private void ShowEarReadFailed(Profile p, string why)
-    {
-        Show(InfoBarSeverity.Warning, "Could not read the Play it back sets", $"{why} Your sets are kept; try again in a moment.");
-        var retry = new Button { Content = "Try again" };
-        AutomationProperties.SetAutomationId(retry, "NoticeEarRetry");
-        retry.Click += (_, _) =>
-        {
-            Notice.IsOpen = false;
-            RetryEarRead(p);
-        };
-        var back = new Button { Content = "Back" };
-        AutomationProperties.SetAutomationId(back, "NoticeEarBack");
-        back.Click += (_, _) => Notice.IsOpen = false;
-        Notice.ActionButton = retry;
-        Notice.Content = back;
     }
 
     private void OnEarRetry(object sender, RoutedEventArgs e)

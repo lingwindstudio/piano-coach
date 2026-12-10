@@ -9,6 +9,7 @@ struct HomeView: View {
     @Environment(ScoreLibrary.self) private var library
     @Environment(AppNavigation.self) private var navigation
     @Environment(DrillSetsStore.self) private var drills
+    @Environment(ProfileModel.self) private var profiles
 
     /// The last piece plus this many more.
     private static let recentCount = 4
@@ -38,8 +39,13 @@ struct HomeView: View {
                     goalMinutes: profile.dailyGoalMinutes)
             }
             SwiftUI.Section("Note reading") {
-                DrillCard(last: drills.sets(profileId: profile.id).first) {
+                DrillCard(kind: .notes, last: drills.sets(profileId: profile.id).first) {
                     navigation.showDrill = true
+                }
+            }
+            SwiftUI.Section("Finding keys") {
+                DrillCard(kind: .keys, last: profiles.keyDrills.sets(profileId: profile.id).first) {
+                    navigation.showKeyDrill = true
                 }
             }
             if recent.count > 1 {
@@ -139,31 +145,38 @@ private struct TodayProgress: View {
     }
 }
 
-/// The note reading drill (A36): the last set in one line, and a new one in one tap.
+/// The note reading (A36) or finding keys (A37) drill: the last set in one line, and a new one in one tap.
 private struct DrillCard: View {
+    let kind: DrillKind
     let last: DrillRecord?
     let start: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "music.note")
+            Image(systemName: kind == .notes ? "music.note" : "pianokeys")
                 .font(.title2)
                 .foregroundStyle(Style.accent)
                 .frame(width: 40, height: 40)
                 .background(Style.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Note reading").font(.headline)
-                Text(last?.summaryLine ?? String(localized: "One minute of notes to read and play."))
+                Text(kind == .notes ? "Note reading" : "Finding keys").font(.headline)
+                Text(last?.summaryLine(kind) ?? Self.blurb(kind))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("drillLast")
+                    .accessibilityIdentifier(kind == .notes ? "drillLast" : "keysLast")
             }
             Spacer(minLength: 8)
             Button("Start a set", action: start)
                 .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("drillStart")
+                .accessibilityIdentifier(kind == .notes ? "drillStart" : "keysStart")
         }
         .padding(.vertical, 6)
+    }
+
+    private static func blurb(_ kind: DrillKind) -> String {
+        kind == .notes
+            ? String(localized: "One minute of notes to read and play.")
+            : String(localized: "One minute of keys to find by name.")
     }
 }

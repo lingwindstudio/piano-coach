@@ -2091,6 +2091,27 @@ public sealed partial class MainWindow : Window
         Notice.IsOpen = true;
     }
 
+    /// <summary>
+    /// A file of sets could not be read: the notice offers Try again (reads it again) and Back (closes the notice; the Home
+    /// card keeps Try again). A failed read is never taken for no sets, so nothing starts below the level reached.
+    /// </summary>
+    private void ShowReadFailed(string title, string why, Action retry)
+    {
+        Show(InfoBarSeverity.Warning, title, $"{why} Your sets are kept; try again in a moment.");
+        var again = new Button { Content = "Try again" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(again, "NoticeRetry");
+        again.Click += (_, _) =>
+        {
+            Notice.IsOpen = false;
+            retry();
+        };
+        var back = new Button { Content = "Back" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(back, "NoticeBack");
+        back.Click += (_, _) => Notice.IsOpen = false;
+        Notice.ActionButton = again;
+        Notice.Content = back;
+    }
+
     // ---- About ----
 
     internal const string Copyright = "© 2026 lingshf. All rights reserved.";

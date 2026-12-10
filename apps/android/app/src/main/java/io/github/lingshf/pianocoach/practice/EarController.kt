@@ -77,6 +77,11 @@ class EarController(
     private var storeToken = 0
     private var loaded = false
 
+    private val _historyRead = MutableStateFlow(HistoryRead.READY)
+
+    /** Whether the active profile's sets are known; while they could not be read, Home offers Try again, not Start. */
+    val historyRead: StateFlow<HistoryRead> = _historyRead.asStateFlow()
+
     /** Reading the active profile's sets; a set starts only once they are known (its level comes from them). */
     private var loading: Job? = null
 
@@ -110,7 +115,18 @@ class EarController(
         loaded = false
         _sets.value = emptyList()
         val token = ++storeToken
+        _historyRead.value = if (store == null) HistoryRead.READY else HistoryRead.LOADING
         loading = if (store == null) null else scope.launch { load(store, token) }
+    }
+
+    /** Try again after the sets could not be read: reads them again; nothing is written until a read succeeds. */
+    fun retryRead() {
+        val target = store ?: return
+        if (_historyRead.value != HistoryRead.FAILED) return
+        val token = storeToken
+        _ui.update { it.copy(error = null) }
+        _historyRead.value = HistoryRead.LOADING
+        loading = scope.launch { load(target, token) }
     }
 
     private suspend fun load(
@@ -124,14 +140,19 @@ class EarController(
                 if (token != storeToken) return
                 loaded = e.setAside
                 _ui.update { it.copy(error = e.message) }
+                _historyRead.value = if (loaded) HistoryRead.READY else HistoryRead.FAILED
                 return
             } catch (e: IOException) {
-                if (token == storeToken) _ui.update { it.copy(error = READ_ERROR) }
+                if (token == storeToken) {
+                    _ui.update { it.copy(error = READ_ERROR) }
+                    _historyRead.value = HistoryRead.FAILED
+                }
                 return
             }
         if (token != storeToken) return
         loaded = true
         _sets.value = merge(_sets.value, read)
+        _historyRead.value = HistoryRead.READY
     }
 
     /** Profile [profileId] is being deleted: a save still on its way for it is dropped, not written. */
@@ -157,7 +178,10 @@ class EarController(
             scope.launch {
                 wait?.join()
                 if (token != storeToken) return@launch
-                if (!loaded) load(target, token)
+                if (!loaded) {
+                    _historyRead.value = HistoryRead.LOADING
+                    load(target, token)
+                }
                 if (token != storeToken) return@launch
                 if (loaded) {
                     step = null
@@ -367,6 +391,7 @@ class EarController(
                         state.pending.removeAll(sets)
                         if (token == storeToken) {
                             loaded = true
+                            _historyRead.value = HistoryRead.READY
                             _sets.value = merge(_sets.value, sets)
                         }
                     }
@@ -393,6 +418,6 @@ class EarController(
 
         const val PLAY_ERROR = "The phrase could not be played, so this set stopped:"
 
-        const val READ_ERROR = "The Play it back sets could not be read"
+        const val READ_ERROR = "Your Play it back sets could not be read. Try again, or go back."
     }
 }

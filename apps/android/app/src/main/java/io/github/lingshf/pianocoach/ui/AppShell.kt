@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lingshf.pianocoach.input.ConnectionState
+import io.github.lingshf.pianocoach.practice.HistoryRead
 import io.github.lingshf.pianocoach.score.LibraryAssets
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import pianocoach.drill.DrillBank
@@ -391,8 +392,14 @@ fun HomeScreen(
     onStartDrill: (() -> Unit)? = null,
     lastKeys: DrillRecord? = null,
     onStartKeys: (() -> Unit)? = null,
+    drillRead: HistoryRead = HistoryRead.READY,
+    onRetryDrill: () -> Unit = {},
+    keysRead: HistoryRead = HistoryRead.READY,
+    onRetryKeys: () -> Unit = {},
     lastEar: EarRecord? = null,
     onStartEar: (() -> Unit)? = null,
+    earRead: HistoryRead = HistoryRead.READY,
+    onRetryEar: () -> Unit = {},
     onScales: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
@@ -443,9 +450,9 @@ fun HomeScreen(
                 }
             }
         }
-        onStartDrill?.let { DrillCard(lastDrill, it) }
-        onStartKeys?.let { DrillCard(lastKeys, it, keys = true) }
-        onStartEar?.let { EarCard(lastEar, it) }
+        onStartDrill?.let { DrillCard(lastDrill, it, read = drillRead, onRetry = onRetryDrill) }
+        onStartKeys?.let { DrillCard(lastKeys, it, keys = true, read = keysRead, onRetry = onRetryKeys) }
+        onStartEar?.let { EarCard(lastEar, it, read = earRead, onRetry = onRetryEar) }
         onScales?.let { ScalesCard(remember(history) { ScaleProgress.lastLine(history) }, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)

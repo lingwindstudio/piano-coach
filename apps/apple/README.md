@@ -157,6 +157,10 @@ of changes) and the CC BY 3.0 text. It is not committed: CI builds it on a cache
 soundfile`). Velocities up to 48, 72, 100 and 127 pick layers v4, v8, v12 and v16, as on Android.
 Attribution is in About and `Resources/ThirdPartyNotices.txt`.
 
+IPA size budget: 45 MB (45,000,000 bytes) for the unsigned IPA. It was 40 MB; the Salamander grand adds about
+22 MB zipped, and the IPA reached 40,010,373 bytes with the note reading drill (A36, run 48288872458), so the
+Team Leader raised it.
+
 The fallback is FreePats "Upright Piano KW" (small SF2, 2019-07-03, about 9 MB), dedicated to the public
 domain under CC0 1.0: `SoundFont/fetch-soundfont.sh` downloads it, checks a pinned SHA-256 and puts
 `Piano.sf2` with its CC0 text and readme in `PianoSound/` inside the app. If the grand is missing or fails to

@@ -8,6 +8,7 @@ import io.github.lingshf.pianocoach.history.MemoryProfileStore
 import io.github.lingshf.pianocoach.history.ProfileStore
 import io.github.lingshf.pianocoach.history.UnreadableHistoryException
 import io.github.lingshf.pianocoach.practice.DrillController
+import io.github.lingshf.pianocoach.practice.HistoryRead
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import io.github.lingshf.pianocoach.ui.AppCore
@@ -232,86 +233,128 @@ class DrillControllerTest {
             assertNotNull(store.drills(Profiles.DEFAULT_ID))
         }
 
+    /** Cross-platform rule (Windows #331/#336): a failed read is never empty history; no set, no write. */
     @Test
-    fun aSetFinishedAfterAFailedReadKeepsTheUnreadSets() =
+    fun aFailedReadKeepsStartOffUntilTryAgainReadsTheSavedLevel() =
         runTest {
             val old = DrillRecord(10, 4, 3, 900, 2, 3, mapOf("F2" to 1))
             val persisted = MemoryDrillStore(listOf(old))
             var failing = true
+            var saves = 0
             val store =
                 object : DrillStore {
                     override suspend fun load(): List<DrillRecord> = if (failing) throw IOException("busy") else persisted.load()
 
-                    override suspend fun save(sets: List<DrillRecord>) = persisted.save(sets)
+                    override suspend fun save(sets: List<DrillRecord>) {
+                        saves++
+                        persisted.save(sets)
+                    }
                 }
             val c = controller()
             c.setMs = 1_000
             c.setStore(store)
+            assertEquals(HistoryRead.LOADING, c.historyRead.value)
             runCurrent()
-            assertNotNull(c.ui.value.error)
+            assertEquals(HistoryRead.FAILED, c.historyRead.value)
+            assertEquals(emptyList<DrillRecord>(), c.sets.value)
+            // Start does nothing: no level 1 set from sets that could not be read.
             c.start()
+            advanceTimeBy(5_000)
             runCurrent()
-            // The read error stays in view during the set.
-            assertNotNull(c.ui.value.error)
-            answer(c)
-            advanceTimeBy(1_200)
+            assertFalse(c.ui.value.running)
+            assertNull(c.ui.value.prompt)
+            assertNull(c.ui.value.summary)
+            // Try again while still failing: still off, still nothing written.
+            c.retryRead(thenStart = true)
+            assertEquals(HistoryRead.LOADING, c.historyRead.value)
             runCurrent()
-            // Still unreadable: nothing is written over the file.
-            val first = checkNotNull(c.ui.value.summary)
+            assertEquals(HistoryRead.FAILED, c.historyRead.value)
+            assertFalse(c.ui.value.running)
+            assertEquals(0, saves)
             assertEquals(listOf(old), persisted.sets)
-            assertEquals(DrillController.SAVE_ERROR, c.ui.value.error)
+            // Readable again: Try again reads it and the set starts at the saved level.
             failing = false
-            c.start()
+            c.retryRead(thenStart = true)
+            runCurrent()
+            assertEquals(HistoryRead.READY, c.historyRead.value)
+            assertEquals(listOf(old), c.sets.value)
+            assertTrue(c.ui.value.running)
+            assertEquals(3, c.ui.value.level)
             answer(c)
             advanceTimeBy(1_200)
             runCurrent()
-            // Readable again: both sets of this session are saved alongside the old one.
             val newest = checkNotNull(c.ui.value.summary)
-            assertEquals(listOf(newest, first, old), persisted.sets)
-            assertEquals(listOf(newest, first, old), c.sets.value)
+            assertEquals(listOf(newest, old), persisted.sets)
         }
 
-    /** M0's #280 repro: a retry read that comes back late must not write over a set saved meanwhile. */
+    /** Start pressed while the sets are still being read waits for them, then starts at the saved level. */
     @Test
-    fun anOlderReadRetryCannotOverwriteAYoungerFinishedSet() =
+    fun startWhileReadingWaitsForTheSavedLevel() =
         runTest {
-            val old = DrillRecord(10, 4, 3, 900, 2, 3, mapOf("F2" to 1))
-            val persisted = MemoryDrillStore(listOf(old))
+            val old = DrillRecord(10, 4, 3, 900, 2, 3)
             val slowRead = CompletableDeferred<List<DrillRecord>>()
-            var reads = 0
             val store =
                 object : DrillStore {
-                    override suspend fun load(): List<DrillRecord> =
-                        when (++reads) {
-                            1 -> throw IOException("temporary read failure")
-                            2 -> slowRead.await()
-                            else -> persisted.load()
-                        }
+                    override suspend fun load(): List<DrillRecord> = slowRead.await()
 
-                    override suspend fun save(sets: List<DrillRecord>) = persisted.save(sets)
+                    override suspend fun save(sets: List<DrillRecord>) = Unit
                 }
             val c = controller()
-            c.setMs = 1_000
             c.setStore(store, "p")
             runCurrent()
             c.start()
             runCurrent()
-            answer(c)
-            advanceTimeBy(1_200)
-            runCurrent()
-            val first = checkNotNull(c.ui.value.summary)
-            assertEquals(2, reads)
-            c.start()
-            runCurrent()
-            answer(c)
-            advanceTimeBy(1_200)
-            runCurrent()
-            val second = checkNotNull(c.ui.value.summary)
-            assertEquals(listOf(second, first, old), persisted.sets)
+            assertEquals(HistoryRead.LOADING, c.historyRead.value)
+            assertFalse(c.ui.value.running)
             slowRead.complete(listOf(old))
             runCurrent()
-            assertEquals("The older retry must not roll back a later saved set", listOf(second, first, old), persisted.sets)
-            assertEquals(listOf(second, first, old), c.sets.value)
+            assertTrue(c.ui.value.running)
+            assertEquals(3, c.ui.value.level)
+        }
+
+    /** Leaving while the sets are read cancels the wait: a set does not start by itself later. */
+    @Test
+    fun leavingWhileReadingStartsNothingLater() =
+        runTest {
+            val slowRead = CompletableDeferred<List<DrillRecord>>()
+            val store =
+                object : DrillStore {
+                    override suspend fun load(): List<DrillRecord> = slowRead.await()
+
+                    override suspend fun save(sets: List<DrillRecord>) = Unit
+                }
+            val c = controller()
+            c.setStore(store, "p")
+            c.start()
+            c.stop()
+            slowRead.complete(emptyList())
+            runCurrent()
+            assertEquals(HistoryRead.READY, c.historyRead.value)
+            assertFalse(c.ui.value.running)
+        }
+
+    /** A file that could not be read and could not be moved aside stays failed and is never written. */
+    @Test
+    fun aFileThatCannotBeSetAsideIsNeverWritten() =
+        runTest {
+            var saves = 0
+            val store =
+                object : DrillStore {
+                    override suspend fun load(): List<DrillRecord> = throw UnreadableHistoryException("Your sets could not be read", false)
+
+                    override suspend fun save(sets: List<DrillRecord>) {
+                        saves++
+                    }
+                }
+            val c = controller()
+            c.setStore(store, "p")
+            runCurrent()
+            assertEquals(HistoryRead.FAILED, c.historyRead.value)
+            c.start()
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertFalse(c.ui.value.running)
+            assertEquals(0, saves)
         }
 
     @Test

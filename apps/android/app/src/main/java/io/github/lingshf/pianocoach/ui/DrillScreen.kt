@@ -56,6 +56,7 @@ import io.github.lingshf.pianocoach.input.ConnectionState
 import io.github.lingshf.pianocoach.practice.DrillController
 import io.github.lingshf.pianocoach.practice.DrillFeedback
 import io.github.lingshf.pianocoach.practice.DrillUi
+import io.github.lingshf.pianocoach.practice.HistoryRead
 import kotlinx.coroutines.CancellationException
 import pianocoach.drill.DrillBank
 import pianocoach.drill.DrillLevels
@@ -103,6 +104,7 @@ fun DrillScreen(
     drill: DrillController = core.drill,
 ) {
     val ui by drill.ui.collectAsState()
+    val read by drill.historyRead.collectAsState()
     val bank = drill.bank
     val keys = drill === core.keys
     val again = if (keys) core::startKeys else core::startDrill
@@ -145,6 +147,23 @@ fun DrillScreen(
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             if (summary != null) {
                 DrillSummary(summary, bank, onAgain = again, onBack = core::back)
+            } else if (!ui.running && read == HistoryRead.LOADING) {
+                Text("Reading your sets…", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("drillReading"))
+            } else if (!ui.running && read == HistoryRead.FAILED) {
+                // Never a set from sets that could not be read: it would start at level 1 and could overwrite them.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.testTag("drillReadFailed"),
+                ) {
+                    Text(DrillController.READ_ERROR, style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = core::back, modifier = Modifier.testTag("drillReadBack")) { Text("Back") }
+                        Button(onClick = { drill.retryRead(thenStart = true) }, modifier = Modifier.testTag("drillReadRetry")) {
+                            Text("Try again")
+                        }
+                    }
+                }
             } else if (!ui.running) {
                 // The set stopped because its note could not be drawn; the banner above says so.
                 Column(
@@ -376,12 +395,17 @@ internal fun SummaryRow(
     }
 }
 
-/** Home's Note reading card, or with [keys] its Finding keys card: the last set and Start a set. */
+/**
+ * Home's Note reading card, or with [keys] its Finding keys card: the last set and Start a set. While the sets
+ * could not be [read], Start is off and Try again reads them again.
+ */
 @Composable
 fun DrillCard(
     last: DrillRecord?,
     onStart: () -> Unit,
     keys: Boolean = false,
+    read: HistoryRead = HistoryRead.READY,
+    onRetry: () -> Unit = {},
 ) {
     val tag = if (keys) "keys" else "drill"
     Card(Modifier.fillMaxWidth().testTag("${tag}Card")) {
@@ -397,7 +421,24 @@ fun DrillCard(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.testTag("${tag}Last"),
             )
-            OutlinedButton(onClick = onStart, modifier = Modifier.testTag(if (keys) "startKeys" else "startDrill")) { Text("Start a set") }
+            if (read == HistoryRead.FAILED) {
+                Text(
+                    DrillController.READ_ERROR,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("${tag}ReadFailed"),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = onStart,
+                    enabled = read == HistoryRead.READY,
+                    modifier = Modifier.testTag(if (keys) "startKeys" else "startDrill"),
+                ) { Text("Start a set") }
+                if (read == HistoryRead.FAILED) {
+                    Button(onClick = onRetry, modifier = Modifier.testTag("${tag}RetryRead")) { Text("Try again") }
+                }
+            }
         }
     }
 }
