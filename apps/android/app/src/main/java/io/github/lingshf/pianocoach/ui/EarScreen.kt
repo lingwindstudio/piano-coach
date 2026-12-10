@@ -52,7 +52,9 @@ import androidx.core.graphics.toColorInt
 import com.caverock.androidsvg.SVG
 import io.github.lingshf.pianocoach.input.ConnectionState
 import io.github.lingshf.pianocoach.practice.DrillFeedback
+import io.github.lingshf.pianocoach.practice.EarController
 import io.github.lingshf.pianocoach.practice.EarUi
+import io.github.lingshf.pianocoach.practice.HistoryRead
 import kotlinx.coroutines.CancellationException
 import pianocoach.drill.DrillNotation
 import pianocoach.drill.DrillPrompt
@@ -318,6 +320,8 @@ private fun EarSummary(
 fun EarCard(
     last: EarRecord?,
     onStart: () -> Unit,
+    read: HistoryRead = HistoryRead.READY,
+    onRetry: () -> Unit = {},
 ) {
     Card(Modifier.fillMaxWidth().testTag("earCard")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,7 +331,24 @@ fun EarCard(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.testTag("earLast"),
             )
-            OutlinedButton(onClick = onStart, modifier = Modifier.testTag("startEar")) { Text("Start a set") }
+            if (read == HistoryRead.FAILED) {
+                Text(
+                    EarController.READ_ERROR,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("earReadFailed"),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = onStart,
+                    enabled = read != HistoryRead.FAILED,
+                    modifier = Modifier.testTag("startEar"),
+                ) { Text("Start a set") }
+                if (read == HistoryRead.FAILED) {
+                    Button(onClick = onRetry, modifier = Modifier.testTag("earRetryRead")) { Text("Try again") }
+                }
+            }
         }
     }
 }

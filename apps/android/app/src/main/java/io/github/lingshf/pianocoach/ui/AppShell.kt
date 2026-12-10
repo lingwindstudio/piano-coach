@@ -398,6 +398,8 @@ fun HomeScreen(
     onRetryKeys: () -> Unit = {},
     lastEar: EarRecord? = null,
     onStartEar: (() -> Unit)? = null,
+    earRead: HistoryRead = HistoryRead.READY,
+    onRetryEar: () -> Unit = {},
     onScales: (() -> Unit)? = null,
 ) {
     val next = continuePiece(scores, history, selected)
@@ -450,7 +452,7 @@ fun HomeScreen(
         }
         onStartDrill?.let { DrillCard(lastDrill, it, read = drillRead, onRetry = onRetryDrill) }
         onStartKeys?.let { DrillCard(lastKeys, it, keys = true, read = keysRead, onRetry = onRetryKeys) }
-        onStartEar?.let { EarCard(lastEar, it) }
+        onStartEar?.let { EarCard(lastEar, it, read = earRead, onRetry = onRetryEar) }
         onScales?.let { ScalesCard(remember(history) { ScaleProgress.lastLine(history) }, it) }
         if (recent.isNotEmpty()) {
             Text("Recent pieces", style = MaterialTheme.typography.titleMedium)
