@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -143,8 +145,10 @@ internal fun PracticeScreen(
     val tempoMode = state.mode == PracticeMode.TEMPO
     val current = if (tempoMode) tempoView?.nextEvent?.takeIf { tempoView?.started == true } else view?.current
     val matchedPitches = if (tempoMode) tempoView?.matchedPitches.orEmpty() else view?.matchedPitches.orEmpty()
+    // A performance shows the cursor only: no grade, wrong-note or timing marks while playing (ux.md "Performance").
+    val performance = state.performance
     val currentIds = if (state.demoPlaying) emptyList() else current?.noteIds.orEmpty()
-    val matchedIds = currentIds.filter { state.pitches[it] in matchedPitches }
+    val matchedIds = if (performance != null) emptyList() else currentIds.filter { state.pitches[it] in matchedPitches }
     val highlight =
         remember(currentIds, matchedIds, state.demoHighlight) {
             Highlight(currentIds - matchedIds.toSet(), matchedIds, state.demoHighlight)
@@ -153,7 +157,7 @@ internal fun PracticeScreen(
     val demoPitches = state.demoHighlight.mapNotNull { state.pitches[it] }.toSet()
     val rhythm = tempoMode && state.rhythm
     val wrong =
-        if (state.demoPlaying || rhythm) {
+        if (state.demoPlaying || rhythm || performance != null) {
             null
         } else if (tempoMode) {
             tempoView?.takeIf { it.lastResult == TempoResult.WRONG }?.lastPlayed
@@ -164,14 +168,45 @@ internal fun PracticeScreen(
     val connected = connection is ConnectionState.Connected
     // The keyboard is shown without a piano and hidden with one, until the player toggles it.
     var keyboardChoice by rememberSaveable(connected) { mutableStateOf<Boolean?>(null) }
-    val showKeyboard = keyboardChoice ?: !connected
+    val showKeyboard = if (performance != null) !connected else keyboardChoice ?: !connected
     var sheet by rememberSaveable { mutableStateOf(PracticeSheet.NONE) }
+    var confirmEnd by rememberSaveable { mutableStateOf(false) }
+    if (performance?.begun != true) confirmEnd = false
 
     val paused = if (tempoMode) tempoView?.paused == true else view?.paused == true
     val canPause =
         !state.demoPlaying &&
             if (tempoMode) tempoView?.let { it.started && !it.finished } == true else view?.finished == false
 
+    val performanceBar: @Composable RowScope.() -> Unit = {
+        if (performance?.begun != true) {
+            IconButton(onClick = core::back, modifier = Modifier.testTag("back")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+        } else {
+            Spacer(Modifier.width(16.dp))
+        }
+        Text(
+            selected?.piece?.title?.inLanguage(LibraryAssets.chinese) ?: selected?.title.orEmpty(),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).testTag("practiceTitle"),
+        )
+        val (label, dot) = pianoStatus(connection)
+        Box(
+            Modifier
+                .padding(horizontal = 8.dp)
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(dot)
+                .semantics { contentDescription = "Piano: $label" }
+                .testTag("pianoStatus"),
+        )
+        if (performance?.begun == true) {
+            TextButton(onClick = { confirmEnd = true }, modifier = Modifier.testTag("performanceEnd")) { Text("End") }
+        }
+    }
     val topBar: @Composable RowScope.() -> Unit = {
         IconButton(onClick = core::back, modifier = Modifier.testTag("back")) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -262,7 +297,16 @@ internal fun PracticeScreen(
             .focusable()
             .testTag("practiceScreen"),
     ) {
-        if (compactHeight) {
+        if (performance != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(end = 4.dp)
+                    .testTag("practiceTopBar"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { performanceBar() }
+        } else if (compactHeight) {
             Row(Modifier.fillMaxWidth().height(48.dp).testTag("practiceTopBar"), verticalAlignment = Alignment.CenterVertically) {
                 topBar()
                 transport()
@@ -280,6 +324,9 @@ internal fun PracticeScreen(
             }
         }
         PracticeBanners(core, state, connection, onReconnect = onReconnect ?: { sheet = PracticeSheet.PIANO })
+        if (performance?.stopped == true) {
+            Banner("The performance stopped. Nothing was saved.", tag = "performanceStopped")
+        }
         if (rhythm) {
             Text(
                 "Tap the rhythm on any key",
@@ -303,7 +350,7 @@ internal fun PracticeScreen(
                 zoom = state.zoom,
                 onZoom = core::setZoom,
                 showZoom = false,
-                onNoteTap = if (state.showFingering && !state.demoPlaying) core::onNoteTapped else null,
+                onNoteTap = if (state.showFingering && !state.demoPlaying && performance == null) core::onNoteTapped else null,
             )
             if (state.loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
             selected?.attribution?.let {
@@ -325,12 +372,12 @@ internal fun PracticeScreen(
                 expected =
                     if (state.demoPlaying) {
                         demoPitches
-                    } else if (rhythm) {
+                    } else if (rhythm || performance != null) {
                         emptySet()
                     } else {
                         current?.pitches?.toSet().orEmpty()
                     },
-                matched = if (rhythm) emptySet() else matchedPitches,
+                matched = if (rhythm || performance != null) emptySet() else matchedPitches,
                 wrong = wrong,
                 onKey = core::onScreenKey,
                 modifier =
@@ -347,7 +394,29 @@ internal fun PracticeScreen(
                         ).testTag("keyboard"),
             )
         }
-        if (!compactHeight) {
+        if (performance != null && !performance.begun) {
+            HorizontalDivider()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 16.dp)
+                    .testTag("performanceReady"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    performance.line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).testTag("performanceLine"),
+                )
+                Button(
+                    onClick = core::beginPerformance,
+                    enabled = tempoView != null && !state.loading,
+                    modifier = Modifier.testTag("performanceBegin"),
+                ) { Text("Begin") }
+            }
+        } else if (performance == null && !compactHeight) {
             HorizontalDivider()
             Row(
                 Modifier
@@ -358,6 +427,23 @@ internal fun PracticeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) { transport() }
         }
+    }
+
+    if (confirmEnd) {
+        // Playing goes on while this shows: a performance never pauses.
+        AlertDialog(
+            onDismissRequest = { confirmEnd = false },
+            text = { Text("End the performance? It will not be saved.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEnd = false
+                    core.endPerformance()
+                }, modifier = Modifier.testTag("performanceEndConfirm")) { Text("End") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmEnd = false }, modifier = Modifier.testTag("performanceKeepPlaying")) { Text("Keep playing") }
+            },
+        )
     }
 
     if (sheet != PracticeSheet.NONE) {
@@ -455,7 +541,8 @@ private fun PracticeBanners(
 ) {
     if (connection is ConnectionState.Lost) {
         Banner(
-            "${connection.name} was disconnected. Practice is paused.",
+            // A performance is not paused but stopped; its own notice says so.
+            if (state.performance != null) "${connection.name} was disconnected." else "${connection.name} was disconnected. Practice is paused.",
             action = "Reconnect",
             onAction = onReconnect,
             tag = "pianoBanner",

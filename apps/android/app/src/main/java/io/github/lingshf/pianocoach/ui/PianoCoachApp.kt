@@ -282,6 +282,8 @@ fun PianoCoachScreen(
                     onClearAll = { core.clearHistory(scoreId) },
                     onDismissError = core::dismissHistoryError,
                     onClose = { historyScore = null },
+                    takeIds = if (takes.scoreId == scoreId) takes.takes.map { it.id }.toSet() else emptySet(),
+                    onPlayTake = { core.playTake(it) },
                 )
             }
             if (showLicenses) {
@@ -321,19 +323,22 @@ fun PianoCoachScreen(
                 state.tempoReport?.let { r ->
                     val rhythmRows = remember(r) { core.rhythmRows() }
                     val evenness = remember(r, state.ladderReport) { core.reportEvenness() }
+                    val performance = state.performance != null
                     TempoReportScreen(
                         r,
                         state.ladderReport,
                         state.bestBefore,
                         hotspots,
                         canPractise,
-                        core::restartPractice,
+                        if (performance) core::performAgain else core::restartPractice,
                         core::practiseWorstMeasures,
                         core::reportBack,
-                        core::dismissReport,
+                        // A finished performance has no score to go back to: closing the report leaves it.
+                        if (performance) core::reportBack else core::dismissReport,
                         if (rhythmRows != null) ({}) else takeRow,
                         rhythmRows,
                         evenness,
+                        performance = performance,
                     )
                 }
             }

@@ -66,6 +66,18 @@ class TakeShelf(
         take: Take,
     ) = change(profileId to take.scoreId) { list -> Takes.retain(listOf(take) + list.filter { it.id != take.id }) }
 
+    /**
+     * A performance's take (ux.md "Performance"): kept (★) when the piece's saved takes leave room, else a recent one.
+     * The room is counted in the saved list when the change is written, never in a list that could not be read.
+     */
+    fun addPerformance(
+        profileId: String,
+        take: Take,
+    ) = change(profileId to take.scoreId) { list ->
+        val others = list.filter { it.id != take.id }
+        Takes.retain(listOf(Takes.asPerformance(take, others)) + others)
+    }
+
     /** Keeps (★) or unkeeps a shown take; false when [Takes.MAX_KEPT] are kept already. */
     fun keep(
         id: String,

@@ -55,6 +55,9 @@ fun HistoryScreen(
     onClearAll: () -> Unit,
     onDismissError: () -> Unit,
     onClose: () -> Unit,
+    /** The ids of the piece's takes that exist now: a performance's entry offers Play for its own (ux.md "Performance"). */
+    takeIds: Set<String> = emptySet(),
+    onPlayTake: (String) -> Unit = {},
 ) {
     val sessions = remember(entries, scoreId) { PracticeHistory.forScore(entries, scoreId) }
     val best = remember(entries, scoreId) { PracticeHistory.bestBySection(entries, scoreId) }
@@ -115,7 +118,11 @@ fun HistoryScreen(
                     items(sessions.take(RECENT_SESSIONS), key = { it.id }) { e ->
                         Row(Modifier.fillMaxWidth().testTag("session:${e.id}"), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("${dateFormat.format(Date(e.finishedAtMs))} · ${sectionLabel(e.section)} · ${handsLabel(e.hands)}")
+                                val performance = if (e.performance) " · Performance" else ""
+                                Text(
+                                    "${dateFormat.format(Date(e.finishedAtMs))}$performance · ${sectionLabel(e.section)} · ${handsLabel(e.hands)}",
+                                    modifier = Modifier.testTag("sessionTitle:${e.id}"),
+                                )
                                 val t = e.timing
                                 val result =
                                     if (e.rhythm && t != null) {
@@ -132,6 +139,9 @@ fun HistoryScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.testTag("sessionResult:${e.id}"),
                                 )
+                            }
+                            e.takeId?.takeIf { it in takeIds }?.let { take ->
+                                TextButton(onClick = { onPlayTake(take) }, modifier = Modifier.testTag("playSessionTake:${e.id}")) { Text("Play") }
                             }
                             TextButton(onClick = { onDelete(e.id) }, modifier = Modifier.testTag("deleteSession:${e.id}")) { Text("Delete") }
                         }
