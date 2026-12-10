@@ -405,16 +405,25 @@ internal fun PracticeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    performance.line,
+                    when {
+                        performance.readFailed -> "Your settings for this piece could not be read."
+                        performance.reading -> "Reading your settings…"
+                        else -> performance.line
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).testTag("performanceLine"),
                 )
-                Button(
-                    onClick = core::beginPerformance,
-                    enabled = tempoView != null && !state.loading,
-                    modifier = Modifier.testTag("performanceBegin"),
-                ) { Text("Begin") }
+                if (performance.readFailed) {
+                    TextButton(onClick = core::back, modifier = Modifier.testTag("performanceReadBack")) { Text("Back") }
+                    Button(onClick = core::retryPerformanceSettings, modifier = Modifier.testTag("performanceRetry")) { Text("Try again") }
+                } else {
+                    Button(
+                        onClick = core::beginPerformance,
+                        enabled = tempoView != null && !state.loading && !performance.reading,
+                        modifier = Modifier.testTag("performanceBegin"),
+                    ) { Text("Begin") }
+                }
             }
         } else if (performance == null && !compactHeight) {
             HorizontalDivider()

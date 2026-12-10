@@ -237,6 +237,10 @@ data class PerformanceUi(
     val line: String,
     val begun: Boolean = false,
     val stopped: Boolean = false,
+    /** The profile's settings of the piece, which hold its target tempo, are still being read: Begin is off. */
+    val reading: Boolean = false,
+    /** They could not be read: Begin is off and the screen offers Try again and Back. */
+    val readFailed: Boolean = false,
 )
 
 /** A running ladder session's progress text (R11.6): the pass being played, its tempo and step. */
@@ -1362,15 +1366,13 @@ class AppCore(
         if (_ui.value.performance == null) {
             val s = _ui.value
             beforePerformance = s
-            val percent = Performance.tempoPercent(PieceSettings(s.hands, s.section, s.tempoPercent, s.tempoLadder, s.chunks, s.handsInTurn, s.metronome))
-            val bpm = (score.tempoMap.first().bpm * percent / 100).roundToInt()
+            // The setup is fixed for the performance; only its target tempo comes from the piece's settings, once read.
             _ui.update {
                 it.copy(
-                    performance = PerformanceUi("Whole piece · both hands · $percent % (♩ = $bpm)"),
+                    performance = PerformanceUi("", reading = true),
                     mode = PracticeMode.TEMPO,
                     hands = HandSelection.BOTH,
                     section = null,
-                    tempoPercent = percent,
                     tempoLadder = false,
                     chunks = false,
                     handsInTurn = false,
@@ -1379,9 +1381,79 @@ class AppCore(
                     metronome = false,
                 )
             }
+            awaitPerformanceSettings(info, score)
         }
         navigate(Screen.PRACTICE)
         readyPerformance(stopped = false)
+    }
+
+    /**
+     * Sets the performance's target tempo from the active profile's settings of the piece once they are read (#350):
+     * until then Begin is off, and a failed read is never taken for no settings.
+     */
+    private fun awaitPerformanceSettings(
+        info: ScoreInfo,
+        score: LoadedScore,
+    ) {
+        val s = slot
+        val read = s?.settingsRead
+
+        fun stillOpen() = _ui.value.performance != null && slot === s && loaded === score && _ui.value.selected == info
+
+        fun settle(ok: Boolean) {
+            if (!stillOpen()) return
+            val p = _ui.value.performance ?: return
+            if (!ok) {
+                _ui.update { it.copy(performance = p.copy(reading = false, readFailed = true)) }
+                return
+            }
+            val id = historyId(info)
+            val before = beforePerformance
+            val settings =
+                if (s != null && id !in s.settingsEditedEarly) {
+                    s.settings[id] ?: defaultSettings(s, id)
+                } else {
+                    before?.let { PieceSettings(it.hands, it.section, it.tempoPercent, it.tempoLadder, it.chunks, it.handsInTurn, it.metronome) }
+                        ?: PieceSettings()
+                }
+            val percent = Performance.tempoPercent(settings)
+            val bpm = (score.tempoMap.first().bpm * percent / 100).roundToInt()
+            _ui.update {
+                it.copy(
+                    performance = p.copy(line = "Whole piece · both hands · $percent % (♩ = $bpm)", reading = false, readFailed = false),
+                    tempoPercent = percent,
+                )
+            }
+            if (!p.begun) restartPractice()
+        }
+        when {
+            s == null || read == null -> settle(true)
+            s.settingsFailed -> settle(false)
+            read.isCompleted -> settle(read.getCompleted())
+            else -> scope.launch { settle(read.await()) }
+        }
+    }
+
+    /** The performance screen's Try again after its settings could not be read. */
+    fun retryPerformanceSettings() {
+        val p = _ui.value.performance ?: return
+        val info = _ui.value.selected ?: return
+        val score = loaded ?: return
+        val s = slot ?: return
+        if (!p.readFailed) return
+        _ui.update { it.copy(performance = p.copy(reading = true, readFailed = false), historyError = null) }
+        if (s.settingsFailed || !s.settingsRead.isCompleted) {
+            if (s.settingsFailed) {
+                s.settingsFailed = false
+                s.settingsRead = CompletableDeferred()
+                loadSettings(s)
+            }
+            val read = s.settingsRead
+            scope.launch {
+                if (read.await()) restoreSettings(info, score)
+            }
+        }
+        awaitPerformanceSettings(info, score)
     }
 
     /** The performance screen's ready state: a fresh run at the first page, waiting for Begin. */
@@ -1395,7 +1467,7 @@ class AppCore(
     /** Begin: the count-in, then the performance; nothing pauses it. */
     fun beginPerformance() {
         val p = _ui.value.performance ?: return
-        if (p.begun || tempo.view.value == null) return
+        if (p.begun || p.reading || p.readFailed || tempo.view.value == null) return
         performanceTakeId = UUID.randomUUID().toString()
         _ui.update { it.copy(performance = p.copy(begun = true, stopped = false)) }
         startTempo()
@@ -2828,6 +2900,11 @@ class AppCore(
                     read.await()
                     // A change made meanwhile is kept, not replaced by the file.
                     if (slot !== next || loaded !== score || historyId(info) in next.settingsEditedEarly) return@launch
+                    if (_ui.value.performance != null) {
+                        // A performance keeps its own settings; the piece's, now read, are shown when it is left.
+                        restoreSettings(info, score)
+                        return@launch
+                    }
                     if (practice.view.value?.started == true) {
                         // A run already under way keeps its settings, which become the piece's own.
                         keepShownSettings(next, historyId(info))
@@ -2856,20 +2933,23 @@ class AppCore(
         val section = saved.section?.takeIf { it.select(score.events(HandSelection.BOTH)).isNotEmpty() }
         // A scale never practised starts in tempo mode with the tempo ladder on (ux.md "Scales").
         val firstScale = stored == null && Scales.isScale(id) && s?.entries.orEmpty().none { it.scoreId == id }
-        _ui.update {
-            it.copy(
-                mode = if (firstScale) PracticeMode.TEMPO else it.mode,
+
+        fun AppUiState.restored() =
+            copy(
+                mode = if (firstScale) PracticeMode.TEMPO else mode,
                 hands = saved.hands,
                 section = section,
                 tempoPercent = saved.tempoPercent,
                 tempoLadder = saved.tempoLadder,
                 // A piece kept with the tempo ladder on leaves rhythm practice, which never runs a ladder.
-                rhythm = it.rhythm && !saved.tempoLadder,
+                rhythm = rhythm && !saved.tempoLadder,
                 chunks = saved.chunks,
                 handsInTurn = saved.handsInTurn,
                 metronome = saved.metronome,
             )
-        }
+        val before = beforePerformance
+        // During a performance its settings stay as they are; the piece's are those shown again when it is left.
+        if (_ui.value.performance != null && before != null) beforePerformance = before.restored() else _ui.update { it.restored() }
         settingsFor = s?.let { it to id }
         // The first-use defaults are kept as the scale's own: they would turn the ladder off once it has history.
         if (s != null && firstScale && s.settingsRead.isCompleted) keepShownSettings(s, id)

@@ -3,11 +3,15 @@ package io.github.lingshf.pianocoach
 import io.github.lingshf.pianocoach.history.HistoryStore
 import io.github.lingshf.pianocoach.history.MemoryHistoryStore
 import io.github.lingshf.pianocoach.history.MemoryProfileStore
+import io.github.lingshf.pianocoach.history.PieceSettingsStore
+import io.github.lingshf.pianocoach.history.ProfileStore
 import io.github.lingshf.pianocoach.history.UnreadableHistoryException
 import io.github.lingshf.pianocoach.practice.PracticeController
 import io.github.lingshf.pianocoach.score.ScoreInfo
 import io.github.lingshf.pianocoach.ui.AppCore
 import io.github.lingshf.pianocoach.ui.PracticeMode
+import io.github.lingshf.pianocoach.ui.Screen
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -20,7 +24,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pianocoach.practice.HistoryEntry
+import pianocoach.practice.PieceSettings
 import pianocoach.practice.Section
+import pianocoach.profile.ProfileList
 import pianocoach.profile.Profiles
 import pianocoach.score.ExpectedEvent
 import pianocoach.score.HandSelection
@@ -273,5 +279,150 @@ class PerformanceAppTest {
             assertEquals(2, takes.size)
             assertTrue(takes.all { it.performance && it.kept })
             assertEquals(2, r.entries().count { it.performance })
+        }
+
+    /** A profile whose settings of the piece are read only after Perform opened (#350 R1); [fail] makes the read fail. */
+    private class LateSettings(
+        val core: AppCore,
+        val read: () -> CompletableDeferred<Boolean>,
+        val saves: () -> Int,
+    )
+
+    private val saved = PieceSettings(HandSelection.LEFT, Section(1, 2), 70, tempoLadder = true, metronome = true)
+
+    private fun TestScope.lateSettings(): LateSettings {
+        val score = fixtureScore("twinkle")
+        var read = CompletableDeferred<Boolean>()
+        val store = MemoryProfileStore(list = Profiles.add(ProfileList(listOf(Profiles.legacyDefault()), null), "k1", "Mia", "cat"))
+        var saves = 0
+        val slow =
+            object : PieceSettingsStore {
+                override suspend fun load(): Map<String, PieceSettings> {
+                    val ok = read.await()
+                    read = CompletableDeferred()
+                    if (!ok) throw IllegalStateException("unreadable")
+                    return mapOf(AppCore.historyId(score.info) to saved)
+                }
+
+                override suspend fun save(pieces: Map<String, PieceSettings>) {
+                    saves++
+                }
+            }
+        val profiles =
+            object : ProfileStore by store {
+                override fun settings(id: String) = if (id == "k1") slow else store.settings(id)
+            }
+        val core = AppCore(backgroundScope, ReadyBackend(score), SilentSynth(), MutableSharedFlow(), profileStore = profiles)
+        runCurrent()
+        core.selectProfile(Profiles.DEFAULT_ID)
+        runCurrent()
+        core.selectProfile("k1")
+        runCurrent()
+        core.navigate(Screen.DETAIL)
+        core.perform()
+        runCurrent()
+        val p = core.ui.value.performance!!
+        assertTrue("Begin waits for the read", p.reading)
+        assertEquals(HandSelection.BOTH, core.ui.value.hands)
+        assertNull(core.ui.value.section)
+        return LateSettings(core, { read }, { saves })
+    }
+
+    private fun assertPerformanceSetup(core: AppCore) {
+        val u = core.ui.value
+        assertEquals(HandSelection.BOTH, u.hands)
+        assertNull(u.section)
+        assertFalse(u.tempoLadder)
+        assertFalse(u.metronome)
+        assertFalse(u.chunks)
+        assertFalse(u.handsInTurn)
+    }
+
+    /** M0's #350 regression: a read finishing while the performance is ready leaves its setup as it is. */
+    @Test
+    fun latePieceSettingsDoNotReplaceTheReadyPerformance() =
+        runTest {
+            val r = lateSettings()
+            r.read().complete(true)
+            runCurrent()
+            val p = r.core.ui.value.performance!!
+            assertFalse(p.reading)
+            assertFalse(p.begun)
+            assertPerformanceSetup(r.core)
+            assertEquals("the piece's target tempo, read", 70, r.core.ui.value.tempoPercent)
+            assertTrue(p.line.contains("70 %"))
+            r.core.back()
+            runCurrent()
+            assertNull(r.core.ui.value.performance)
+            assertEquals(saved.hands, r.core.ui.value.hands)
+            assertEquals(saved.section, r.core.ui.value.section)
+            assertTrue(r.core.ui.value.tempoLadder)
+            assertTrue(r.core.ui.value.metronome)
+            assertEquals(0, r.saves())
+        }
+
+    /** M0's #350 regression: Begin before the read does nothing, so no run can be stopped by it; after it Begin plays. */
+    @Test
+    fun latePieceSettingsDoNotReplaceOrStopTheBegunPerformance() =
+        runTest {
+            val r = lateSettings()
+            r.core.beginPerformance()
+            runCurrent()
+            assertFalse(
+                r.core.ui.value.performance!!
+                    .begun,
+            )
+            assertFalse(
+                r.core.tempo.view.value!!
+                    .started,
+            )
+            r.read().complete(true)
+            runCurrent()
+            r.core.beginPerformance()
+            runCurrent()
+            assertTrue(
+                r.core.ui.value.performance!!
+                    .begun,
+            )
+            assertTrue(
+                r.core.tempo.view.value!!
+                    .started,
+            )
+            assertPerformanceSetup(r.core)
+            assertEquals(70, r.core.ui.value.tempoPercent)
+            assertEquals(0, r.saves())
+        }
+
+    @Test
+    fun aFailedSettingsReadKeepsBeginOffUntilTryAgainReadsThem() =
+        runTest {
+            val r = lateSettings()
+            r.read().complete(false)
+            runCurrent()
+            var p = r.core.ui.value.performance!!
+            assertTrue(p.readFailed)
+            r.core.beginPerformance()
+            runCurrent()
+            assertFalse(
+                r.core.ui.value.performance!!
+                    .begun,
+            )
+            assertPerformanceSetup(r.core)
+            r.core.retryPerformanceSettings()
+            runCurrent()
+            p = r.core.ui.value.performance!!
+            assertTrue(p.reading)
+            r.read().complete(true)
+            runCurrent()
+            p = r.core.ui.value.performance!!
+            assertFalse(p.reading || p.readFailed)
+            assertEquals(70, r.core.ui.value.tempoPercent)
+            r.core.beginPerformance()
+            runCurrent()
+            assertTrue(
+                r.core.ui.value.performance!!
+                    .begun,
+            )
+            assertEquals(0, r.saves())
         }
 }
