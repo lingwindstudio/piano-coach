@@ -1,3 +1,4 @@
+| A38 | Record and compare (P17, spec in [ux.md](ux.md) "Record and compare"; Windows W40 and Android AN42 as reference). PR1 core: `TakeRecorder` (one take per pass from its first expected event; notes with velocity, CC64 and cursor moves in ms; sealed once keys and pedal are up, at the next key or 4 s after the pass), `Takes` (10 newest plus up to 20 kept, wait-mode gaps over 3 s play as 1 s), `TakeFile`, `TakeMidiFile` (SMF 0, one tick a millisecond), `TakesLedger` with a `takes-<id>` folder per profile (one file per piece, changes serialized, an unreadable file never written over, deleted with the profile). PR2: record every pass, report row Play my take / Compare / Keep, piece Takes list (newest first, kept ★) with Play, Compare, Keep, Export .mid and Delete, fake-piano E2E | | | doing | |
 # Backlog
 
 One Backlog for all platforms. Product/Design owns order and meaning; the unique native Piano Coach
@@ -275,7 +276,7 @@ fingering actually used, arm tension or an acoustic piano without MIDI.
 
 | # | Item | Acceptance | Rules | Priority | Size | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| P17 | Record and compare: every pass recorded as MIDI; play back own take, A/B with the demo, keep best takes | Recordings per profile and piece; export MIDI; playback on piano or device | D8 | P1 | M | doing (Android AN42 done, Windows W40 done; spec in [ux.md](ux.md) "Record and compare") |
+| P17 | Record and compare: every pass recorded as MIDI; play back own take, A/B with the demo, keep best takes | Recordings per profile and piece; export MIDI; playback on piano or device | D8 | P1 | M | doing (Android AN42 done, Windows W40 done, Apple A38 doing; spec in [ux.md](ux.md) "Record and compare") |
 | P18 | Evenness and timing analysis: onset deviation, inter-onset evenness in runs, rubato curve, hand synchronisation in chords | Graphs per measure from MIDI timestamps; compares takes over time | new R | P2 | M | todo |
 | P19 | Memorisation: notes fade progressively (by measure or hand) while the matcher still grades; then score hidden | Verovio rendering keeps layout; levels of fade; accuracy without score in report | R3 | P2 | M | todo |
 | P20 | Performance simulation: one take, no pause or retries, full piece at target tempo, recorded and scored | Distraction-free screen; result stored as a performance; P17 recording attached | R6, R9 | P2 | S | todo |
