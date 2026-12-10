@@ -91,6 +91,14 @@ class DrillController(
     /** Whether [_sets] holds everything in [store]: until then a finished set is saved only after reading it again. */
     private var loaded = false
 
+    private val _historyRead = MutableStateFlow(HistoryRead.READY)
+
+    /** Whether the active profile's sets are known: a set starts only then, at the level they reached. */
+    val historyRead: StateFlow<HistoryRead> = _historyRead.asStateFlow()
+
+    /** Start was asked for while the sets were being read: the set begins once they are. */
+    private var startWhenRead = false
+
     /** Per store: what is still to be saved and what was saved last, so saves never roll each other back. */
     private class Saving {
         val lock = Mutex()
@@ -124,7 +132,18 @@ class DrillController(
         loaded = false
         _sets.value = emptyList()
         val token = ++storeToken
-        if (store == null) return
+        if (store == null) {
+            _historyRead.value = HistoryRead.READY
+            return
+        }
+        read(store, token)
+    }
+
+    private fun read(
+        store: DrillStore,
+        token: Int,
+    ) {
+        _historyRead.value = HistoryRead.LOADING
         scope.launch {
             val read =
                 try {
@@ -133,17 +152,41 @@ class DrillController(
                     if (token != storeToken) return@launch
                     // A file moved aside leaves nothing to keep: from here on, empty is the truth.
                     loaded = e.setAside
-                    _ui.update { it.copy(error = e.message) }
+                    // A file still in place is shown by [historyRead]'s notice instead.
+                    if (e.setAside) _ui.update { it.copy(error = e.message) }
+                    readDone()
                     return@launch
                 } catch (e: IOException) {
-                    if (token == storeToken) _ui.update { it.copy(error = "The note reading sets could not be read") }
+                    if (token != storeToken) return@launch
+                    // The failed read is shown by [historyRead]'s notice, with Try again and Back.
+                    readDone()
                     return@launch
                 }
             if (token != storeToken) return@launch
             loaded = true
             // A set may have finished while reading: keep it alongside what was read.
             _sets.value = merge(_sets.value, read)
+            readDone()
         }
+    }
+
+    private fun readDone() {
+        _historyRead.value = if (loaded) HistoryRead.READY else HistoryRead.FAILED
+        val begin = startWhenRead && loaded
+        startWhenRead = false
+        if (begin) start()
+    }
+
+    /**
+     * Try again after the sets could not be read: reads them again, and with [thenStart] starts a set once they are.
+     * Nothing is written until a read succeeds.
+     */
+    fun retryRead(thenStart: Boolean = false) {
+        val target = store ?: return
+        if (_historyRead.value != HistoryRead.FAILED) return
+        _ui.update { it.copy(error = null) }
+        startWhenRead = thenStart
+        read(target, storeToken)
     }
 
     /** Profile [profileId] is being deleted: a save still on its way for it is dropped, not written. */
@@ -151,9 +194,16 @@ class DrillController(
         saves.remove(profileId)?.forEach { it.cancel() }
     }
 
-    /** Starts a set at the level the last one ended on, with its weak notes coming back more. */
+    /**
+     * Starts a set at the level the last one ended on, with its weak notes coming back more. Never from sets that
+     * are not known: while they are read the set waits for them, and if they could not be read none starts.
+     */
     fun start() {
         stop()
+        if (store != null && !loaded) {
+            startWhenRead = _historyRead.value == HistoryRead.LOADING
+            return
+        }
         val past = _sets.value
         val d = NoteDrill(past.firstOrNull()?.endLevel ?: 1, random(), DrillFile.weakNotes(past), setMs, bank)
         drill = d
@@ -178,6 +228,7 @@ class DrillController(
     /** Leaves the drill; a set still running keeps nothing. */
     fun stop() {
         drill = null
+        startWhenRead = false
         ticker?.cancel()
         step?.cancel()
         feedbackJob?.cancel()
@@ -357,6 +408,7 @@ class DrillController(
     ): List<DrillRecord> = (a + b).distinct().sortedByDescending { it.finishedAtMs }.take(MAX_SETS)
 
     companion object {
+        const val READ_ERROR = "Your sets could not be read. Try again, or go back."
         const val TICK_MS = 200L
 
         /** How long a right answer stays tinted before the next prompt. */
@@ -372,3 +424,6 @@ class DrillController(
         const val MAX_SETS = 500
     }
 }
+
+/** Reading a drill's sets for the active profile (docs/ux.md: a set starts only from sets that were read). */
+enum class HistoryRead { LOADING, READY, FAILED }
