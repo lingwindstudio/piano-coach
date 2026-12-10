@@ -152,6 +152,7 @@ public sealed class MidiInputService : IDisposable
         new(MidiDeviceKind.Fake, FakeHangsId, "Fake piano, never answers"),
         new(MidiDeviceKind.Fake, FakeDrillId, "Fake piano, reads notes"),
         new(MidiDeviceKind.Fake, FakeKeysId, "Fake piano, finds keys"),
+        new(MidiDeviceKind.Fake, FakeEarId, "Fake piano, plays it back"),
     ];
 
     /// <summary>The computer keyboard as a piano (W17); always offered, next to the MIDI devices.</summary>
@@ -166,6 +167,7 @@ public sealed class MidiInputService : IDisposable
     private const string FakeHangsId = "fake-hangs";
     private const string FakeDrillId = "fake-drill";
     private const string FakeKeysId = "fake-keys";
+    private const string FakeEarId = "fake-ear";
 
     /// <summary>The script a fake piano plays when connected; the argument tells whether it should drop the connection at the end.</summary>
     public Func<bool, FakePianoScript>? FakeScript { get; set; }
@@ -175,6 +177,9 @@ public sealed class MidiInputService : IDisposable
 
     /// <summary>The script of the fake piano that answers the finding keys drill.</summary>
     public Func<FakePianoScript>? FakeKeysScript { get; set; }
+
+    /// <summary>The script of the fake piano that plays Play it back phrases back.</summary>
+    public Func<FakePianoScript>? FakeEarScript { get; set; }
 
     /// <summary>MIDI out to the connected piano (the demo plays there), or null if none is connected or it has no MIDI in.</summary>
     public PianoOut? ConnectedOut => _core.ConnectedLink?.Out;
@@ -205,6 +210,7 @@ public sealed class MidiInputService : IDisposable
         {
             FakeDrillId => FakeDrillScript?.Invoke(),
             FakeKeysId => FakeKeysScript?.Invoke(),
+            FakeEarId => FakeEarScript?.Invoke(),
             _ => FakeScript?.Invoke(link.Device.Id == FakeDropsId),
         };
         link.Fake = new FakePianoLink(new FakePiano(script ?? new FakePianoScript([])), link.Attempt);

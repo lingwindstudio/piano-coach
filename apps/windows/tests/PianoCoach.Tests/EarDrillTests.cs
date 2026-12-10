@@ -282,6 +282,22 @@ public sealed class EarDrillTests : IDisposable
     }
 
     [Fact]
+    public async Task AFinishedSetCountsForItsOwnStoreBeforeItIsWrittenAndOnceSavedComesBackAsRead()
+    {
+        using var mine = new EarStore(Path.Combine(_dir, "ear-mine.json"));
+        using var other = new EarStore(Path.Combine(_dir, "ear-other.json"));
+        var saves = new PendingSaves();
+        var save = saves.Add(new PendingEarSave(mine, Set("new", 5, endLevel: 3)));
+
+        Assert.Equal(3, EarHistory.StartLevel(saves.WithUnsaved(mine, [Set("old", 1, endLevel: 1)])));
+        Assert.Empty(saves.WithUnsaved(other, []));
+
+        Assert.Equal(SaveOutcome.Saved, await save.TryAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(["new"], save.State!.Sets.Select(s => s.Id));
+        Assert.False(saves.Any);
+    }
+
+    [Fact]
     public async Task SetsAreKeptApartFromTheOtherDrillsAndDeletingAProfileDeletesOnlyItsSets()
     {
         using var profiles = new ProfileStore(_dir);

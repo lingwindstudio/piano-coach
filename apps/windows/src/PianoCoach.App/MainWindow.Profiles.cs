@@ -44,6 +44,7 @@ public sealed partial class MainWindow
     {
         PendingSave s => OwnerOf(s.Store),
         PendingTakeSave t => OwnerOf(t.Store),
+        PendingEarSave e => _profileList.FirstOrDefault(p => _earStores.TryGetValue(p.Id, out var s) && s == e.Store)?.Name ?? "Another profile",
         PendingDrillSave d => _profileList.FirstOrDefault(p => DrillTracks.Any(t => t.Stores.TryGetValue(p.Id, out var s) && s == d.Store))?.Name ?? "Another profile",
         _ => "Another profile",
     };
@@ -61,6 +62,11 @@ public sealed partial class MainWindow
         }
 
         foreach (var store in _takeStores.Values)
+        {
+            store.Dispose();
+        }
+
+        foreach (var store in _earStores.Values)
         {
             store.Dispose();
         }

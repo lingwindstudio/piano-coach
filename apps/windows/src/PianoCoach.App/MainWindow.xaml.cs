@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
         Root.PreviewKeyUp += (_, e) => OnKey(e, down: false);
         Root.GotFocus += (_, _) => UpdateIme();
         InitZoom();
+        VisibilityChanged += (_, a) => _log.Guard("Visibility", () => OnWindowVisibility(a.Visible), ReportFailure);
         Activated += (_, a) =>
         {
             if (a.WindowActivationState == WindowActivationState.Deactivated)
@@ -193,6 +194,7 @@ public sealed partial class MainWindow : Window
             StopWaitCountIn();
             _selection.Close();
             _demo.Dispose();
+            _earPlayer?.Dispose();
             _input.Dispose();
             _metronome.Dispose();
             _loader?.Dispose();
@@ -336,6 +338,7 @@ public sealed partial class MainWindow : Window
                     {
                         Text = (unsaved.Count > 1 ? $"{unsaved.Count} practices and drill sets"
                                 : unsaved[0] is PendingDrillSave d ? $"This {TrackOf(d.Store)?.What ?? "drill"} set"
+                                : unsaved[0] is PendingEarSave ? "This Play it back set"
                                 : unsaved[0] is PendingTakeSave ? "This take" : "This practice")
                             + $" could not be saved to {string.Join(" and ", unsaved.Select(OwnerOf).Distinct())}'s history. "
                             + string.Join(" ", unsaved.Select(u => u.Error).Distinct()),
@@ -1070,7 +1073,15 @@ public sealed partial class MainWindow : Window
     {
         if (_screen == Screen.Drill)
         {
-            OnDrillPlayed(pitch, time);
+            if (_playItBack)
+            {
+                OnEarPlayed(pitch, time);
+            }
+            else
+            {
+                OnDrillPlayed(pitch, time);
+            }
+
             return;
         }
 

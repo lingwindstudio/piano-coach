@@ -94,6 +94,7 @@ public sealed partial class MainWindow
         _input.FakeDrillScript = () => FakeDrillScript(_noteDrill);
         _input.FakeKeysScript = () => FakeDrillScript(_keyDrill);
         RefreshDrillSets();
+        InitEar();
     }
 
     /// <summary>A profile was chosen: its sets of each kind are read anew.</summary>
@@ -105,6 +106,8 @@ public sealed partial class MainWindow
             track.Loaded = false;
             _ = LoadDrillSetsAsync(track, p);
         }
+
+        _ = LoadEarSetsAsync(p);
     }
 
     private async Task LoadDrillSetsAsync(DrillTrack track, Profile p)
@@ -159,12 +162,20 @@ public sealed partial class MainWindow
 
     private void OnDrillStart(object sender, RoutedEventArgs e)
     {
-        if (sender is Button b && (b == DrillStart || b == KeysStart))
+        if (sender is Button b && (b == DrillStart || b == KeysStart || b == EarStart))
         {
             _findingKeys = b == KeysStart; // Again keeps the kind
+            _playItBack = b == EarStart;
         }
 
-        StartDrill();
+        if (_playItBack)
+        {
+            StartEar();
+        }
+        else
+        {
+            StartDrill();
+        }
     }
 
     private void OnDrillBack(object sender, RoutedEventArgs e) => GoBack();
@@ -178,6 +189,7 @@ public sealed partial class MainWindow
         _log.Info($"{track.Title} set started at level {level}");
         DrillStaff.Visibility = Shown(!_findingKeys);
         KeysPrompt.Visibility = Shown(_findingKeys);
+        EarPrompt.Visibility = Visibility.Collapsed;
         KeysPromptText.Text = KeysCount.Text = "";
         AutomationProperties.SetName(KeysPromptText, "");
         DrillKeyboard.ShowOctaveNames = !_findingKeys; // finding keys: the keys are never named
@@ -192,7 +204,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            PageTitle.Text = track.Title;
+            PageTitle.Text = DrillTitle;
         }
 
         ShowDrillPrompt(); // the minute starts when its first prompt is drawn
@@ -454,6 +466,7 @@ public sealed partial class MainWindow
     /// <summary>Leaving the drill screen: an unfinished set is dropped, nothing of it kept.</summary>
     private void LeaveDrill()
     {
+        LeaveEar();
         if (_drill is null)
         {
             return;
